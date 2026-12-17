@@ -3,6 +3,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <unordered_map>
 #include <variant>
 #include <vector>
 
@@ -82,6 +83,11 @@ enum class Access
     Protected,
     Public
 };
+
+using Bindings = std::unordered_map<std::string, Type>;
+
+// Replaces the type parameters named in `bound` inside a type.
+Type substitute(const Type &t, const Bindings &bound);
 
 std::string typeName(const Type &type);
 std::string typeNameWithoutMark(const Type &type);

@@ -69,27 +69,11 @@ struct FuncSig
     std::vector<std::string> typeParams = {};
 };
 
-using Bindings = std::unordered_map<std::string, Type>;
-
 bool mentions(const Type &t, const std::vector<std::string> &names)
 {
     if (t.kind == TypeKind::Param)
         return std::find(names.begin(), names.end(), t.name) != names.end();
     return t.elem && mentions(*t.elem, names);
-}
-
-Type substitute(const Type &t, const Bindings &bound)
-{
-    if (t.kind == TypeKind::Param)
-    {
-        auto it = bound.find(t.name);
-        return it == bound.end() ? t : it->second.withNullable(it->second.nullable || t.nullable);
-    }
-    if (!t.elem)
-        return t;
-    Type copy = t;
-    copy.elem = std::make_shared<const Type>(substitute(*t.elem, bound));
-    return copy;
 }
 
 // Collects what each type parameter in `pattern` must be for `actual` to fit. On a disagreement, returns false

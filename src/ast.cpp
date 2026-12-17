@@ -406,3 +406,17 @@ void dump(const Program &program, std::ostream &out)
     for (const StmtPtr &item : program.items)
         printer.stmt(*item, 0);
 }
+
+Type substitute(const Type &t, const Bindings &bound)
+{
+    if (t.kind == TypeKind::Param)
+    {
+        auto it = bound.find(t.name);
+        return it == bound.end() ? t : it->second.withNullable(it->second.nullable || t.nullable);
+    }
+    if (!t.elem)
+        return t;
+    Type copy = t;
+    copy.elem = std::make_shared<const Type>(substitute(*t.elem, bound));
+    return copy;
+}
