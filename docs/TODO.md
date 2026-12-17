@@ -15,7 +15,7 @@ Releases 0.9.0 to 1.0.0. Behaviour of each feature is in docs/SPEC.md, hard deci
 
 ## feat: bitwise operators and wrapping arithmetic
 
-- [ ] feat: add hexadecimal and binary integer literals
+- [x] feat: add hexadecimal and binary integer literals
   - Do: `0xFF`, `0b1010` in the lexer, parser and codegen. A hexadecimal or binary literal is a bit pattern of up to 64 bits (16 hex digits, 64 binary digits), so `0xFFFFFFFFFFFFFFFF` is `-1` and `0x8000000000000000` is the smallest `int`; a decimal literal must still fit in `int`. Errors with line and column for `0x` without digits, a digit that does not belong to the base, and too many digits. Update docs/grammar.txt. Tests `tokens_int_literals` and `run_int_literals`.
   - Done when: the literals work in every place an integer literal does, including `switch` cases and constants.
   - Check: `cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build -R run_int_literals --no-tests=error`

@@ -1,0 +1,37 @@
+1:1 TypeInt int
+1:5 Identifier a
+1:7 Assign =
+1:9 Error hexadecimal literal has no digits
+1:11 Semicolon ;
+2:1 TypeInt int
+2:5 Identifier b
+2:7 Assign =
+2:9 Error binary literal has no digits
+2:11 Semicolon ;
+3:1 TypeInt int
+3:5 Identifier c
+3:7 Assign =
+3:9 Error '2' is not a binary digit
+3:14 Semicolon ;
+4:1 TypeInt int
+4:5 Identifier d
+4:7 Assign =
+4:9 Error 'G' is not a hexadecimal digit
+4:13 Semicolon ;
+5:1 TypeInt int
+5:5 Identifier e
+5:7 Assign =
+5:9 Error too many digits in hexadecimal literal
+5:28 Semicolon ;
+6:1 TypeInt int
+6:5 Identifier f
+6:7 Assign =
+6:9 Error too many digits in binary literal
+6:76 Semicolon ;
+7:1 Eof 
+test/lexer/int_literal_errors.nl:1:9: error: hexadecimal literal has no digits
+test/lexer/int_literal_errors.nl:2:9: error: binary literal has no digits
+test/lexer/int_literal_errors.nl:3:9: error: '2' is not a binary digit
+test/lexer/int_literal_errors.nl:4:9: error: 'G' is not a hexadecimal digit
+test/lexer/int_literal_errors.nl:5:9: error: too many digits in hexadecimal literal
+test/lexer/int_literal_errors.nl:6:9: error: too many digits in binary literal
