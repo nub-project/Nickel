@@ -71,6 +71,9 @@ array_literal : "[" [ expression { "," expression } ] "]"
 template      : "`" { TEMPLATE_TEXT | "${" expression "}" } "`"
 
 Notes
+  - INT is decimal digits, or 0x followed by 1 to 16 hexadecimal digits, or 0b followed by 1 to 64 binary digits. A decimal
+    literal must fit in int. A hexadecimal or binary literal is a 64-bit pattern, so 0xFFFFFFFFFFFFFFFF is -1 and
+    0x8000000000000000 is the smallest int. A missing digit, a digit of another base and too many digits are errors.
   - Strings are UTF-8 byte sequences. + joins two strings, += appends. A template literal is always a string:
     each ${expression} is converted to text, so `n = ${n}` works for any type. Escapes in templates: \` and \$.
   - Built-in string functions: substring(s, start, count), indexOf(s, needle) (-1 if absent), repeat(s, times);
