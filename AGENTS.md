@@ -8,6 +8,7 @@ A statically typed, compiled language: a C++20 compiler that emits LLVM IR text,
 - Test all: `ctest --test-dir build --output-on-failure` (parallel: add `-j8`)
 - Test one: `ctest --test-dir build -R run_structs --output-on-failure`
 - Run a program: `build/niklang file.nl` (`build\niklang.exe` on Windows)
+- Development flags: `build/niklang file.nl --dump-tokens` prints the tokens, `--dump-ast` prints the syntax tree
 - Documentation site (from v1.0.0 work): `npm --prefix website ci`, then `npm --prefix website run build`
 
 ## Layout

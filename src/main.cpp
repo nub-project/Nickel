@@ -25,17 +25,76 @@ static int report(const std::string &file, const std::vector<Diagnostic> &errors
     return 1;
 }
 
-static int usage()
+static const char *helpText =
+    "Usage: niklang <file.nl> [option]\n"
+    "       niklang <file.nl> -o <exe>\n"
+    "\n"
+    "  (none)       build, run and delete the executable\n"
+    "  -o <exe>     build an executable and do not run it\n"
+    "  --check      check names and types\n"
+    "  --emit-ir    print LLVM IR\n"
+    "  -h, --help   print this help\n"
+    "  -V, --version  print the version\n";
+
+static int usageError(const std::string &reason)
 {
-    std::cerr << "Usage: niklang <file.nl> (-t | -p | -c | --emit-ir | -r | -o <output>)\n"
-                 "       niklang --version\n"
-                 "  -t        print tokens\n"
-                 "  -p        print the syntax tree\n"
-                 "  -c        check names and types\n"
-                 "  --emit-ir print LLVM IR\n"
-                 "  -r        build and run\n"
-                 "  -o <exe>  build an executable\n";
-    return 1;
+    std::cerr << "niklang: " << reason << "; try niklang --help\n";
+    return 2;
+}
+
+struct Options
+{
+    std::string path;
+    std::string flag;
+    std::string output;
+};
+
+// Returns -1 when the options are valid and compilation should go on, otherwise the exit code.
+static int parseArguments(const std::vector<std::string> &args, Options &options)
+{
+    if (args.size() < 2)
+        return usageError("no input file");
+    for (size_t i = 1; i < args.size(); ++i)
+    {
+        const std::string &arg = args[i];
+        if (arg == "-h" || arg == "--help")
+        {
+            std::cout << helpText;
+            return 0;
+        }
+        if (arg == "--version" || arg == "-V")
+        {
+            std::cout << "niklang " NIKLANG_VERSION "\n";
+            return 0;
+        }
+        if (arg == "-o")
+        {
+            if (options.path.empty())
+                return usageError("-o must come after the input file");
+            if (i + 1 >= args.size())
+                return usageError("-o needs an output file");
+            if (!options.flag.empty() || !options.output.empty())
+                return usageError("only one option can be used");
+            options.output = args[++i];
+        }
+        else if (arg == "--check" || arg == "--emit-ir" || arg == "--dump-tokens" || arg == "--dump-ast")
+        {
+            if (options.path.empty())
+                return usageError(arg + " must come after the input file");
+            if (!options.flag.empty() || !options.output.empty())
+                return usageError("only one option can be used");
+            options.flag = arg;
+        }
+        else if (arg.size() > 1 && arg[0] == '-')
+            return usageError("unknown option " + arg);
+        else if (!options.path.empty())
+            return usageError("unexpected argument " + arg);
+        else
+            options.path = arg;
+    }
+    if (options.path.empty())
+        return usageError("no input file");
+    return -1;
 }
 
 #ifdef _WIN32
@@ -69,24 +128,20 @@ int main(int argc, char *argv[])
 #ifdef _WIN32
     SetConsoleOutputCP(CP_UTF8);
     std::vector<std::string> args = commandLine();
-    argc = static_cast<int>(args.size());
+    (void)argc;
     (void)argv;
 #else
     std::vector<std::string> args = commandLine(argc, argv);
 #endif
-    if (argc == 2 && args[1] == "--version")
-    {
-        std::cout << "niklang " NIKLANG_VERSION "\n";
-        return 0;
-    }
-    std::string flag = argc >= 3 ? args[2] : "";
-    bool known = flag == "-t" || flag == "-p" || flag == "-c" || flag == "--emit-ir" || flag == "-r" ||
-                 (flag == "-o" && argc >= 4);
-    if (!known)
-        return usage();
+    Options options;
+    int status = parseArguments(args, options);
+    if (status >= 0)
+        return status;
+    const std::string &path = options.path;
+    const std::string &flag = options.flag;
+    bool toFile = !options.output.empty();
 
-    std::string path = args[1];
-    if (flag == "-t" || flag == "-p")
+    if (flag == "--dump-tokens" || flag == "--dump-ast")
     {
         std::ifstream file(pathFromUtf8(path), std::ios::binary);
         if (!file)
@@ -100,14 +155,14 @@ int main(int argc, char *argv[])
         std::vector<Diagnostic> lexErrors;
         for (const Token &token : tokens)
         {
-            if (flag == "-t")
+            if (flag == "--dump-tokens")
                 std::cout << token.line << ':' << token.col << ' ' << kindName(token.kind) << ' ' << token.text << '\n';
             if (token.kind == TokenKind::Error)
                 lexErrors.push_back({token.line, token.col, token.text, ""});
         }
         if (!lexErrors.empty())
             return report(path, lexErrors);
-        if (flag == "-t")
+        if (flag == "--dump-tokens")
             return 0;
 
         ParseResult result = parse(tokens);
@@ -123,7 +178,7 @@ int main(int argc, char *argv[])
     std::vector<Diagnostic> semaErrors = analyze(loaded.project);
     if (!semaErrors.empty())
         return report(path, semaErrors);
-    if (flag == "-c")
+    if (flag == "--check")
         return 0;
 
     std::string ir = generate(loaded.project);
@@ -134,10 +189,10 @@ int main(int argc, char *argv[])
     }
 
     std::filesystem::path exe =
-        flag == "-o" ? pathFromUtf8(args[3]) : temporaryExecutable(utf8Of(pathFromUtf8(path).stem()));
+        toFile ? pathFromUtf8(options.output) : temporaryExecutable(utf8Of(pathFromUtf8(path).stem()));
     if (!buildExecutable(ir, exe))
         return 1;
-    if (flag == "-o")
+    if (toFile)
         return 0;
 
     int exitCode = runExecutable(exe);
