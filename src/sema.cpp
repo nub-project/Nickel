@@ -2328,6 +2328,24 @@ class Analyzer
                 return Type::Error;
             }
         }
+        static const std::unordered_map<std::string, size_t> intMethods = {
+            {"wrappingAdd", 1}, {"wrappingSub", 1},    {"wrappingMul", 1},  {"wrappingNeg", 0},
+            {"rotateLeft", 1},  {"rotateRight", 1},    {"bitCount", 0},     {"shiftRightUnsigned", 1}};
+        if (receiver && *receiver == Type::Int && intMethods.count(n.callee))
+        {
+            size_t expected = intMethods.at(n.callee);
+            for (size_t i = 1; i < n.args.size(); ++i)
+            {
+                Type arg = valueOf(*n.args[i], &Type::Int);
+                if (arg != Type::Error && arg != Type::Int)
+                    error(*n.args[i], "argument " + std::to_string(i) + " of '" + n.callee + "' must be 'int' but is " +
+                                          quote(arg));
+            }
+            if (n.args.size() - 1 != expected)
+                error(e, "method '" + n.callee + "' expects " + std::to_string(expected) + " argument(s) but got " +
+                             std::to_string(n.args.size() - 1));
+            return Type::Int;
+        }
         if (n.method != (methods.count(n.callee) > 0))
         {
             for (size_t i = receiver ? 1 : 0; i < n.args.size(); ++i)

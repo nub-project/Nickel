@@ -43,6 +43,9 @@ declare ptr @llvm.frameaddress.p0(i32)
 declare { i64, i1 } @llvm.sadd.with.overflow.i64(i64, i64)
 declare { i64, i1 } @llvm.ssub.with.overflow.i64(i64, i64)
 declare { i64, i1 } @llvm.smul.with.overflow.i64(i64, i64)
+declare i64 @llvm.fshl.i64(i64, i64, i64)
+declare i64 @llvm.fshr.i64(i64, i64, i64)
+declare i64 @llvm.ctpop.i64(i64)
 declare ptr @nl_box(i64)
 declare ptr @nl_object_new(i64, i64)
 declare ptr @nl_list_new(i64, i64, i64)
@@ -541,6 +544,41 @@ class Generator
         return emit("extractvalue { i64, i1 } " + pair + ", 0");
     }
 
+    void checkShiftCount(const std::string &count)
+    {
+        std::string outOfRange = emit("icmp ugt i64 " + count + ", 63");
+        std::string fail = label("shift.range");
+        std::string ok = label("shift.ok");
+        terminate("br i1 " + outOfRange + ", label %" + fail + ", label %" + ok);
+        startBlock(fail);
+        raiseConstant("shift count out of range");
+        startBlock(ok);
+    }
+
+    std::string genIntMethod(const Call &n)
+    {
+        std::string a = genExpr(*n.args[0]);
+        std::string b = n.args.size() > 1 ? genExpr(*n.args[1]) : "";
+        const std::string &m = n.callee;
+        if (m == "wrappingAdd")
+            return emit("add i64 " + a + ", " + b);
+        if (m == "wrappingSub")
+            return emit("sub i64 " + a + ", " + b);
+        if (m == "wrappingMul")
+            return emit("mul i64 " + a + ", " + b);
+        if (m == "wrappingNeg")
+            return emit("sub i64 0, " + a);
+        if (m == "bitCount")
+            return emit("call i64 @llvm.ctpop.i64(i64 " + a + ")");
+        if (m == "shiftRightUnsigned")
+        {
+            checkShiftCount(b);
+            return emit("lshr i64 " + a + ", " + b);
+        }
+        return emit("call i64 @llvm." + std::string(m == "rotateLeft" ? "fshl" : "fshr") + ".i64(i64 " + a + ", i64 " +
+                    a + ", i64 " + b + ")");
+    }
+
     std::string genArith(TokenKind op, Type type, const std::string &a, const std::string &b)
     {
         if (type == Type::Int && op == TokenKind::Plus)
@@ -550,15 +588,7 @@ class Generator
         if (type == Type::Int && op == TokenKind::Star)
             return checkedArith("smul", a, b);
         if (type == Type::Int && (op == TokenKind::Shl || op == TokenKind::Shr))
-        {
-            std::string outOfRange = emit("icmp ugt i64 " + b + ", 63");
-            std::string fail = label("shift.range");
-            std::string ok = label("shift.ok");
-            terminate("br i1 " + outOfRange + ", label %" + fail + ", label %" + ok);
-            startBlock(fail);
-            raiseConstant("shift count out of range");
-            startBlock(ok);
-        }
+            checkShiftCount(b);
         if (type == Type::Int && (op == TokenKind::Slash || op == TokenKind::Percent))
         {
             std::string isZero = emit("icmp eq i64 " + b + ", 0");
@@ -1734,6 +1764,8 @@ class Generator
     {
         if (n.method && (n.args[0]->type.kind == TypeKind::Class || n.args[0]->type.kind == TypeKind::Struct))
             return genMethodCall(n, e);
+        if (n.method && n.args[0]->type == Type::Int)
+            return genIntMethod(n);
         if (n.callee == "print")
             return genPrint(n);
         if (n.callee == "toString")
