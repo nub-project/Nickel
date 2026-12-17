@@ -4,7 +4,7 @@ Releases 0.9.0 to 1.0.0. Behaviour of each feature is in docs/SPEC.md, hard deci
 
 ## feat: command line
 
-- [ ] refactor: replace -t, -p and -r with --dump-tokens, --dump-ast and a default run
+- [x] refactor: replace -t, -p and -r with --dump-tokens, --dump-ast and a default run
   - Do: In src/main.cpp make `niklang file.nl` build in a temporary directory, run and delete the executable, exiting with the program's exit code (this is today's `-r`). Rename `-t` to `--dump-tokens` and `-p` to `--dump-ast`, and `-c` to `--check`; the old spellings stop existing. Update every `add_golden_test` in CMakeLists.txt and the run_golden script so the tests use the new spellings (a run test passes no flag). Add tests `cli_dump_tokens` and `cli_dump_ast` that run the new flags on one small file and match its output with PASS_REGULAR_EXPRESSION. Update the options table and the "Running the Project" text in README.md, and document the two development flags in AGENTS.md under Commands.
   - Done when: all existing tests pass on the new spellings and `niklang -t file.nl` is rejected.
   - Check: `cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build -R cli_dump_ast --no-tests=error`

@@ -189,20 +189,20 @@ cmake --build build
 ./program
 ```
 
-To build and run in one step, use `./build/niklang path/to/program.nl -r`.
+To build and run in one step, run `./build/niklang path/to/program.nl`. It builds in a temporary directory, runs the program, deletes the executable and exits with the program's exit code.
 
 ### Compiler Options
 
-Usage: `niklang <file.nl> <option>`
+Usage: `niklang <file.nl> [option]`
 
 | Option      | Description                                              |
 | ----------- | -------------------------------------------------------- |
-| `-t`        | Tokenize a source file and display its tokens.           |
-| `-p`        | Parse a source file and display its AST.                 |
-| `-c`        | Check names and types without generating code.           |
-| `--emit-ir` | Generate and display LLVM IR.                            |
-| `-r`        | Compile a source file into a temporary executable, run it. |
-| `-o <file>` | Compile a source file into an executable.                |
+| (none)           | Build in a temporary directory, run, delete the executable. |
+| `--dump-tokens`  | Tokenize a source file and display its tokens.           |
+| `--dump-ast`     | Parse a source file and display its AST.                 |
+| `--check`        | Check names and types without generating code.           |
+| `--emit-ir`      | Generate and display LLVM IR.                            |
+| `-o <file>`      | Compile a source file into an executable.                |
 
 `niklang --version` prints the compiler version.
 
@@ -212,7 +212,7 @@ Usage: `niklang <file.nl> <option>`
 src/        the compiler
   lexer     source text -> tokens
   parser    tokens -> AST (recursive descent, Pratt parsing for expressions)
-  ast       AST nodes and the -p printer
+  ast       AST nodes and the --dump-ast printer
   sema      scopes and type checking, fills in expression types
   codegen   typed AST -> LLVM IR text
   toolchain calls clang and the C compiler to build an executable
