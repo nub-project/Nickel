@@ -26,6 +26,9 @@ declare ptr @nl_float_to_str(double)
 declare ptr @nl_bool_to_str(i32)
 declare ptr @nl_char_to_str(i32)
 declare i64 @nl_str_cmp(ptr, ptr)
+declare i64 @nl_str_hash(ptr)
+declare i64 @nl_float_cmp(double, double)
+declare i64 @nl_float_hash(double)
 declare ptr @nl_str_concat(ptr, ptr)
 declare i64 @nl_str_len(ptr)
 declare ptr @nl_substring(ptr, i64, i64)
@@ -553,6 +556,43 @@ class Generator
         startBlock(fail);
         raiseConstant("shift count out of range");
         startBlock(ok);
+    }
+
+    std::string toInt64(const std::string &v, Type type)
+    {
+        if (type == Type::Bool)
+            return emit("zext i1 " + v + " to i64");
+        return type == Type::Char ? emit("zext i32 " + v + " to i64") : v;
+    }
+
+    std::string genCommonMethod(const Call &n)
+    {
+        Type type = n.args[0]->type;
+        const std::string &m = n.callee;
+        std::string a = genExpr(*n.args[0]);
+        if (m == "toString")
+            return toStr(a, type);
+        if (m == "hashCode")
+        {
+            if (type == Type::Float)
+                return emit("call i64 @nl_float_hash(double " + a + ")");
+            return type == Type::String ? emit("call i64 @nl_str_hash(ptr " + a + ")") : toInt64(a, type);
+        }
+        std::string b = convert(genExpr(*n.args[1]), n.args[1]->type, type);
+        std::string order;
+        if (type == Type::Float)
+            order = emit("call i64 @nl_float_cmp(double " + a + ", double " + b + ")");
+        else if (type == Type::String)
+            order = emit("call i64 @nl_str_cmp(ptr " + a + ", ptr " + b + ")");
+        else
+        {
+            a = toInt64(a, type);
+            b = toInt64(b, type);
+            std::string less = emit("zext i1 " + emit("icmp slt i64 " + a + ", " + b) + " to i64");
+            std::string more = emit("zext i1 " + emit("icmp sgt i64 " + a + ", " + b) + " to i64");
+            order = emit("sub i64 " + more + ", " + less);
+        }
+        return m == "compareTo" ? order : emit("icmp eq i64 " + order + ", 0");
     }
 
     std::string genIntMethod(const Call &n)
@@ -1764,6 +1804,8 @@ class Generator
     {
         if (n.method && (n.args[0]->type.kind == TypeKind::Class || n.args[0]->type.kind == TypeKind::Struct))
             return genMethodCall(n, e);
+        if (n.method && isCommonMethod(n.callee) && isPrimitiveLike(n.args[0]->type))
+            return genCommonMethod(n);
         if (n.method && n.args[0]->type == Type::Int)
             return genIntMethod(n);
         if (n.callee == "print")

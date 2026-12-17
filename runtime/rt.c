@@ -496,6 +496,33 @@ int64_t nl_str_cmp(const char *a, const char *b)
     return result < 0 ? -1 : result > 0;
 }
 
+int64_t nl_str_hash(const char *text)
+{
+    uint64_t h = 0xcbf29ce484222325ULL;
+    for (; *text; ++text)
+        h = (h ^ (unsigned char)*text) * 0x100000001b3ULL;
+    return (int64_t)h;
+}
+
+// A NaN orders after every number and equals itself.
+int64_t nl_float_cmp(double a, double b)
+{
+    if (a != a || b != b)
+        return (b != b) - (a != a);
+    return (a > b) - (a < b);
+}
+
+int64_t nl_float_hash(double value)
+{
+    if (value == 0)
+        value = 0;
+    else if (value != value)
+        value = __builtin_nan("");
+    int64_t bits;
+    memcpy(&bits, &value, sizeof bits);
+    return bits;
+}
+
 char *nl_str_concat(const char *a, const char *b)
 {
     size_t la = strlen(a), lb = strlen(b);
