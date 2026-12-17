@@ -27,14 +27,14 @@ static int report(const std::string &file, const std::vector<Diagnostic> &errors
 
 static int usage()
 {
-    std::cerr << "Usage: niklang <file.nl> (-t | -p | -c | --emit-ir | -r | -o <output>)\n"
+    std::cerr << "Usage: niklang <file.nl> [--dump-tokens | --dump-ast | --check | --emit-ir | -o <output>]\n"
                  "       niklang --version\n"
-                 "  -t        print tokens\n"
-                 "  -p        print the syntax tree\n"
-                 "  -c        check names and types\n"
-                 "  --emit-ir print LLVM IR\n"
-                 "  -r        build and run\n"
-                 "  -o <exe>  build an executable\n";
+                 "  (none)         build, run and delete the executable\n"
+                 "  --dump-tokens  print tokens\n"
+                 "  --dump-ast     print the syntax tree\n"
+                 "  --check        check names and types\n"
+                 "  --emit-ir      print LLVM IR\n"
+                 "  -o <exe>       build an executable\n";
     return 1;
 }
 
@@ -80,13 +80,14 @@ int main(int argc, char *argv[])
         return 0;
     }
     std::string flag = argc >= 3 ? args[2] : "";
-    bool known = flag == "-t" || flag == "-p" || flag == "-c" || flag == "--emit-ir" || flag == "-r" ||
-                 (flag == "-o" && argc >= 4);
+    bool known = argc == 2 || (argc == 3 && (flag == "--dump-tokens" || flag == "--dump-ast" || flag == "--check" ||
+                                             flag == "--emit-ir")) ||
+                 (argc == 4 && flag == "-o");
     if (!known)
         return usage();
 
     std::string path = args[1];
-    if (flag == "-t" || flag == "-p")
+    if (flag == "--dump-tokens" || flag == "--dump-ast")
     {
         std::ifstream file(pathFromUtf8(path), std::ios::binary);
         if (!file)
@@ -100,14 +101,14 @@ int main(int argc, char *argv[])
         std::vector<Diagnostic> lexErrors;
         for (const Token &token : tokens)
         {
-            if (flag == "-t")
+            if (flag == "--dump-tokens")
                 std::cout << token.line << ':' << token.col << ' ' << kindName(token.kind) << ' ' << token.text << '\n';
             if (token.kind == TokenKind::Error)
                 lexErrors.push_back({token.line, token.col, token.text, ""});
         }
         if (!lexErrors.empty())
             return report(path, lexErrors);
-        if (flag == "-t")
+        if (flag == "--dump-tokens")
             return 0;
 
         ParseResult result = parse(tokens);
@@ -123,7 +124,7 @@ int main(int argc, char *argv[])
     std::vector<Diagnostic> semaErrors = analyze(loaded.project);
     if (!semaErrors.empty())
         return report(path, semaErrors);
-    if (flag == "-c")
+    if (flag == "--check")
         return 0;
 
     std::string ir = generate(loaded.project);
