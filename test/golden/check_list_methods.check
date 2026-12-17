@@ -1,0 +1,6 @@
+test/sema/list_methods.nl:3:19: error: type parameter 'T' of 'contains' is 'int' from an earlier argument, but argument 2 gives 'string'
+test/sema/list_methods.nl:4:21: error: type parameter 'T' of 'indexOf' is 'string' from an earlier argument, but argument 2 gives 'int'
+test/sema/list_methods.nl:5:7: error: method 'indexOf' expects 1 argument(s) but got 0
+test/sema/list_methods.nl:6:7: error: method 'indexOf' expects 1 argument(s) but got 2
+test/sema/list_methods.nl:7:7: error: 'shuffle' is not a method
+test/sema/list_methods.nl:9:7: error: cannot use 'contains' on a value of 'int[]?', it may be null: use '?.', '??' or check it with '!= null' first

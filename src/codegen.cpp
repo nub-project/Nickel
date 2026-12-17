@@ -1859,7 +1859,7 @@ class Generator
             return emitChecked("call ptr @nl_substring(ptr " + s + ", i64 " + from + ", i64 " + genExpr(*n.args[2]) +
                                ")");
         }
-        if (n.callee == "indexOf")
+        if (n.callee == "indexOf" && n.symbol.empty())
         {
             std::string s = genExpr(*n.args[0]);
             return emit("call i64 @nl_index_of(ptr " + s + ", ptr " + genExpr(*n.args[1]) + ")");

@@ -428,6 +428,8 @@ class Analyzer
     std::unordered_set<std::string> typeParams_; // of the generic function being declared or checked
     std::unordered_set<std::string> classParams_; // of the generic class whose body is being checked
     using BoundMap = std::unordered_map<std::string, Type>;
+    std::unordered_map<std::string, std::string> coreMethods_; // method name -> program-wide name of the core function written as xs.name(...)
+    bool inCore_ = false;
     std::unordered_map<std::string, std::string> coreClasses_; // name -> program-wide name, from the core library
     BoundMap paramBounds_; // bounds of the names in typeParams_; an entry counts only while its name is in typeParams_
     BoundMap classBounds_; // bounds of the generic class whose body is being checked
@@ -858,6 +860,7 @@ class Analyzer
     void checkModule(Module &mod)
     {
         boundsReady_ = false;
+        inCore_ = mod.isCore;
         prefix_ = mod.prefix;
         file_ = mod.path;
         visibleFuncs_.clear();
@@ -1048,7 +1051,7 @@ class Analyzer
 
     void declareEnum(const EnumDecl &en, const Stmt &at)
     {
-        if (visibleClasses_.count(en.name) || visibleEnums_.count(en.name) || visibleFuncs_.count(en.name) ||
+        if (classTaken(en.name) || visibleEnums_.count(en.name) || visibleFuncs_.count(en.name) ||
             scopes_[0].count(en.name))
         {
             error(at, "'" + en.name + "' is already declared");
@@ -1066,9 +1069,19 @@ class Analyzer
             exports_[module_][en.name] = {Export::Kind::Enum, prefix_ + en.name};
     }
 
+    // A core library class does not count: a declaration of the same name in a user file shadows it.
+    bool classTaken(const std::string &name) const
+    {
+        auto it = visibleClasses_.find(name);
+        if (it == visibleClasses_.end())
+            return false;
+        auto core = coreClasses_.find(name);
+        return inCore_ || core == coreClasses_.end() || core->second != it->second;
+    }
+
     void declareClass(const ClassDecl &cls, const Stmt &at)
     {
-        if (visibleClasses_.count(cls.name) || visibleEnums_.count(cls.name) || visibleFuncs_.count(cls.name) ||
+        if (classTaken(cls.name) || visibleEnums_.count(cls.name) || visibleFuncs_.count(cls.name) ||
             scopes_[0].count(cls.name))
         {
             error(at, "'" + cls.name + "' is already declared");
@@ -1387,7 +1400,8 @@ class Analyzer
 
     void declareFunction(FuncDecl &func, const Stmt &at)
     {
-        if (visibleFuncs_.count(func.name) || visibleClasses_.count(func.name) || scopes_[0].count(func.name))
+        if ((visibleFuncs_.count(func.name) && !(inCore_ && builtins_.count(func.name))) ||
+            classTaken(func.name) || scopes_[0].count(func.name))
         {
             error(at, "function '" + func.name + "' is already declared");
             return;
@@ -1421,6 +1435,8 @@ class Analyzer
         }
         funcs_[prefix_ + func.name] = std::move(sig);
         visibleFuncs_[func.name] = prefix_ + func.name;
+        if (inCore_)
+            coreMethods_[func.name] = prefix_ + func.name;
         if (func.exported)
             exports_[module_][func.name] = {Export::Kind::Func, prefix_ + func.name};
     }
@@ -2779,7 +2795,31 @@ class Analyzer
                              std::to_string(n.args.size() - 1));
             return Type::Int;
         }
-        if (n.method != (methods.count(n.callee) > 0))
+        const std::string *coreSymbol = nullptr;
+        if (receiver && (receiver->kind == TypeKind::List || receiver->kind == TypeKind::Array) &&
+            coreMethods_.count(n.callee))
+        {
+            coreSymbol = &coreMethods_.at(n.callee);
+            if (receiver->nullable)
+            {
+                for (size_t i = 1; i < n.args.size(); ++i)
+                    checkExpr(*n.args[i]);
+                error(*n.args[0], mayBeNull(*receiver, "use '" + n.callee + "' on a value"));
+                return Type::Error;
+            }
+            if (n.args.size() != funcs_.at(*coreSymbol).params.size())
+            {
+                for (size_t i = 1; i < n.args.size(); ++i)
+                    checkExpr(*n.args[i]);
+                error(e, "method '" + n.callee + "' expects " + std::to_string(funcs_.at(*coreSymbol).params.size() - 1) +
+                             " argument(s) but got " + std::to_string(n.args.size() - 1));
+                return Type::Error;
+            }
+            // An array and a list have the same layout, so the core function takes both as a list.
+            receiver = Type::list(*receiver->elem);
+            n.method = false;
+        }
+        if (!coreSymbol && n.method != (methods.count(n.callee) > 0))
         {
             for (size_t i = receiver ? 1 : 0; i < n.args.size(); ++i)
                 checkExpr(*n.args[i]);
@@ -2788,7 +2828,9 @@ class Analyzer
             return Type::Error;
         }
         auto visible = visibleFuncs_.find(n.callee);
-        auto it = visible == visibleFuncs_.end() ? funcs_.end() : funcs_.find(visible->second);
+        auto it = coreSymbol                       ? funcs_.find(*coreSymbol)
+                  : visible == visibleFuncs_.end() ? funcs_.end()
+                                                   : funcs_.find(visible->second);
         if (it == funcs_.end())
         {
             for (ExprPtr &arg : n.args)
@@ -2799,7 +2841,9 @@ class Analyzer
         }
 
         const FuncSig &sig = it->second;
-        if (!builtins_.count(n.callee))
+        if (coreSymbol)
+            n.symbol = *coreSymbol;
+        else if (!builtins_.count(n.callee) || visible->second != n.callee)
             n.symbol = visible->second;
         const std::vector<std::string> &names = sig.typeParams;
         Bindings bound;
