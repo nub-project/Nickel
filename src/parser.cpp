@@ -17,7 +17,7 @@ struct InfixInfo
     bool rightAssoc;
 };
 
-constexpr int UnaryBp = 9;
+constexpr int UnaryBp = 13;
 
 std::optional<InfixInfo> infixInfo(TokenKind kind)
 {
@@ -28,6 +28,11 @@ std::optional<InfixInfo> infixInfo(TokenKind kind)
     case TokenKind::MinusAssign:
     case TokenKind::StarAssign:
     case TokenKind::SlashAssign:
+    case TokenKind::AmpAssign:
+    case TokenKind::PipeAssign:
+    case TokenKind::CaretAssign:
+    case TokenKind::ShlAssign:
+    case TokenKind::ShrAssign:
         return InfixInfo{1, true};
     case TokenKind::QuestionQuestion:
         return InfixInfo{2, true};
@@ -43,13 +48,22 @@ std::optional<InfixInfo> infixInfo(TokenKind kind)
     case TokenKind::Le:
     case TokenKind::Ge:
         return InfixInfo{6, false};
+    case TokenKind::Pipe:
+        return InfixInfo{7, false};
+    case TokenKind::Caret:
+        return InfixInfo{8, false};
+    case TokenKind::Amp:
+        return InfixInfo{9, false};
+    case TokenKind::Shl:
+    case TokenKind::Shr:
+        return InfixInfo{10, false};
     case TokenKind::Plus:
     case TokenKind::Minus:
-        return InfixInfo{7, false};
+        return InfixInfo{11, false};
     case TokenKind::Star:
     case TokenKind::Slash:
     case TokenKind::Percent:
-        return InfixInfo{8, false};
+        return InfixInfo{12, false};
     default:
         return std::nullopt;
     }
@@ -90,6 +104,14 @@ template <class T> ExprPtr makeExpr(const Token &at, T node)
 template <class T> StmtPtr makeStmt(const Token &at, T node)
 {
     return std::make_unique<Stmt>(Stmt{std::move(node), at.line, at.col});
+}
+
+// Hexadecimal and binary literals are bit patterns of up to 64 bits; decimal ones must fit in int (throws out_of_range).
+long long intLiteralValue(const std::string &text)
+{
+    if (text.size() > 2 && text[0] == '0' && (text[1] == 'x' || text[1] == 'b'))
+        return static_cast<long long>(std::stoull(text.substr(2), nullptr, text[1] == 'x' ? 16 : 2));
+    return std::stoll(text);
 }
 
 class Parser
@@ -212,7 +234,7 @@ class Parser
             long long value = 0;
             try
             {
-                value = std::stoll(length.text);
+                value = intLiteralValue(length.text);
             }
             catch (const std::out_of_range &)
             {
@@ -840,7 +862,7 @@ class Parser
     ExprPtr parsePrefix()
     {
         const Token &token = peek();
-        if (token.kind == TokenKind::Minus || token.kind == TokenKind::Bang)
+        if (token.kind == TokenKind::Minus || token.kind == TokenKind::Bang || token.kind == TokenKind::Tilde)
         {
             advance();
             return makeExpr(token, Unary{token.kind, parseExpression(UnaryBp)});
@@ -1017,7 +1039,7 @@ class Parser
             advance();
             try
             {
-                return makeExpr(token, IntLit{std::stoll(token.text)});
+                return makeExpr(token, IntLit{intLiteralValue(token.text)});
             }
             catch (const std::out_of_range &)
             {

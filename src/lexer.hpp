@@ -13,6 +13,8 @@
     X(Question) X(QuestionDot) X(QuestionQuestion) X(Comma) X(Semicolon) X(Dot) X(Colon) X(Arrow) X(FatArrow)                                  \
     X(Plus) X(Minus) X(Star) X(Slash) X(Percent)                                    \
     X(Assign) X(PlusAssign) X(MinusAssign) X(StarAssign) X(SlashAssign)             \
+    X(Amp) X(Pipe) X(Caret) X(Tilde) X(Shl) X(Shr)                                  \
+    X(AmpAssign) X(PipeAssign) X(CaretAssign) X(ShlAssign) X(ShrAssign)             \
     X(PlusPlus) X(MinusMinus)                                                       \
     X(Eq) X(NotEq) X(Lt) X(Gt) X(Le) X(Ge) X(AndAnd) X(OrOr) X(Bang)                \
     X(TemplateStart) X(TemplateText) X(TemplateExprStart) X(TemplateExprEnd) X(TemplateEnd) \

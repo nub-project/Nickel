@@ -15,15 +15,15 @@ Releases 0.9.0 to 1.0.0. Behaviour of each feature is in docs/SPEC.md, hard deci
 
 ## feat: bitwise operators and wrapping arithmetic
 
-- [ ] feat: add hexadecimal and binary integer literals
+- [x] feat: add hexadecimal and binary integer literals
   - Do: `0xFF`, `0b1010` in the lexer, parser and codegen. A hexadecimal or binary literal is a bit pattern of up to 64 bits (16 hex digits, 64 binary digits), so `0xFFFFFFFFFFFFFFFF` is `-1` and `0x8000000000000000` is the smallest `int`; a decimal literal must still fit in `int`. Errors with line and column for `0x` without digits, a digit that does not belong to the base, and too many digits. Update docs/grammar.txt. Tests `tokens_int_literals` and `run_int_literals`.
   - Done when: the literals work in every place an integer literal does, including `switch` cases and constants.
   - Check: `cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build -R run_int_literals --no-tests=error`
-- [ ] feat: add bitwise operators and shifts
+- [x] feat: add bitwise operators and shifts
   - Do: Per SPEC "Bitwise operators and wrapping arithmetic": `&`, `|`, `^`, unary `~`, `<<`, `>>` (arithmetic) and the compound assignments `&=`, `|=`, `^=`, `<<=`, `>>=` on `int`, with the precedence in the SPEC (bitwise binds tighter than comparison). Lexer, parser, AST dump, sema (an operand that is not `int` is an error that names the operand type) and codegen. A shift count below 0 or above 63 throws the catchable error `shift count out of range`. Update docs/grammar.txt. Tests `ast_bitwise`, `check_bitwise`, `run_bitwise` (precedence cases such as `a & b == c`, `1 << 62`, negative `>>`, compound assignment on a list element and a field, shift count errors caught with `try`).
   - Done when: `&&`, `||`, `??` and every existing expression parse as before and the three tests pass.
   - Check: `cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build -R run_bitwise --no-tests=error`
-- [ ] feat: add wrapping arithmetic and bit methods on int
+- [x] feat: add wrapping arithmetic and bit methods on int
   - Do: Methods on `int` per SPEC: `wrappingAdd`, `wrappingSub`, `wrappingMul`, `wrappingNeg` (two's complement, no error), `shiftRightUnsigned(n)`, `rotateLeft(n)`, `rotateRight(n)` (count taken modulo 64) and `bitCount()`. Emit LLVM `add`, `sub`, `mul`, `lshr`, `fshl`, `fshr` and `ctpop` directly. Test `run_wrapping` including a 64-bit FNV-1a hash of `"a"` computed in NikLang that equals 0xaf63dc4c8601ec8c (check the constant against a small C program before relying on it) and the smallest `int` negated with `wrappingNeg`.
   - Done when: the test passes and the ordinary `+ - *` still throw `integer overflow`.
   - Check: `cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build -R run_wrapping --no-tests=error`

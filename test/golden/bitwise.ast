@@ -1,0 +1,16 @@
+func main() -> void
+  var int a = 6
+  var int b = 3
+  expr (call print (== (& a b) 2))
+  expr (call print (| a (^ b (& a b))))
+  expr (call print (<< 1 (+ 2 1)))
+  expr (call print (+ (~ a) 1) (- (~ a)))
+  expr (call print (< a (| b 1)))
+  expr (call print (?? (|| (&& a b) a) b))
+  expr (&= a 1)
+  expr (|= a 2)
+  expr (^= a 3)
+  expr (<<= a 4)
+  expr (>>= a 1)
+  expr (>>= (index xs 0) 2)
+  expr (<<= (. p x) 2)

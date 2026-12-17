@@ -1,0 +1,11 @@
+true
+true -5 0
+true true -2
+1 true 16
+true 1 1 true
+true true 1
+0 8 64 1
+caught integer overflow
+caught integer overflow
+caught integer overflow
+caught shift count out of range

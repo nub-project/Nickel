@@ -53,15 +53,19 @@ return_stmt   : "return" [ expression ] ";"
 try_stmt      : "try" block { "catch" "(" type IDENT ")" block } [ "finally" block ]
 
 expression    : assignment
-assignment    : coalesce [ ( "=" | "+=" | "-=" | "*=" | "/=" ) assignment ]
+assignment    : coalesce [ ( "=" | "+=" | "-=" | "*=" | "/=" | "&=" | "|=" | "^=" | "<<=" | ">>=" ) assignment ]
 coalesce      : logic_or [ "??" coalesce ]
 logic_or      : logic_and { "||" logic_and }
 logic_and     : equality  { "&&" equality }
 equality      : comparison { ( "==" | "!=" ) comparison }
-comparison    : term { ( "<" | ">" | "<=" | ">=" ) term }
+comparison    : bit_or { ( "<" | ">" | "<=" | ">=" ) bit_or }
+bit_or        : bit_xor { "|" bit_xor }
+bit_xor       : bit_and { "^" bit_and }
+bit_and       : shift { "&" shift }
+shift         : term { ( "<<" | ">>" ) term }
 term          : factor { ( "+" | "-" ) factor }
 factor        : unary { ( "*" | "/" | "%" ) unary }
-unary         : ( "-" | "!" ) unary | postfix
+unary         : ( "-" | "!" | "~" ) unary | postfix
 postfix       : primary { "(" [ arguments ] ")" | "[" expression "]" | ( "." | "?." ) IDENT [ "(" [ arguments ] ")" ] | "++" | "--" }
 arguments     : expression { "," expression }
 primary       : "null" | switch_expr | IDENT "{" [ IDENT ":" expression { "," IDENT ":" expression } ] "}" | "this" | INT | FLOAT | STRING | CHAR | template | array_literal | "true" | "false" | IDENT | "(" expression ")"
@@ -71,6 +75,9 @@ array_literal : "[" [ expression { "," expression } ] "]"
 template      : "`" { TEMPLATE_TEXT | "${" expression "}" } "`"
 
 Notes
+  - INT is decimal digits, or 0x followed by 1 to 16 hexadecimal digits, or 0b followed by 1 to 64 binary digits. A decimal
+    literal must fit in int. A hexadecimal or binary literal is a 64-bit pattern, so 0xFFFFFFFFFFFFFFFF is -1 and
+    0x8000000000000000 is the smallest int. A missing digit, a digit of another base and too many digits are errors.
   - Strings are UTF-8 byte sequences. + joins two strings, += appends. A template literal is always a string:
     each ${expression} is converted to text, so `n = ${n}` works for any type. Escapes in templates: \` and \$.
   - Built-in string functions: substring(s, start, count), indexOf(s, needle) (-1 if absent), repeat(s, times);
@@ -81,8 +88,9 @@ Notes
     function share the same data. == does not compare them.
   - The type of [ ... ] comes from where it is used: int[3] a = [1, 2, 3]; is an array, int[] a = [1, 2, 3]; a list, and
     float[] f = [1, 2.5]; converts each element. Without a declared type it is a list of the first element's type.
-  - Methods: x.len() works on strings, arrays and lists; list.push(x) and list.pop() only on lists. They are the only
-    methods for now and cannot be called as plain functions. Out-of-range indexes and pop
+  - Methods: x.len() works on strings, arrays and lists; list.push(x) and list.pop() only on lists. On int: x.wrappingAdd(y), wrappingSub(y),
+    wrappingMul(y), wrappingNeg(), shiftRightUnsigned(n), rotateLeft(n), rotateRight(n) (count modulo 64) and bitCount();
+    shiftRightUnsigned throws "shift count out of range" outside 0 to 63. Methods cannot be called as plain functions. Out-of-range indexes and pop
     on an empty list stop the program with a runtime error. s[i] reads one byte of a string as a char and is read-only.
   - The left side of an assignment, ++ and -- must be an identifier or an element a[i] (checked after parsing).
   - A call target must be an identifier (checked after parsing).
