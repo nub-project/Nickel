@@ -275,6 +275,11 @@ class Lexer
     {
         int line = line_, col = col_;
         size_t start = pos_;
+        if (peek() == '0' && (peek(1) == 'x' || peek(1) == 'b'))
+        {
+            scanRadixNumber(line, col);
+            return;
+        }
         while (isDigit(peek()))
             advance();
         bool isFloat = peek() == '.' && isDigit(peek(1));
@@ -285,6 +290,34 @@ class Lexer
                 advance();
         }
         emit(isFloat ? TokenKind::FloatLiteral : TokenKind::IntLiteral, src_.substr(start, pos_ - start), line, col);
+    }
+
+    void scanRadixNumber(int line, int col)
+    {
+        size_t start = pos_;
+        bool hex = peek(1) == 'x';
+        const char *name = hex ? "hexadecimal" : "binary";
+        advance();
+        advance();
+        size_t digitsStart = pos_;
+        while (isIdentStart(peek()) || isDigit(peek()))
+            advance();
+        std::string_view digits(src_.data() + digitsStart, pos_ - digitsStart);
+        std::string error;
+        if (digits.empty())
+            error = std::string(name) + " literal has no digits";
+        for (char c : digits)
+        {
+            bool ok = hex ? std::isxdigit(static_cast<unsigned char>(c)) != 0 : (c == '0' || c == '1');
+            if (!ok && error.empty())
+                error = std::string("'") + c + "' is not a " + name + " digit";
+        }
+        if (error.empty() && digits.size() > (hex ? 16u : 64u))
+            error = std::string("too many digits in ") + name + " literal";
+        if (error.empty())
+            emit(TokenKind::IntLiteral, src_.substr(start, pos_ - start), line, col);
+        else
+            emit(TokenKind::Error, error, line, col);
     }
 
     // Reads template text up to the closing backtick or the next ${, then emits that delimiter.

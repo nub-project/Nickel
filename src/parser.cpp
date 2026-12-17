@@ -92,6 +92,14 @@ template <class T> StmtPtr makeStmt(const Token &at, T node)
     return std::make_unique<Stmt>(Stmt{std::move(node), at.line, at.col});
 }
 
+// Hexadecimal and binary literals are bit patterns of up to 64 bits; decimal ones must fit in int (throws out_of_range).
+long long intLiteralValue(const std::string &text)
+{
+    if (text.size() > 2 && text[0] == '0' && (text[1] == 'x' || text[1] == 'b'))
+        return static_cast<long long>(std::stoull(text.substr(2), nullptr, text[1] == 'x' ? 16 : 2));
+    return std::stoll(text);
+}
+
 class Parser
 {
   public:
@@ -212,7 +220,7 @@ class Parser
             long long value = 0;
             try
             {
-                value = std::stoll(length.text);
+                value = intLiteralValue(length.text);
             }
             catch (const std::out_of_range &)
             {
@@ -1017,7 +1025,7 @@ class Parser
             advance();
             try
             {
-                return makeExpr(token, IntLit{std::stoll(token.text)});
+                return makeExpr(token, IntLit{intLiteralValue(token.text)});
             }
             catch (const std::out_of_range &)
             {
