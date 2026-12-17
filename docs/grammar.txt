@@ -88,8 +88,9 @@ Notes
     function share the same data. == does not compare them.
   - The type of [ ... ] comes from where it is used: int[3] a = [1, 2, 3]; is an array, int[] a = [1, 2, 3]; a list, and
     float[] f = [1, 2.5]; converts each element. Without a declared type it is a list of the first element's type.
-  - Methods: x.len() works on strings, arrays and lists; list.push(x) and list.pop() only on lists. They are the only
-    methods for now and cannot be called as plain functions. Out-of-range indexes and pop
+  - Methods: x.len() works on strings, arrays and lists; list.push(x) and list.pop() only on lists. On int: x.wrappingAdd(y), wrappingSub(y),
+    wrappingMul(y), wrappingNeg(), shiftRightUnsigned(n), rotateLeft(n), rotateRight(n) (count modulo 64) and bitCount();
+    shiftRightUnsigned throws "shift count out of range" outside 0 to 63. Methods cannot be called as plain functions. Out-of-range indexes and pop
     on an empty list stop the program with a runtime error. s[i] reads one byte of a string as a char and is read-only.
   - The left side of an assignment, ++ and -- must be an identifier or an element a[i] (checked after parsing).
   - A call target must be an identifier (checked after parsing).
