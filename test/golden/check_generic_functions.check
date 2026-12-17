@@ -1,0 +1,21 @@
+test/sema/generic_functions.nl:82:14: error: operator '+' cannot be applied to 'T' and 'int'
+test/sema/generic_functions.nl:87:14: error: operator '<' cannot be applied to 'T' and 'T'
+test/sema/generic_functions.nl:92:11: error: cannot print a value of type 'T'
+test/sema/generic_functions.nl:98:12: error: cannot read the field 'size' of a value of type 'T'
+test/sema/generic_functions.nl:103:12: error: a value of type parameter 'T' has no method 'compareTo'
+test/sema/generic_functions.nl:108:5: error: 'x' must be given a value: a type parameter has no default value, add '= ...' or write T?
+test/sema/generic_functions.nl:109:12: error: cannot return 'null' from a function returning 'T'
+test/sema/generic_functions.nl:114:14: error: operator '==' cannot be applied to 'T' and 'U'
+test/sema/generic_functions.nl:119:12: error: cannot return 'T' from a function returning 'int'
+test/sema/generic_functions.nl:124:9: error: condition must be 'bool' but is 'T'
+test/sema/generic_functions.nl:147:17: error: type parameter 'T' of 'dup' is 'int' from an earlier argument, but argument 2 gives 'string'
+test/sema/generic_functions.nl:148:10: error: function 'dup' expects 2 argument(s) but got 3
+test/sema/generic_functions.nl:149:12: error: cannot infer type parameter 'T' of 'make'; write the type arguments, as in make<...>(...)
+test/sema/generic_functions.nl:150:12: error: function 'make' expects 1 type argument(s) but got 2
+test/sema/generic_functions.nl:151:12: error: unknown type 'Missing'
+test/sema/generic_functions.nl:152:22: error: argument 2 of 'dup' must be 'int' but is 'string'
+test/sema/generic_functions.nl:153:22: error: argument 1 of 'dup' must be 'string' but is 'int'
+test/sema/generic_functions.nl:153:25: error: argument 2 of 'dup' must be 'string' but is 'int'
+test/sema/generic_functions.nl:153:10: error: cannot assign 'string' to 'n7' of type 'int'
+test/sema/generic_functions.nl:154:10: error: cannot infer type parameter 'T' of 'listOf'; write the type arguments, as in listOf<...>(...)
+test/sema/generic_functions.nl:155:24: error: argument 1 of 'count' must be 'string[]' but is 'int[]'

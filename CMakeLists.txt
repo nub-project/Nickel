@@ -132,6 +132,7 @@ add_golden_test(run_structs_inline test/run/structs_inline.nl "" test/run/struct
 add_golden_test(run_modules_structs test/modules/structs/main.nl "" test/modules/structs/main.expected)
 add_golden_test(check_struct test/sema/errors_struct.nl --check test/golden/sema_struct.check)
 add_golden_test(ast_struct_errors test/parser/struct_errors.nl --dump-ast test/golden/struct_errors.ast)
+add_golden_test(check_generic_functions test/sema/generic_functions.nl --check test/golden/check_generic_functions.check)
 add_golden_test(check_switch_expr test/sema/errors_switch_expr.nl --check test/golden/sema_switch_expr.check)
 add_golden_test(check_null_switch_expr test/sema/null_switch_expr.nl --check test/golden/sema_null_switch_expr.check)
 add_golden_test(ast_switch_expr test/parser/switch_expr.nl --dump-ast test/golden/switch_expr.ast)
