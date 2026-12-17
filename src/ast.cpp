@@ -44,6 +44,11 @@ Type Type::enumType(std::string name)
     return {TypeKind::Enum, nullptr, 0, std::move(name)};
 }
 
+Type Type::typeParam(std::string name)
+{
+    return {TypeKind::Param, nullptr, 0, std::move(name)};
+}
+
 bool Type::operator==(const Type &other) const
 {
     if (kind != other.kind || nullable != other.nullable)
@@ -52,7 +57,7 @@ bool Type::operator==(const Type &other) const
         return length == other.length && *elem == *other.elem;
     if (kind == TypeKind::List)
         return *elem == *other.elem;
-    if (kind == TypeKind::Class || kind == TypeKind::Enum || kind == TypeKind::Struct)
+    if (kind == TypeKind::Class || kind == TypeKind::Enum || kind == TypeKind::Struct || kind == TypeKind::Param)
         return name == other.name;
     return true;
 }
@@ -87,6 +92,8 @@ std::string typeNameWithoutMark(const Type &type)
     case TypeKind::Struct:
     case TypeKind::Enum:
         return type.name.substr(type.name.rfind('.') + 1);
+    case TypeKind::Param:
+        return type.name;
     case TypeKind::Array:
     case TypeKind::List:
     {

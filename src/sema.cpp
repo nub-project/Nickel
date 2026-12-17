@@ -66,7 +66,53 @@ struct FuncSig
     std::vector<Type> params;
     Type ret;
     bool anyArgs = false; // print and toString accept values of any type
+    std::vector<std::string> typeParams = {};
 };
+
+using Bindings = std::unordered_map<std::string, Type>;
+
+bool mentions(const Type &t, const std::vector<std::string> &names)
+{
+    if (t.kind == TypeKind::Param)
+        return std::find(names.begin(), names.end(), t.name) != names.end();
+    return t.elem && mentions(*t.elem, names);
+}
+
+Type substitute(const Type &t, const Bindings &bound)
+{
+    if (t.kind == TypeKind::Param)
+    {
+        auto it = bound.find(t.name);
+        return it == bound.end() ? t : it->second.withNullable(it->second.nullable || t.nullable);
+    }
+    if (!t.elem)
+        return t;
+    Type copy = t;
+    copy.elem = std::make_shared<const Type>(substitute(*t.elem, bound));
+    return copy;
+}
+
+// Collects what each type parameter in `pattern` must be for `actual` to fit. On a disagreement, returns false
+// and says which parameter was offered which type.
+bool unify(const Type &pattern, const Type &actual, Bindings &bound, const std::vector<std::string> &names,
+           std::string &clashName, Type &clashType)
+{
+    if (actual.kind == TypeKind::Error || actual.kind == TypeKind::Null)
+        return true;
+    if (pattern.kind == TypeKind::Param && mentions(pattern, names))
+    {
+        Type offered = pattern.nullable ? actual.withNullable(false) : actual;
+        auto [it, fresh] = bound.emplace(pattern.name, offered);
+        if (fresh || it->second == offered)
+            return true;
+        clashName = pattern.name;
+        clashType = offered;
+        return false;
+    }
+    if (pattern.elem && actual.elem)
+        return unify(*pattern.elem, *actual.elem, bound, names, clashName, clashType);
+    return true;
+}
 
 bool isNumeric(Type t)
 {
@@ -92,7 +138,8 @@ bool printable(const Type &t)
 {
     if (t.elem && t.elem->kind == TypeKind::Enum)
         return false;
-    if (t.kind == TypeKind::Class || t.kind == TypeKind::Struct || t.kind == TypeKind::Null)
+    if (t.kind == TypeKind::Class || t.kind == TypeKind::Struct || t.kind == TypeKind::Null ||
+        t.kind == TypeKind::Param)
         return false;
     return t.elem ? printable(*t.elem) : true;
 }
@@ -389,6 +436,7 @@ class Analyzer
     const Expr *allowedSuper_ = nullptr; // the super(...) call that opens the constructor being checked
     bool inConstructor_ = false;
     std::unordered_set<std::string> finalStatics_; // "Class.field" of every static final field
+    std::unordered_set<std::string> typeParams_; // of the generic function being declared or checked
     std::string currentClass_;           // program-wide name of the class whose method is being checked, or empty
 
     template <class Node> void error(const Node &at, std::string message)
@@ -432,7 +480,7 @@ class Analyzer
     // A class value has no default: without a value it would be null. A struct has none when a field of it is one.
     bool startsNull(const Type &type, int depth = 0) const
     {
-        if (type.kind == TypeKind::Class)
+        if (type.kind == TypeKind::Class || type.kind == TypeKind::Param)
             return !type.nullable;
         if (type.kind == TypeKind::Struct && !type.nullable && depth < 16)
         {
@@ -573,7 +621,7 @@ class Analyzer
     }
 
     // Replaces the class names a type mentions with their program-wide names.
-    bool resolveType(Type &type, const Stmt &at)
+    template <class Node> bool resolveType(Type &type, const Node &at)
     {
         if (type.elem)
         {
@@ -584,6 +632,11 @@ class Analyzer
         }
         if (type.kind != TypeKind::Class)
             return true;
+        if (typeParams_.count(type.name))
+        {
+            type = Type::typeParam(type.name).withNullable(type.nullable);
+            return true;
+        }
         if (auto en = visibleEnums_.find(type.name); en != visibleEnums_.end())
         {
             bool nullable = type.nullable;
@@ -1075,13 +1128,23 @@ class Analyzer
             error(at, "function '" + func.name + "' is already declared");
             return;
         }
+        typeParams_.clear();
+        FuncSig sig;
+        for (const TypeParam &tp : func.typeParams)
+        {
+            if (visibleClasses_.count(tp.name) || visibleEnums_.count(tp.name))
+                error(tp, "type parameter '" + tp.name + "' has the same name as a type");
+            typeParams_.insert(tp.name);
+            sig.typeParams.push_back(tp.name);
+        }
         bool ok = resolveType(func.ret, at);
-        FuncSig sig{{}, ok ? func.ret : Type::Error};
+        sig.ret = ok ? func.ret : Type::Error;
         for (Param &p : func.params)
         {
             ok = resolveType(p.type, at) && ok;
             sig.params.push_back(p.type);
         }
+        typeParams_.clear();
         if (func.isExtern)
         {
             auto plain = [](const Type &t) { return t == Type::Int || t == Type::Float || t == Type::String; };
@@ -1145,7 +1208,9 @@ class Analyzer
         }
         else if (startsNull(n.type))
             error(s, "'" + n.name + "' must be given a value: " +
-                         (n.type.kind == TypeKind::Class
+                         (n.type.kind == TypeKind::Param
+                              ? "a type parameter has no default value, add '= ...' or write " + typeName(n.type) + "?"
+                          : n.type.kind == TypeKind::Class
                               ? typeName(n.type) + " cannot be null, write " + typeName(n.type) + "? or add '= ...'"
                           : n.type.kind == TypeKind::Struct
                               ? "a field of " + typeName(n.type) + " cannot be null, add '= ...'"
@@ -1491,6 +1556,9 @@ class Analyzer
         if (n.isExtern || n.isAbstract)
             return;
         currentRet_ = n.ret;
+        typeParams_.clear();
+        for (const TypeParam &tp : n.typeParams)
+            typeParams_.insert(tp.name);
         auto savedNarrowed = std::move(narrowed_);
         narrowed_.clear();
         inFunction_ = true;
@@ -1505,6 +1573,7 @@ class Analyzer
         narrowed_ = std::move(savedNarrowed);
         inFunction_ = false;
         currentRet_.reset();
+        typeParams_.clear();
         if (n.ret != Type::Void && !returns(n.body))
             error(s, "function '" + n.name + "' might not return a value");
     }
@@ -2301,6 +2370,13 @@ class Analyzer
                 id && !n.isSuper && !find(id->name) && visibleClasses_.count(id->name))
                 return inferStaticCall(n, e, visibleClasses_.at(id->name));
             receiver = valueOf(*n.args[0]);
+            if (receiver->kind == TypeKind::Param)
+            {
+                for (size_t i = 1; i < n.args.size(); ++i)
+                    checkExpr(*n.args[i]);
+                error(e, "a value of type parameter " + quote(*receiver) + " has no method '" + n.callee + "'");
+                return Type::Error;
+            }
             if (hasMembers(*receiver))
             {
                 if (receiver->nullable && !n.optional)
@@ -2389,12 +2465,36 @@ class Analyzer
         const FuncSig &sig = it->second;
         if (!builtins_.count(n.callee))
             n.symbol = visible->second;
+        const std::vector<std::string> &names = sig.typeParams;
+        Bindings bound;
+        bool failed = false;
+        if (!n.typeArgs.empty() && names.empty())
+        {
+            error(e, "function '" + n.callee + "' is not generic and takes no type arguments");
+            failed = true;
+        }
+        else if (!n.typeArgs.empty() && n.typeArgs.size() != names.size())
+        {
+            error(e, "function '" + n.callee + "' expects " + std::to_string(names.size()) +
+                         " type argument(s) but got " + std::to_string(n.typeArgs.size()));
+            failed = true;
+        }
+        else
+            for (size_t i = 0; i < n.typeArgs.size(); ++i)
+            {
+                failed = !resolveType(n.typeArgs[i], e) || failed;
+                bound[names[i]] = n.typeArgs[i];
+            }
+        bool inferred = !names.empty() && n.typeArgs.empty();
+        std::vector<Type> params;
+        for (const Type &p : sig.params)
+            params.push_back(substitute(p, bound));
         std::vector<Type> argTypes;
         for (size_t i = 0; i < n.args.size(); ++i)
         {
             const Type *expected = nullptr;
-            if (!sig.anyArgs && i < sig.params.size())
-                expected = &sig.params[i];
+            if (!sig.anyArgs && i < params.size() && !(inferred && mentions(params[i], names)))
+                expected = &params[i];
             else if (n.callee == "push" && i == 1 && argTypes[0].kind == TypeKind::List)
                 expected = argTypes[0].elem.get();
             argTypes.push_back(i == 0 && receiver ? *receiver : valueOf(*n.args[i], expected));
@@ -2402,17 +2502,44 @@ class Analyzer
 
         if (sig.anyArgs)
             return inferGeneric(n, e, argTypes);
-        if (n.args.size() != sig.params.size())
+        if (failed)
+            return Type::Error;
+        if (n.args.size() != params.size())
         {
-            error(e, "function '" + n.callee + "' expects " + std::to_string(sig.params.size()) +
+            error(e, "function '" + n.callee + "' expects " + std::to_string(params.size()) +
                          " argument(s) but got " + std::to_string(n.args.size()));
-            return sig.ret;
+            return inferred ? Type::Error : sig.ret;
+        }
+        if (inferred)
+        {
+            std::string clashName;
+            Type clashType;
+            for (size_t i = 0; i < argTypes.size(); ++i)
+                if (!unify(sig.params[i], argTypes[i], bound, names, clashName, clashType))
+                {
+                    error(*n.args[i], "type parameter '" + clashName + "' of '" + n.callee + "' is " +
+                                          quote(bound.at(clashName)) + " from an earlier argument, but argument " +
+                                          std::to_string(i + 1) + " gives " + quote(clashType));
+                    return Type::Error;
+                }
+            for (const std::string &name : names)
+            {
+                if (!bound.count(name))
+                {
+                    error(e, "cannot infer type parameter '" + name + "' of '" + n.callee +
+                                 "'; write the type arguments, as in " + n.callee + "<...>(...)");
+                    return Type::Error;
+                }
+                n.typeArgs.push_back(bound.at(name));
+            }
+            for (size_t i = 0; i < params.size(); ++i)
+                params[i] = substitute(sig.params[i], bound);
         }
         for (size_t i = 0; i < argTypes.size(); ++i)
-            if (argTypes[i] != Type::Error && !assignable(sig.params[i], argTypes[i]))
+            if (argTypes[i] != Type::Error && !assignable(params[i], argTypes[i]))
                 error(*n.args[i], "argument " + std::to_string(i + 1) + " of '" + n.callee + "' must be " +
-                                      quote(sig.params[i]) + " but is " + quote(argTypes[i]));
-        return sig.ret;
+                                      quote(params[i]) + " but is " + quote(argTypes[i]));
+        return substitute(sig.ret, bound);
     }
 };
 
