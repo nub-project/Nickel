@@ -48,6 +48,16 @@ endfunction()
 add_test(NAME version COMMAND niklang --version)
 set_tests_properties(version PROPERTIES PASS_REGULAR_EXPRESSION "^niklang ${PROJECT_VERSION}")
 
+add_test(NAME cli_help COMMAND niklang --help)
+set_tests_properties(cli_help PROPERTIES PASS_REGULAR_EXPRESSION "^Usage: niklang" FAIL_REGULAR_EXPRESSION "dump")
+add_test(NAME cli_version_short COMMAND niklang -V)
+set_tests_properties(cli_version_short PROPERTIES PASS_REGULAR_EXPRESSION "^niklang ${PROJECT_VERSION}")
+add_test(NAME cli_usage_error
+  COMMAND ${CMAKE_COMMAND} -DNIKLANG=$<TARGET_FILE:niklang> -P ${CMAKE_SOURCE_DIR}/test/cli_usage_error.cmake)
+add_test(NAME cli_build_output
+  COMMAND ${CMAKE_COMMAND} -DNIKLANG=$<TARGET_FILE:niklang> -DSRC=${CMAKE_SOURCE_DIR} -DBIN=${CMAKE_BINARY_DIR}
+    -P ${CMAKE_SOURCE_DIR}/test/cli_build_output.cmake)
+
 foreach(name mainTest subTest_1 subTest_2 subTest_3 subTest_4)
   add_golden_test(tokens_${name} test/${name}.nl --dump-tokens test/golden/${name}.tokens)
   add_golden_test(ast_${name} test/${name}.nl --dump-ast test/golden/${name}.ast)
@@ -176,4 +186,4 @@ set_tests_properties(cli_dump_tokens PROPERTIES PASS_REGULAR_EXPRESSION "3:1 KwF
 add_test(NAME cli_dump_ast COMMAND niklang ${CMAKE_SOURCE_DIR}/test/mainTest.nl --dump-ast)
 set_tests_properties(cli_dump_ast PROPERTIES PASS_REGULAR_EXPRESSION "func Main\\(\\) -> void")
 add_test(NAME cli_old_flag_rejected COMMAND niklang ${CMAKE_SOURCE_DIR}/test/mainTest.nl -t)
-set_tests_properties(cli_old_flag_rejected PROPERTIES PASS_REGULAR_EXPRESSION "Usage:")
+set_tests_properties(cli_old_flag_rejected PROPERTIES PASS_REGULAR_EXPRESSION "unknown option -t; try niklang --help")
