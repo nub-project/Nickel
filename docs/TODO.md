@@ -52,7 +52,7 @@ Releases 0.9.0 to 1.0.0. Behaviour of each feature is in docs/SPEC.md, hard deci
 
 ## feat: generic types
 
-- [ ] feat: parse generic classes, structs and interfaces and type arguments in types
+- [x] feat: parse generic classes, structs and interfaces and type arguments in types
   - Do: Grammar and parser for `class Box<T>`, `struct Pair<A, B>`, `interface Container<T>`, `extends Base<T>`, `implements Container<T>`, the type `Box<int>` and `Box<int>?` and `Box<int>[]`, `new Box<int>(1)` and the literal `Box<int> { value: 1 }`. Nested `Box<Box<int>>` works: the lexer now has `>>`, `>=` and `>>=` for shifts and comparisons, and the parser splits them when they close type arguments. Add AST nodes and dump output, update docs/grammar.txt. Tests `ast_generic_types`, `ast_generic_types_errors`.
   - Done when: existing expressions with `<` and `>` parse as before and the golden trees cover every form above.
   - Check: `cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build -R ast_generic_types --no-tests=error`
