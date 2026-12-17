@@ -44,6 +44,11 @@ Type Type::enumType(std::string name)
     return {TypeKind::Enum, nullptr, 0, std::move(name)};
 }
 
+Type Type::typeParam(std::string name)
+{
+    return {TypeKind::Param, nullptr, 0, std::move(name)};
+}
+
 bool Type::operator==(const Type &other) const
 {
     if (kind != other.kind || nullable != other.nullable)
@@ -52,7 +57,7 @@ bool Type::operator==(const Type &other) const
         return length == other.length && *elem == *other.elem;
     if (kind == TypeKind::List)
         return *elem == *other.elem;
-    if (kind == TypeKind::Class || kind == TypeKind::Enum || kind == TypeKind::Struct)
+    if (kind == TypeKind::Class || kind == TypeKind::Enum || kind == TypeKind::Struct || kind == TypeKind::Param)
         return name == other.name;
     return true;
 }
@@ -87,6 +92,8 @@ std::string typeNameWithoutMark(const Type &type)
     case TypeKind::Struct:
     case TypeKind::Enum:
         return type.name.substr(type.name.rfind('.') + 1);
+    case TypeKind::Param:
+        return type.name;
     case TypeKind::Array:
     case TypeKind::List:
     {
@@ -217,6 +224,13 @@ std::string str(const Call &n)
                      : n.method   ? "(method "
                                   : "(call ") +
                     n.callee;
+    if (!n.typeArgs.empty())
+    {
+        s += '<';
+        for (size_t i = 0; i < n.typeArgs.size(); ++i)
+            s += (i ? ", " : "") + typeName(n.typeArgs[i]);
+        s += '>';
+    }
     for (const ExprPtr &arg : n.args)
         s += " " + str(*arg);
     return s + ")";
@@ -368,7 +382,15 @@ class Printer
     void print(const FuncDecl &n, int d, bool showAbstract = true)
     {
         line(d) << (n.exported ? "export " : "") << (n.isExtern ? "extern " : "") << (n.isOverride ? "override " : "")
-                << (n.isStatic ? "static " : "") << (n.isFinal ? "final " : "") << (n.isAbstract && showAbstract ? "abstract " : "") << "func " << n.name << '(';
+                << (n.isStatic ? "static " : "") << (n.isFinal ? "final " : "") << (n.isAbstract && showAbstract ? "abstract " : "") << "func " << n.name;
+        if (!n.typeParams.empty())
+        {
+            out_ << '<';
+            for (size_t i = 0; i < n.typeParams.size(); ++i)
+                out_ << (i ? ", " : "") << n.typeParams[i].name;
+            out_ << '>';
+        }
+        out_ << '(';
         for (size_t i = 0; i < n.params.size(); ++i)
             out_ << (i ? ", " : "") << typeName(n.params[i].type) << ' ' << n.params[i].name;
         out_ << ") -> " << typeName(n.ret) << '\n';
@@ -383,4 +405,18 @@ void dump(const Program &program, std::ostream &out)
     Printer printer(out);
     for (const StmtPtr &item : program.items)
         printer.stmt(*item, 0);
+}
+
+Type substitute(const Type &t, const Bindings &bound)
+{
+    if (t.kind == TypeKind::Param)
+    {
+        auto it = bound.find(t.name);
+        return it == bound.end() ? t : it->second.withNullable(it->second.nullable || t.nullable);
+    }
+    if (!t.elem)
+        return t;
+    Type copy = t;
+    copy.elem = std::make_shared<const Type>(substitute(*t.elem, bound));
+    return copy;
 }

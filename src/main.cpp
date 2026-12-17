@@ -7,6 +7,7 @@
 #include "codegen.hpp"
 #include "lexer.hpp"
 #include "loader.hpp"
+#include "monomorph.hpp"
 #include "parser.hpp"
 #include "pathutil.hpp"
 #include "sema.hpp"
@@ -176,6 +177,9 @@ int main(int argc, char *argv[])
     if (!loaded.errors.empty())
         return report(path, loaded.errors);
     std::vector<Diagnostic> semaErrors = analyze(loaded.project);
+    if (!semaErrors.empty())
+        return report(path, semaErrors);
+    semaErrors = monomorphize(loaded.project);
     if (!semaErrors.empty())
         return report(path, semaErrors);
     if (flag == "--check")

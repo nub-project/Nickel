@@ -1165,6 +1165,8 @@ class Generator
 
     void stmt(const FuncDecl &n)
     {
+        if (!n.typeParams.empty())
+            return;
         if (!n.isExtern)
         {
             genFunction(n, prefix_ + n.name, nullptr);

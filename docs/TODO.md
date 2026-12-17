@@ -37,15 +37,15 @@ Releases 0.9.0 to 1.0.0. Behaviour of each feature is in docs/SPEC.md, hard deci
 
 ## feat: generic functions
 
-- [ ] feat: parse type parameters and explicit type arguments on functions
+- [x] feat: parse type parameters and explicit type arguments on functions
   - Do: Grammar and parser for `func name<T, U>(...)`, `export func name<T>(...)` and calls `name<int>(x)`, `empty<string>()`. A call with type arguments is told apart from a comparison by parsing speculatively: `<` starts type arguments only when a matching `>` is followed by `(`. Add the nodes to the AST and to the `--dump-ast` printer. Errors with line and column for an empty list `<>`, a repeated parameter name, a missing `>`, and a type parameter named like a type that exists. Update docs/grammar.txt. Tests `ast_generic_functions` (golden tree) and `ast_generic_functions_errors`.
   - Done when: the golden trees are stable and ordinary comparisons such as `a < b > (c)` still parse as before.
   - Check: `cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build -R ast_generic_functions --no-tests=error`
-- [ ] feat: check generic function bodies and infer type arguments
+- [x] feat: check generic function bodies and infer type arguments
   - Do: In sema give each type parameter a scope and treat it as an opaque type in the body, following ADR 0002: copy, pass, return, `==` and `!=`, arrays, lists and `T?` of it, nothing else. Infer type arguments from the call's arguments (arrays and lists included, `T[]` against `int[]`), accept explicit ones, and report: a type parameter that cannot be inferred, a wrong number of type arguments, two arguments that disagree (`T` is `int` and `string`), and an operation the opaque type does not allow. Bounds are not part of this task. Tests `check_generic_functions` (golden checker output, valid and invalid programs).
   - Done when: valid generic functions pass `--check` and every error above has a message with line and column.
   - Check: `cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build -R check_generic_functions --no-tests=error`
-- [ ] feat: compile generic functions by monomorphization
+- [x] feat: compile generic functions by monomorphization
   - Do: In codegen emit one copy of a generic function per distinct tuple of type arguments, with mangled names, shared between call sites, including instantiations made inside other generic functions, recursive generic functions, and exported generic functions imported from another file. Limit nesting to 32 and report "generic instantiation too deep" at the call. Tests `run_generic_functions`, `run_modules_generics` (test/modules/generics/), and add the first to the `stress_*` list.
   - Done when: `first<T>`, `swap<T>`, a generic recursive function and a generic function that calls another generic one all run correctly with `int`, `string`, a class and a struct.
   - Check: `cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build -R run_modules_generics --no-tests=error`

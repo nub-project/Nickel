@@ -3,6 +3,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <unordered_map>
 #include <variant>
 #include <vector>
 
@@ -22,6 +23,7 @@ enum class TypeKind
     Class, // a user-defined class, held by reference
     Struct, // a user-defined struct, a value stored where it is declared and copied on assignment
     Enum,  // a user-defined enum, stored as the number of the chosen name
+    Param, // a type parameter of a generic function, opaque inside its body
     Null   // the type of the `null` literal
 };
 
@@ -30,7 +32,7 @@ struct Type
     TypeKind kind = TypeKind::Error;
     std::shared_ptr<const Type> elem; // element type of Array and List
     long long length = 0;             // Array only
-    std::string name;                 // Class only
+    std::string name;                 // Class, Struct, Enum and Param
     bool nullable = false;            // T?: may hold null
 
     static const Type Int, Float, Bool, String, Char, Void, Error, Null;
@@ -39,6 +41,7 @@ struct Type
     static Type classType(std::string name);
     static Type structType(std::string name);
     static Type enumType(std::string name);
+    static Type typeParam(std::string name);
 
     bool operator==(const Type &other) const;
     Type withNullable(bool value) const
@@ -80,6 +83,11 @@ enum class Access
     Protected,
     Public
 };
+
+using Bindings = std::unordered_map<std::string, Type>;
+
+// Replaces the type parameters named in `bound` inside a type.
+Type substitute(const Type &t, const Bindings &bound);
 
 std::string typeName(const Type &type);
 std::string typeNameWithoutMark(const Type &type);
@@ -192,6 +200,7 @@ struct Call
     bool isSuper = false;  // super.name(...): the receiver is `this`, the base class method is called directly
     std::string symbol;    // set by sema for a user function: its program-wide name; for super calls, the class
     bool optional = false; // receiver?.name(...): null when the receiver is null
+    std::vector<Type> typeArgs = {}; // name<int>(x): the explicit type arguments of a function call
 };
 
 struct SwitchValueArm
@@ -304,9 +313,16 @@ struct Param
     Access access = Access::Private; // fields only
     bool isFinal = false;            // fields only: set in the constructor or the class literal, never later
 };
+struct TypeParam
+{
+    std::string name;
+    int line;
+    int col;
+};
 struct FuncDecl
 {
     std::string name;
+    std::vector<TypeParam> typeParams; // func name<T, U>(...)
     std::vector<Param> params;
     Type ret;
     Block body;

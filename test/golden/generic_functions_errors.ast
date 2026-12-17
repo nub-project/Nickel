@@ -1,0 +1,8 @@
+test/parser/generic_functions_errors.nl:1:7: error: a type parameter list cannot be empty
+test/parser/generic_functions_errors.nl:2:11: error: type parameter 'T' is declared twice
+test/parser/generic_functions_errors.nl:3:9: error: expected '>' to close the type parameters but found '('
+test/parser/generic_functions_errors.nl:3:14: error: expected an expression but found '}'
+test/parser/generic_functions_errors.nl:5:8: error: type parameter 'Point' has the name of an existing type
+test/parser/generic_functions_errors.nl:6:8: error: expected a type parameter name but found 'int'
+test/parser/generic_functions_errors.nl:6:11: error: expected a variable name but found '>'
+test/parser/generic_functions_errors.nl:6:17: error: expected an expression but found '}'
