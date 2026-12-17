@@ -6,3 +6,4 @@ Facts for later sessions that the code does not show.
 - The task runner runs `Check:` commands with `cmd.exe` on Windows. Quote nothing with single quotes. `ctest -R name --no-tests=error` fails when the named test is not registered yet, which is why the checks use it.
 - The test `version` compares the binary's version with `VERSION`; it passes after any bump.
 - `README.md` documents the old `-t`, `-p`, `-c`, `-r` flags; the command line task and the final documentation task fix it.
+- The lexer produces `>>` and `>>=` as single tokens. When generics are parsed, a type argument list closing with `>>` (as in `Box<Box<int>>`) must split that token.
