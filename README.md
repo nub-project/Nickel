@@ -195,16 +195,16 @@ To build and run in one step, run `./build/niklang path/to/program.nl`. It build
 
 Usage: `niklang <file.nl> [option]`
 
-| Option      | Description                                              |
-| ----------- | -------------------------------------------------------- |
-| (none)           | Build in a temporary directory, run, delete the executable. |
-| `--dump-tokens`  | Tokenize a source file and display its tokens.           |
-| `--dump-ast`     | Parse a source file and display its AST.                 |
-| `--check`        | Check names and types without generating code.           |
-| `--emit-ir`      | Generate and display LLVM IR.                            |
-| `-o <file>`      | Compile a source file into an executable.                |
+| Option         | Description                                                  |
+| -------------- | ------------------------------------------------------------ |
+| (none)         | Build in a temporary directory, run, delete the executable.  |
+| `-o <exe>`     | Build an executable and do not run it.                       |
+| `--check`      | Check names and types without generating code.               |
+| `--emit-ir`    | Generate and display LLVM IR.                                |
+| `-h`, `--help` | Print the usage and exit.                                    |
+| `-V`, `--version` | Print `niklang X.Y.Z` and exit.                           |
 
-`niklang --version` prints the compiler version.
+Options come after the file; `-o` in front of it is a usage error. No arguments, an unknown option or a missing file print one line and a hint to use `--help` on stderr and exit with code 2. A compile error exits with code 1.
 
 ### Project Structure
 
