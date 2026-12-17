@@ -1,0 +1,17 @@
+8 14 6 -13 -1
+true
+true
+true 3
+8 4611686018427387904 -9223372036854775808 1
+-4 -1 4 1
+false 2 244
+6 16 5
+7
+24
+true
+caught shift count out of range
+caught shift count out of range
+caught shift count out of range
+caught shift count out of range
+caught shift count out of range
+-9223372036854775808 -1
