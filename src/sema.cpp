@@ -2328,6 +2328,27 @@ class Analyzer
                 return Type::Error;
             }
         }
+        if (receiver && isCommonMethod(n.callee) && isPrimitiveLike(*receiver))
+        {
+            size_t expected = n.callee == "compareTo" || n.callee == "equals" ? 1 : 0;
+            if (n.args.size() - 1 != expected)
+            {
+                for (size_t i = 1; i < n.args.size(); ++i)
+                    checkExpr(*n.args[i]);
+                error(e, "method '" + n.callee + "' expects " + std::to_string(expected) + " argument(s) but got " +
+                             std::to_string(n.args.size() - 1));
+            }
+            else if (expected)
+            {
+                Type arg = valueOf(*n.args[1], &*receiver);
+                if (arg != Type::Error && !assignable(*receiver, arg))
+                    error(*n.args[1], "argument 1 of '" + n.callee + "' must be " + quote(*receiver) + " but is " +
+                                          quote(arg));
+            }
+            return n.callee == "compareTo" || n.callee == "hashCode" ? Type::Int
+                   : n.callee == "equals"                            ? Type::Bool
+                                                                     : Type::String;
+        }
         static const std::unordered_map<std::string, size_t> intMethods = {
             {"wrappingAdd", 1}, {"wrappingSub", 1},    {"wrappingMul", 1},  {"wrappingNeg", 0},
             {"rotateLeft", 1},  {"rotateRight", 1},    {"bitCount", 0},     {"shiftRightUnsigned", 1}};

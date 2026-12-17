@@ -123,6 +123,7 @@ add_golden_test(ast_bitwise test/parser/bitwise.nl --dump-ast test/golden/bitwis
 add_golden_test(check_bitwise test/sema/errors_bitwise.nl --check test/golden/sema_bitwise.check)
 add_golden_test(run_bitwise test/run/bitwise.nl "" test/run/bitwise.expected)
 add_golden_test(run_wrapping test/run/wrapping.nl "" test/run/wrapping.expected)
+add_golden_test(run_primitive_methods test/run/primitive_methods.nl "" test/run/primitive_methods.expected)
 add_golden_test(run_structs test/run/structs.nl "" test/run/structs.expected)
 add_golden_test(ast_struct test/parser/struct.nl --dump-ast test/golden/struct.ast)
 add_golden_test(run_structs_inline test/run/structs_inline.nl "" test/run/structs_inline.expected)
@@ -176,7 +177,7 @@ add_golden_test(run_text test/run/text.nl "" test/run/text.expected)
 add_golden_test(run_gc test/run/gc.nl "" test/run/gc.expected)
 
 # The same programs again with a collection before every allocation, which exposes any value the collector forgets.
-foreach(name gc arrays classes inheritance text error_objects try_catch nullable structs structs_inline switch_expr static_members abstract_final constructors_overload interfaces_extend wrapping)
+foreach(name gc arrays classes inheritance text error_objects try_catch nullable structs structs_inline switch_expr static_members abstract_final constructors_overload interfaces_extend wrapping primitive_methods)
   add_golden_test(stress_${name} test/run/${name}.nl "" test/run/${name}.expected)
   set_tests_properties(stress_${name} PROPERTIES ENVIRONMENT NL_GC_STRESS=1)
 endforeach()

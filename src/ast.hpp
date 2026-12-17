@@ -49,6 +49,30 @@ struct Type
     }
 };
 
+// compareTo, equals, hashCode and toString exist on int, float, bool, char, string and enums.
+inline bool isCommonMethod(const std::string &name)
+{
+    return name == "compareTo" || name == "equals" || name == "hashCode" || name == "toString";
+}
+
+inline bool isPrimitiveLike(const Type &type)
+{
+    if (type.nullable)
+        return false;
+    switch (type.kind)
+    {
+    case TypeKind::Int:
+    case TypeKind::Float:
+    case TypeKind::Bool:
+    case TypeKind::String:
+    case TypeKind::Char:
+    case TypeKind::Enum:
+        return true;
+    default:
+        return false;
+    }
+}
+
 // Who may use a class member: Private is the class itself, Protected adds its subclasses.
 enum class Access
 {

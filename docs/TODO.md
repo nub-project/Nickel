@@ -30,7 +30,7 @@ Releases 0.9.0 to 1.0.0. Behaviour of each feature is in docs/SPEC.md, hard deci
 
 ## feat: methods on primitive types
 
-- [ ] feat: add compareTo, equals, hashCode and toString to the primitive types and enums
+- [x] feat: add compareTo, equals, hashCode and toString to the primitive types and enums
   - Do: `int`, `float`, `bool`, `char`, `string` and every enum get the methods `compareTo(T other) -> int` (negative, zero, positive; strings by code point; a NaN `float` orders after every number and equals itself), `equals(T other) -> bool`, `hashCode() -> int` and `toString() -> string`, callable on any expression of that type (`x.compareTo(y)`, `name.hashCode()`). Hashing of strings and floats is done in rt.c (FNV-1a over the UTF-8 bytes for strings, the bit pattern for floats, the code or ordinal otherwise); equal values must give equal hashes, and `-0.0` equals `0.0`. The interfaces themselves come in "bounds and built-in interfaces"; do not add them here. Test name `run_primitive_methods`, also in the `stress_*` list.
   - Done when: the methods work on variables, literals in parentheses, fields and call results, and `toString()` matches the existing `toString(x)` built-in.
   - Check: `cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build -R run_primitive_methods --no-tests=error`

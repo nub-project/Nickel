@@ -92,6 +92,7 @@ Notes
     wrappingMul(y), wrappingNeg(), shiftRightUnsigned(n), rotateLeft(n), rotateRight(n) (count modulo 64) and bitCount();
     shiftRightUnsigned throws "shift count out of range" outside 0 to 63. Methods cannot be called as plain functions. Out-of-range indexes and pop
     on an empty list stop the program with a runtime error. s[i] reads one byte of a string as a char and is read-only.
+    int, float, bool, char, string and enums also have x.compareTo(y) (negative, zero or positive; a NaN float orders last and equals itself), x.equals(y), x.hashCode() and x.toString().
   - The left side of an assignment, ++ and -- must be an identifier or an element a[i] (checked after parsing).
   - A call target must be an identifier (checked after parsing).
 
