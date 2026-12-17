@@ -72,6 +72,13 @@ const std::unordered_map<std::string_view, TokenKind> keywords = {
 
 // Two-character operators come first so that longest match wins.
 const std::pair<std::string_view, TokenKind> operators[] = {
+    {"<<=", TokenKind::ShlAssign},
+    {">>=", TokenKind::ShrAssign},
+    {"<<", TokenKind::Shl},
+    {">>", TokenKind::Shr},
+    {"&=", TokenKind::AmpAssign},
+    {"|=", TokenKind::PipeAssign},
+    {"^=", TokenKind::CaretAssign},
     {"??", TokenKind::QuestionQuestion},
     {"?.", TokenKind::QuestionDot},
     {"?", TokenKind::Question},
@@ -108,6 +115,10 @@ const std::pair<std::string_view, TokenKind> operators[] = {
     {"<", TokenKind::Lt},
     {">", TokenKind::Gt},
     {"!", TokenKind::Bang},
+    {"&", TokenKind::Amp},
+    {"|", TokenKind::Pipe},
+    {"^", TokenKind::Caret},
+    {"~", TokenKind::Tilde},
 };
 
 class Lexer

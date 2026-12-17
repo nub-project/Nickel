@@ -219,6 +219,21 @@ std::string arith(TokenKind op, Type type, const std::string &a, const std::stri
     case TokenKind::Percent:
         name = "srem";
         break;
+    case TokenKind::Amp:
+        name = "and";
+        break;
+    case TokenKind::Pipe:
+        name = "or";
+        break;
+    case TokenKind::Caret:
+        name = "xor";
+        break;
+    case TokenKind::Shl:
+        name = "shl";
+        break;
+    case TokenKind::Shr:
+        name = "ashr";
+        break;
     default:
         break;
     }
@@ -265,6 +280,16 @@ TokenKind baseOp(TokenKind compound)
         return TokenKind::Minus;
     case TokenKind::StarAssign:
         return TokenKind::Star;
+    case TokenKind::AmpAssign:
+        return TokenKind::Amp;
+    case TokenKind::PipeAssign:
+        return TokenKind::Pipe;
+    case TokenKind::CaretAssign:
+        return TokenKind::Caret;
+    case TokenKind::ShlAssign:
+        return TokenKind::Shl;
+    case TokenKind::ShrAssign:
+        return TokenKind::Shr;
     default:
         return TokenKind::Slash;
     }
@@ -524,6 +549,16 @@ class Generator
             return checkedArith("ssub", a, b);
         if (type == Type::Int && op == TokenKind::Star)
             return checkedArith("smul", a, b);
+        if (type == Type::Int && (op == TokenKind::Shl || op == TokenKind::Shr))
+        {
+            std::string outOfRange = emit("icmp ugt i64 " + b + ", 63");
+            std::string fail = label("shift.range");
+            std::string ok = label("shift.ok");
+            terminate("br i1 " + outOfRange + ", label %" + fail + ", label %" + ok);
+            startBlock(fail);
+            raiseConstant("shift count out of range");
+            startBlock(ok);
+        }
         if (type == Type::Int && (op == TokenKind::Slash || op == TokenKind::Percent))
         {
             std::string isZero = emit("icmp eq i64 " + b + ", 0");
@@ -1497,6 +1532,8 @@ class Generator
         std::string operand = genExpr(*n.operand);
         if (n.op == TokenKind::Bang)
             return emit("xor i1 " + operand + ", true");
+        if (n.op == TokenKind::Tilde)
+            return emit("xor i64 " + operand + ", -1");
         if (e.type == Type::Float)
             return emit("fneg double " + operand);
         return checkedArith("ssub", "0", operand);

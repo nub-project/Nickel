@@ -17,7 +17,7 @@ struct InfixInfo
     bool rightAssoc;
 };
 
-constexpr int UnaryBp = 9;
+constexpr int UnaryBp = 13;
 
 std::optional<InfixInfo> infixInfo(TokenKind kind)
 {
@@ -28,6 +28,11 @@ std::optional<InfixInfo> infixInfo(TokenKind kind)
     case TokenKind::MinusAssign:
     case TokenKind::StarAssign:
     case TokenKind::SlashAssign:
+    case TokenKind::AmpAssign:
+    case TokenKind::PipeAssign:
+    case TokenKind::CaretAssign:
+    case TokenKind::ShlAssign:
+    case TokenKind::ShrAssign:
         return InfixInfo{1, true};
     case TokenKind::QuestionQuestion:
         return InfixInfo{2, true};
@@ -43,13 +48,22 @@ std::optional<InfixInfo> infixInfo(TokenKind kind)
     case TokenKind::Le:
     case TokenKind::Ge:
         return InfixInfo{6, false};
+    case TokenKind::Pipe:
+        return InfixInfo{7, false};
+    case TokenKind::Caret:
+        return InfixInfo{8, false};
+    case TokenKind::Amp:
+        return InfixInfo{9, false};
+    case TokenKind::Shl:
+    case TokenKind::Shr:
+        return InfixInfo{10, false};
     case TokenKind::Plus:
     case TokenKind::Minus:
-        return InfixInfo{7, false};
+        return InfixInfo{11, false};
     case TokenKind::Star:
     case TokenKind::Slash:
     case TokenKind::Percent:
-        return InfixInfo{8, false};
+        return InfixInfo{12, false};
     default:
         return std::nullopt;
     }
@@ -848,7 +862,7 @@ class Parser
     ExprPtr parsePrefix()
     {
         const Token &token = peek();
-        if (token.kind == TokenKind::Minus || token.kind == TokenKind::Bang)
+        if (token.kind == TokenKind::Minus || token.kind == TokenKind::Bang || token.kind == TokenKind::Tilde)
         {
             advance();
             return makeExpr(token, Unary{token.kind, parseExpression(UnaryBp)});
