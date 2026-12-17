@@ -138,6 +138,7 @@ add_golden_test(check_generic_functions test/sema/generic_functions.nl --check t
 add_golden_test(run_generic_functions test/run/generic_functions.nl "" test/run/generic_functions.expected)
 add_golden_test(run_modules_generics test/modules/generics/main.nl "" test/modules/generics/main.expected)
 add_golden_test(check_generic_too_deep test/sema/generic_too_deep.nl --check test/golden/check_generic_too_deep.check)
+add_golden_test(check_generic_types test/sema/generic_types.nl --check test/golden/check_generic_types.check)
 add_golden_test(check_switch_expr test/sema/errors_switch_expr.nl --check test/golden/sema_switch_expr.check)
 add_golden_test(check_null_switch_expr test/sema/null_switch_expr.nl --check test/golden/sema_null_switch_expr.check)
 add_golden_test(ast_switch_expr test/parser/switch_expr.nl --dump-ast test/golden/switch_expr.ast)
