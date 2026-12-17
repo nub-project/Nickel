@@ -45,6 +45,7 @@ struct ClassInfo
     std::string base;                    // program-wide name of the class it extends, or empty
     std::vector<std::string> interfaces; // program-wide names
     std::vector<std::string> typeParams;
+    std::vector<std::optional<Type>> typeBounds; // parallel to typeParams
     std::vector<Type> baseArgs;                   // extends Base<int>, in terms of typeParams
     std::vector<std::vector<Type>> interfaceArgs; // parallel to interfaces
     bool isInterface = false;
@@ -70,6 +71,7 @@ struct FuncSig
     Type ret;
     bool anyArgs = false; // print and toString accept values of any type
     std::vector<std::string> typeParams = {};
+    std::vector<std::optional<Type>> bounds = {}; // parallel to typeParams
 };
 
 bool mentions(const Type &t, const std::vector<std::string> &names)
@@ -425,6 +427,20 @@ class Analyzer
     std::unordered_set<std::string> finalStatics_; // "Class.field" of every static final field
     std::unordered_set<std::string> typeParams_; // of the generic function being declared or checked
     std::unordered_set<std::string> classParams_; // of the generic class whose body is being checked
+    using BoundMap = std::unordered_map<std::string, Type>;
+    BoundMap paramBounds_; // bounds of the names in typeParams_; an entry counts only while its name is in typeParams_
+    BoundMap classBounds_; // bounds of the generic class whose body is being checked
+    bool boundsReady_ = false; // false while the declarations of a module are made: bounds may not be known yet
+    bool skipBounds_ = false;
+    struct PendingBounds
+    {
+        std::vector<Type> args;
+        std::string className;
+        int line, col;
+        std::string file;
+        BoundMap scope;
+    };
+    std::vector<PendingBounds> pendingBounds_;
     std::string currentClass_;           // program-wide name of the class whose method is being checked, or empty
 
     template <class Node> void error(const Node &at, std::string message)
@@ -508,7 +524,8 @@ class Analyzer
 
     std::string kindName(const std::string &className) const
     {
-        return classes_.at(className).isStruct ? "struct" : "class";
+        const ClassInfo &info = classes_.at(className);
+        return info.isStruct ? "struct" : info.isInterface ? "interface" : "class";
     }
 
     Type objectType(const std::string &className) const
@@ -712,7 +729,11 @@ class Analyzer
             ok = resolveType(arg, at) && ok;
         size_t wanted = classes_.at(className).typeParams.size();
         if (args.size() == wanted)
+        {
+            if (ok && !skipBounds_ && !classes_.at(className).typeBounds.empty())
+                requestBoundCheck(args, className, at.line, at.col);
             return ok;
+        }
         std::string name = shortName(className);
         error(at, wanted == 0   ? "'" + name + "' is not generic and takes no type arguments"
                   : args.empty() ? "'" + name + "' needs " + std::to_string(wanted) + " type argument(s), write " +
@@ -722,8 +743,112 @@ class Analyzer
         return false;
     }
 
+    BoundMap currentScope() const
+    {
+        BoundMap scope;
+        for (const auto &[name, bound] : paramBounds_)
+            if (typeParams_.count(name))
+                scope.insert({name, bound});
+        return scope;
+    }
+
+    // Why `arg` cannot stand for a parameter with bound `bound`, or nothing when it can.
+    std::string whyNotSatisfied(const Type &arg, const Type &bound, const BoundMap &scope) const
+    {
+        const Type *view = nullptr;
+        if (!arg.nullable && arg.kind == TypeKind::Param && scope.count(arg.name))
+            view = &scope.at(arg.name);
+        else if (!arg.nullable && hasMembers(arg))
+            view = &arg;
+        if (view)
+        {
+            auto seen = viewAs(view->name, view->args, bound.name);
+            if (seen && *seen == bound.args)
+                return "";
+        }
+        for (const std::string &parent : interfaceClosure(bound.name))
+            for (const std::string &method : classes_.at(parent).methodOrder)
+                if (!view || !findMethod(view->name, method).info)
+                    return "missing method '" + method + "'";
+        return view ? "it does not implement '" + shortName(bound.name) + "'" : "it has no methods";
+    }
+
+    void checkBounds(const std::vector<Type> &args, const std::vector<std::optional<Type>> &bounds,
+                     const std::vector<std::string> &names, int line, int col, const std::string &file,
+                     const BoundMap &scope)
+    {
+        Bindings bound;
+        for (size_t i = 0; i < names.size() && i < args.size(); ++i)
+            bound[names[i]] = args[i];
+        for (size_t i = 0; i < bounds.size() && i < args.size(); ++i)
+        {
+            if (!bounds[i] || args[i] == Type::Error)
+                continue;
+            Type wanted = substitute(*bounds[i], bound);
+            std::string why = whyNotSatisfied(args[i], wanted, scope);
+            if (!why.empty())
+                errors_.push_back({line, col,
+                                   "type " + quote(args[i]) + " does not satisfy the bound " + quote(wanted) +
+                                       " of type parameter '" + names[i] + "': " + why,
+                                   file});
+        }
+    }
+
+    void requestBoundCheck(const std::vector<Type> &args, const std::string &className, int line, int col)
+    {
+        if (!boundsReady_)
+        {
+            pendingBounds_.push_back({args, className, line, col, file_, currentScope()});
+            return;
+        }
+        const ClassInfo &info = classes_.at(className);
+        checkBounds(args, info.typeBounds, info.typeParams, line, col, file_, currentScope());
+    }
+
+    void flushBounds()
+    {
+        boundsReady_ = true;
+        for (const PendingBounds &p : pendingBounds_)
+        {
+            const ClassInfo &info = classes_.at(p.className);
+            checkBounds(p.args, info.typeBounds, info.typeParams, p.line, p.col, p.file, p.scope);
+        }
+        pendingBounds_.clear();
+    }
+
+    // Resolves the bounds written on `params`, which are already in typeParams_, and makes them the bounds in scope.
+    void resolveBounds(std::vector<TypeParam> &params, std::vector<std::optional<Type>> &out)
+    {
+        skipBounds_ = true;
+        for (TypeParam &tp : params)
+        {
+            if (tp.bound)
+            {
+                bool ok = resolveType(*tp.bound, tp);
+                if (ok && (tp.bound->kind != TypeKind::Class || tp.bound->nullable ||
+                           !classes_.at(tp.bound->name).isInterface))
+                {
+                    error(tp, "the bound of '" + tp.name + "' must be an interface but is " + quote(*tp.bound));
+                    ok = false;
+                }
+                if (!ok)
+                    tp.bound.reset();
+            }
+            out.push_back(tp.bound);
+        }
+        skipBounds_ = false;
+        paramBounds_.clear();
+        for (const TypeParam &tp : params)
+            if (tp.bound)
+            {
+                paramBounds_.insert({tp.name, *tp.bound});
+                requestBoundCheck(tp.bound->args, tp.bound->name, tp.line, tp.col);
+            }
+    }
+
     void checkModule(Module &mod)
     {
+        boundsReady_ = false;
         prefix_ = mod.prefix;
         file_ = mod.path;
         visibleFuncs_.clear();
@@ -750,6 +875,7 @@ class Analyzer
             else if (auto *func = std::get_if<FuncDecl>(&item->node))
                 declareFunction(*func, *item);
         }
+        flushBounds();
         for (StmtPtr &item : mod.program.items)
             if (auto *cls = std::get_if<ClassDecl>(&item->node); cls && accepted_.count(cls))
                 breakCycles(*cls, *item);
@@ -1132,6 +1258,7 @@ class Analyzer
                 error(tp, "type parameter '" + tp.name + "' has the same name as a type");
             typeParams_.insert(tp.name);
         }
+        resolveBounds(cls.typeParams, info.typeBounds);
         if (!cls.base.empty())
         {
             auto base = visibleClasses_.find(cls.base);
@@ -1262,6 +1389,7 @@ class Analyzer
             typeParams_.insert(tp.name);
             sig.typeParams.push_back(tp.name);
         }
+        resolveBounds(func.typeParams, sig.bounds);
         bool ok = resolveType(func.ret, at);
         sig.ret = ok ? func.ret : Type::Error;
         for (Param &p : func.params)
@@ -1635,8 +1763,13 @@ class Analyzer
         Type self = selfType(prefix_ + n.name);
         currentClass_ = self.name;
         classParams_.clear();
+        classBounds_.clear();
         for (const TypeParam &tp : n.typeParams)
+        {
             classParams_.insert(tp.name);
+            if (tp.bound)
+                classBounds_.insert({tp.name, *tp.bound});
+        }
         const ClassInfo &info = classes_.at(self.name);
         for (FuncDecl &ctor : n.constructors)
         {
@@ -1686,8 +1819,13 @@ class Analyzer
             return;
         currentRet_ = n.ret;
         typeParams_ = self ? classParams_ : std::unordered_set<std::string>{};
+        paramBounds_ = self ? classBounds_ : BoundMap{};
         for (const TypeParam &tp : n.typeParams)
+        {
             typeParams_.insert(tp.name);
+            if (tp.bound)
+                paramBounds_.insert_or_assign(tp.name, *tp.bound);
+        }
         auto savedNarrowed = std::move(narrowed_);
         narrowed_.clear();
         inFunction_ = true;
@@ -2536,14 +2674,18 @@ class Analyzer
                 id && !n.isSuper && !find(id->name) && visibleClasses_.count(id->name))
                 return inferStaticCall(n, e, visibleClasses_.at(id->name));
             receiver = valueOf(*n.args[0]);
-            if (receiver->kind == TypeKind::Param)
+            const Type *bound = receiver->kind == TypeKind::Param && typeParams_.count(receiver->name) &&
+                                        paramBounds_.count(receiver->name)
+                                    ? &paramBounds_.at(receiver->name)
+                                    : nullptr;
+            if (receiver->kind == TypeKind::Param && !bound)
             {
                 for (size_t i = 1; i < n.args.size(); ++i)
                     checkExpr(*n.args[i]);
                 error(e, "a value of type parameter " + quote(*receiver) + " has no method '" + n.callee + "'");
                 return Type::Error;
             }
-            if (hasMembers(*receiver))
+            if (bound || hasMembers(*receiver))
             {
                 if (receiver->nullable && !n.optional)
                 {
@@ -2557,7 +2699,7 @@ class Analyzer
                     error(e, "'?.' is not needed here: " + quote(*receiver) + " is never null, write '.'");
                     return Type::Error;
                 }
-                Type from = *receiver;
+                Type from = bound ? *bound : *receiver;
                 if (n.isSuper)
                 {
                     from = objectType(classes_.at(currentClass_).base);
@@ -2706,6 +2848,13 @@ class Analyzer
             }
             for (size_t i = 0; i < params.size(); ++i)
                 params[i] = substitute(sig.params[i], bound);
+        }
+        if (!sig.bounds.empty())
+        {
+            std::vector<Type> given;
+            for (const std::string &name : names)
+                given.push_back(bound.count(name) ? bound.at(name) : Type::Error);
+            checkBounds(given, sig.bounds, names, e.line, e.col, file_, currentScope());
         }
         for (size_t i = 0; i < argTypes.size(); ++i)
             if (argTypes[i] != Type::Error && !assignable(params[i], argTypes[i]))
