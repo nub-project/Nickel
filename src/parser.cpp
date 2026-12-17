@@ -2,6 +2,8 @@
 
 #include "utf8.hpp"
 
+#include <algorithm>
+#include <set>
 #include <stdexcept>
 
 namespace
@@ -136,6 +138,9 @@ class Parser
                     advance();
             }
         }
+        checkTypeParamNames(program);
+        std::stable_sort(errors_.begin(), errors_.end(), [](const Diagnostic &a, const Diagnostic &b)
+                         { return a.line != b.line ? a.line < b.line : a.col < b.col; });
         return {std::move(program), std::move(errors_)};
     }
 
@@ -309,7 +314,73 @@ class Parser
     StmtPtr parseFunc()
     {
         const Token &keyword = advance();
-        return makeStmt(keyword, parseFuncRest());
+        return makeStmt(keyword, parseFuncRest(false, false, true));
+    }
+
+    // `<T, U>` after a function name.
+    std::vector<TypeParam> parseTypeParams()
+    {
+        std::vector<TypeParam> params;
+        const Token &open = advance();
+        if (check(TokenKind::Gt))
+            errors_.push_back({open.line, open.col, "a type parameter list cannot be empty", ""});
+        else
+            do
+            {
+                const Token &name = expect(TokenKind::Identifier, "a type parameter name");
+                bool repeated = false;
+                for (const TypeParam &seen : params)
+                    repeated = repeated || seen.name == name.text;
+                if (repeated)
+                    errors_.push_back({name.line, name.col, "type parameter '" + name.text + "' is declared twice", ""});
+                params.push_back({name.text, name.line, name.col});
+            } while (match(TokenKind::Comma));
+        expect(TokenKind::Gt, "'>' to close the type parameters");
+        return params;
+    }
+
+    // A type parameter may not be named like a class, struct, enum or interface of the same file.
+    void checkTypeParamNames(const Program &program)
+    {
+        std::set<std::string> types;
+        for (const StmtPtr &item : program.items)
+        {
+            if (auto *c = std::get_if<ClassDecl>(&item->node))
+                types.insert(c->name);
+            else if (auto *e = std::get_if<EnumDecl>(&item->node))
+                types.insert(e->name);
+        }
+        for (const StmtPtr &item : program.items)
+            if (auto *f = std::get_if<FuncDecl>(&item->node))
+                for (const TypeParam &param : f->typeParams)
+                    if (types.count(param.name))
+                        errors_.push_back(
+                            {param.line, param.col, "type parameter '" + param.name + "' has the name of an existing type", ""});
+    }
+
+    // After `name`, at '<': the type arguments of a call when a matching '>' is followed by '('.
+    bool tryTypeArgs(std::vector<Type> &out)
+    {
+        size_t start = pos_, errorCount = errors_.size();
+        bool ok = false;
+        try
+        {
+            advance();
+            do
+                out.push_back(parseType());
+            while (match(TokenKind::Comma));
+            ok = match(TokenKind::Gt) && check(TokenKind::LParen);
+        }
+        catch (Abort &)
+        {
+        }
+        errors_.resize(errorCount);
+        if (!ok)
+        {
+            pos_ = start;
+            out.clear();
+        }
+        return ok;
     }
 
     StmtPtr parseImport()
@@ -560,12 +631,14 @@ class Parser
         return makeStmt(keyword, std::move(node));
     }
 
-    FuncDecl parseFuncRest(bool isExtern = false, bool isAbstract = false)
+    FuncDecl parseFuncRest(bool isExtern = false, bool isAbstract = false, bool generic = false)
     {
         FuncDecl func;
         func.isExtern = isExtern;
         func.isAbstract = isAbstract;
         func.name = expect(TokenKind::Identifier, "a function name").text;
+        if (generic && check(TokenKind::Lt))
+            func.typeParams = parseTypeParams();
         parseSignatureAndBody(func);
         return func;
     }
@@ -875,6 +948,9 @@ class Parser
         ExprPtr expr = parsePrimary();
         for (;;)
         {
+            std::vector<Type> typeArgs;
+            if (check(TokenKind::Lt) && std::holds_alternative<Ident>(expr->node))
+                tryTypeArgs(typeArgs);
             const Token &token = peek();
             if (token.kind == TokenKind::LParen)
             {
@@ -883,6 +959,7 @@ class Parser
                     fail(token, "only a function name can be called");
                 advance();
                 Call call{callee->name, {}, false, false, ""};
+                call.typeArgs = std::move(typeArgs);
                 if (!check(TokenKind::RParen))
                 {
                     do

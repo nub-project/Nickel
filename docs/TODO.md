@@ -37,7 +37,7 @@ Releases 0.9.0 to 1.0.0. Behaviour of each feature is in docs/SPEC.md, hard deci
 
 ## feat: generic functions
 
-- [ ] feat: parse type parameters and explicit type arguments on functions
+- [x] feat: parse type parameters and explicit type arguments on functions
   - Do: Grammar and parser for `func name<T, U>(...)`, `export func name<T>(...)` and calls `name<int>(x)`, `empty<string>()`. A call with type arguments is told apart from a comparison by parsing speculatively: `<` starts type arguments only when a matching `>` is followed by `(`. Add the nodes to the AST and to the `--dump-ast` printer. Errors with line and column for an empty list `<>`, a repeated parameter name, a missing `>`, and a type parameter named like a type that exists. Update docs/grammar.txt. Tests `ast_generic_functions` (golden tree) and `ast_generic_functions_errors`.
   - Done when: the golden trees are stable and ordinary comparisons such as `a < b > (c)` still parse as before.
   - Check: `cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build -R ast_generic_functions --no-tests=error`

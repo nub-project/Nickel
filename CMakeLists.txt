@@ -72,6 +72,8 @@ add_golden_test(tokens_edge test/lexer/edge.nl --dump-tokens test/golden/edge.to
 add_golden_test(ast_prec test/parser/prec.nl --dump-ast test/golden/prec.ast)
 add_golden_test(ast_decl test/parser/decl.nl --dump-ast test/golden/decl.ast)
 add_golden_test(ast_errors test/parser/errors.nl --dump-ast test/golden/errors.ast)
+add_golden_test(ast_generic_functions test/parser/generic_functions.nl --dump-ast test/golden/generic_functions.ast)
+add_golden_test(ast_generic_functions_errors test/parser/generic_functions_errors.nl --dump-ast test/golden/generic_functions_errors.ast)
 add_golden_test(check_ok test/sema/ok.nl --check test/golden/sema_ok.check)
 add_golden_test(check_errors test/sema/errors.nl --check test/golden/sema_errors.check)
 add_golden_test(run_features test/run/features.nl "" test/run/features.expected)

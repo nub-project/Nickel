@@ -7,3 +7,4 @@ Facts for later sessions that the code does not show.
 - The test `version` compares the binary's version with `VERSION`; it passes after any bump.
 - `README.md` documents the old `-t`, `-p`, `-c`, `-r` flags; the command line task and the final documentation task fix it.
 - The lexer produces `>>` and `>>=` as single tokens. When generics are parsed, a type argument list closing with `>>` (as in `Box<Box<int>>`) must split that token.
+- The parser cannot tell `a < b > (c)` (comparison) from a generic call `a<b>(c)` when `b` is a bare name; it picks the call, as the task rule says. Only a bool-typed comparison chain is affected, and sema should reject the non-generic reading anyway. The "type parameter named like an existing type" check in the parser sees only classes and enums of the same file; sema must repeat it for imported and core library types.

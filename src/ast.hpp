@@ -192,6 +192,7 @@ struct Call
     bool isSuper = false;  // super.name(...): the receiver is `this`, the base class method is called directly
     std::string symbol;    // set by sema for a user function: its program-wide name; for super calls, the class
     bool optional = false; // receiver?.name(...): null when the receiver is null
+    std::vector<Type> typeArgs; // name<int>(x): the explicit type arguments of a function call
 };
 
 struct SwitchValueArm
@@ -304,9 +305,16 @@ struct Param
     Access access = Access::Private; // fields only
     bool isFinal = false;            // fields only: set in the constructor or the class literal, never later
 };
+struct TypeParam
+{
+    std::string name;
+    int line;
+    int col;
+};
 struct FuncDecl
 {
     std::string name;
+    std::vector<TypeParam> typeParams; // func name<T, U>(...)
     std::vector<Param> params;
     Type ret;
     Block body;

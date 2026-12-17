@@ -1,0 +1,15 @@
+func first<T>(T[] xs) -> T
+  return (index xs 0)
+export func swap<T, U>(T a, U b) -> int
+  return 0
+func empty<T>() -> T[]
+  return (list)
+func main2() -> void
+  var auto a = (call empty<string>)
+  var auto b = (call first<int[]> xs)
+  var auto c = (call swap<int, Point?> 1 p)
+  var auto d = (< x y)
+  var auto e = (> (< x y) z)
+  var auto f = (> (< x 1) z)
+  var auto g = (> (< x (+ y 1)) z)
+  var auto h = (call f (< a b) (> c d))
