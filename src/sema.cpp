@@ -1849,6 +1849,14 @@ class Analyzer
         return Type::Error;
     }
 
+    // A generic class has one copy of its static members per instance, so only its own code can say which one.
+    template <class Node> void checkStaticReach(const Node &at, const std::string &owner)
+    {
+        if (!classes_.at(owner).typeParams.empty() && (currentClass_.empty() || !isSubtype(currentClass_, owner)))
+            error(at, "the static members of the generic class '" + shortName(owner) +
+                          "' can only be used inside it and its subclasses");
+    }
+
     Type inferStaticField(Member &n, const Expr &e, const std::string &className)
     {
         for (std::string owner = className; !owner.empty(); owner = classes_.at(owner).base)
@@ -1858,6 +1866,7 @@ class Analyzer
                     if (!allowed(field.access, owner))
                         error(e, "the static field '" + n.name + "' of '" + shortName(owner) + "' is " +
                                      accessName(field.access));
+                    checkStaticReach(e, owner);
                     n.staticSymbol = owner + "." + n.name;
                     return field.type;
                 }
@@ -1877,6 +1886,7 @@ class Analyzer
                                 : "class '" + shortName(className) + "' has no static method '" + n.callee + "'");
             return Type::Error;
         }
+        checkStaticReach(e, found.owner);
         n.args.erase(n.args.begin());
         n.method = false;
         n.symbol = found.owner + "." + n.callee;

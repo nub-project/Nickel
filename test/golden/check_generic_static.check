@@ -1,0 +1,2 @@
+test/sema/generic_static.nl:12:7: error: the static members of the generic class 'Box' can only be used inside it and its subclasses
+test/sema/generic_static.nl:13:7: error: the static members of the generic class 'Box' can only be used inside it and its subclasses
