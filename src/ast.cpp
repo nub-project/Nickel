@@ -124,7 +124,8 @@ std::string typeParamsText(const std::vector<TypeParam> &params)
 {
     std::string text;
     for (size_t i = 0; i < params.size(); ++i)
-        text += (i ? ", " : "<") + params[i].name;
+        text += (i ? ", " : "<") + params[i].name +
+                (params[i].bound ? " extends " + typeName(*params[i].bound) : "");
     return params.empty() ? text : text + ">";
 }
 

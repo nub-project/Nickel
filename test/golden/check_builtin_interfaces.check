@@ -1,0 +1,4 @@
+test/sema/builtin_interfaces.nl:8:11: error: cannot print a value of type 'T'
+test/sema/builtin_interfaces.nl:24:1: error: type 'Plain' does not satisfy the bound 'Comparable<Plain>' of type parameter 'T': missing method 'compareTo'
+test/sema/builtin_interfaces.nl:26:1: error: type 'Plain' does not satisfy the bound 'Stringable' of type parameter 'T': missing method 'toString'
+test/sema/builtin_interfaces.nl:27:19: error: cannot assign 'int' to 'h' of type 'Hashable<int>'

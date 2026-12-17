@@ -67,11 +67,11 @@ Releases 0.9.0 to 1.0.0. Behaviour of each feature is in docs/SPEC.md, hard deci
 
 ## feat: bounds and built-in interfaces
 
-- [ ] feat: add bounds written as interfaces
+- [x] feat: add bounds written as interfaces
   - Do: Grammar, parser and sema for `<T extends Comparable<T>>` on functions, classes, structs and interfaces, one bound per type parameter (a bound may mention other type parameters of the same list). Inside the generic, the members of the bound's interface are available on a value of that type and the bound's operations are checked; at every use the type argument must satisfy the bound or the error names the type, the bound and the missing method. Until the built-in interfaces exist, test with an interface declared in the test file. Tests `check_bounds`, `run_bounds`.
   - Done when: a generic `max<T extends Shape>` over a user interface works and every violation is reported at the call.
   - Check: `cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build -R run_bounds --no-tests=error`
-- [ ] feat: add the built-in interfaces Comparable, Hashable and Stringable
+- [x] feat: add the built-in interfaces Comparable, Hashable and Stringable
   - Do: Declare `Comparable<T>`, `Hashable<T>` and `Stringable` as built-in names available without an import, with the methods in SPEC. `int`, `float`, `bool`, `char`, `string` and enums satisfy them through the methods added earlier; classes and structs satisfy them with `implements`. An unbounded `T` still cannot be printed, a `T extends Stringable` can. Test `run_builtin_interfaces` covering a bounded function used with `int`, `string`, an enum, a class and a struct.
   - Done when: `func largest<T extends Comparable<T>>(T[] xs) -> T` works for all five kinds.
   - Check: `cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build -R run_builtin_interfaces --no-tests=error`

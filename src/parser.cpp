@@ -427,7 +427,7 @@ class Parser
         return makeStmt(keyword, parseFuncRest(false, false, true));
     }
 
-    // `<T, U>` after a function name.
+    // `<T, U extends Shape>` after a function or class name.
     std::vector<TypeParam> parseTypeParams()
     {
         std::vector<TypeParam> params;
@@ -443,7 +443,9 @@ class Parser
                     repeated = repeated || seen.name == name.text;
                 if (repeated)
                     errors_.push_back({name.line, name.col, "type parameter '" + name.text + "' is declared twice", ""});
-                params.push_back({name.text, name.line, name.col});
+                params.push_back({name.text, name.line, name.col, std::nullopt});
+                if (match(TokenKind::KwExtends))
+                    params.back().bound = parseType();
             } while (match(TokenKind::Comma));
         expect(TokenKind::Gt, "'>' to close the type parameters");
         return params;

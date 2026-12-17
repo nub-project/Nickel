@@ -25,6 +25,10 @@ const StdSource stdSources[] = {
 #include "std_sources.inc"
 };
 
+const StdSource coreSources[] = {
+#include "core_sources.inc"
+};
+
 bool isFilePath(const std::string &specifier)
 {
     return specifier.rfind("./", 0) == 0 || specifier.rfind("../", 0) == 0;
@@ -41,6 +45,8 @@ class Loader
             errors_.push_back({0, 0, "Cannot open " + entryPath, entryPath});
             return {std::move(project_), std::move(errors_)};
         }
+        for (const StdSource &lib : coreSources)
+            loadModule(std::string("core:") + lib.name, std::string("<") + lib.name + ">", {}, lib.text, false);
         fs::path entry = pathFromUtf8(entryPath);
         loadModule(utf8Of(fs::weakly_canonical(entry)), entryPath, entry.parent_path(), source, true);
         return {std::move(project_), std::move(errors_)};
@@ -108,7 +114,8 @@ class Loader
     void loadModule(const std::string &id, const std::string &display, const fs::path &dir, const std::string &source,
                     bool isMain)
     {
-        bool fromStd = id.rfind("std:", 0) == 0;
+        bool isCore = id.rfind("core:", 0) == 0;
+        bool fromStd = isCore || id.rfind("std:", 0) == 0;
         stack_.push_back({id, display});
 
         std::vector<Token> tokens = tokenize(source);
@@ -141,7 +148,7 @@ class Loader
         // Starts with a digit so it can never equal a name written in source.
         std::string prefix = isMain ? "" : std::to_string(project_.modules.size()) + ".";
         loaded_[id] = static_cast<int>(project_.modules.size());
-        project_.modules.push_back({display, prefix, std::move(program), isMain});
+        project_.modules.push_back({display, prefix, std::move(program), isMain, isCore});
     }
 
     static bool isDeclaration(const Stmt &s)
