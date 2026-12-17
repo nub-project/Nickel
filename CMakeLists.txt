@@ -24,6 +24,17 @@ foreach(std_file ${NIKLANG_STD_FILES})
 endforeach()
 file(WRITE ${CMAKE_BINARY_DIR}/generated/std_sources.inc "${NIKLANG_STD_ENTRIES}")
 
+# The core library (lib/core/*.nl) is loaded before every program and its names need no import.
+file(GLOB NIKLANG_CORE_FILES CONFIGURE_DEPENDS lib/core/*.nl)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${NIKLANG_CORE_FILES})
+set(NIKLANG_CORE_ENTRIES "")
+foreach(core_file ${NIKLANG_CORE_FILES})
+  get_filename_component(core_name ${core_file} NAME_WE)
+  file(READ ${core_file} core_text)
+  string(APPEND NIKLANG_CORE_ENTRIES "{\"core/${core_name}\", R\"NLSTD(${core_text})NLSTD\"},\n")
+endforeach()
+file(WRITE ${CMAKE_BINARY_DIR}/generated/core_sources.inc "${NIKLANG_CORE_ENTRIES}")
+
 target_include_directories(niklang PRIVATE ${CMAKE_BINARY_DIR}/generated)
 target_compile_definitions(niklang PRIVATE NIKLANG_VERSION="${PROJECT_VERSION}")
 
@@ -148,6 +159,8 @@ add_golden_test(check_generic_too_deep test/sema/generic_too_deep.nl --check tes
 add_golden_test(check_generic_types test/sema/generic_types.nl --check test/golden/check_generic_types.check)
 add_golden_test(check_bounds test/sema/bounds.nl --check test/golden/check_bounds.check)
 add_golden_test(run_bounds test/run/bounds.nl "" test/run/bounds.expected)
+add_golden_test(run_builtin_interfaces test/run/builtin_interfaces.nl "" test/run/builtin_interfaces.expected)
+add_golden_test(check_builtin_interfaces test/sema/builtin_interfaces.nl --check test/golden/check_builtin_interfaces.check)
 add_golden_test(check_switch_expr test/sema/errors_switch_expr.nl --check test/golden/sema_switch_expr.check)
 add_golden_test(check_null_switch_expr test/sema/null_switch_expr.nl --check test/golden/sema_null_switch_expr.check)
 add_golden_test(ast_switch_expr test/parser/switch_expr.nl --dump-ast test/golden/switch_expr.ast)
@@ -195,7 +208,7 @@ add_golden_test(run_text test/run/text.nl "" test/run/text.expected)
 add_golden_test(run_gc test/run/gc.nl "" test/run/gc.expected)
 
 # The same programs again with a collection before every allocation, which exposes any value the collector forgets.
-foreach(name gc arrays classes inheritance text error_objects try_catch nullable structs structs_inline switch_expr static_members abstract_final constructors_overload interfaces_extend wrapping primitive_methods generic_functions generic_types bounds)
+foreach(name gc arrays classes inheritance text error_objects try_catch nullable structs structs_inline switch_expr static_members abstract_final constructors_overload interfaces_extend wrapping primitive_methods generic_functions generic_types bounds builtin_interfaces)
   add_golden_test(stress_${name} test/run/${name}.nl "" test/run/${name}.expected)
   set_tests_properties(stress_${name} PROPERTIES ENVIRONMENT NL_GC_STRESS=1)
 endforeach()

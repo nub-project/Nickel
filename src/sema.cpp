@@ -428,6 +428,7 @@ class Analyzer
     std::unordered_set<std::string> typeParams_; // of the generic function being declared or checked
     std::unordered_set<std::string> classParams_; // of the generic class whose body is being checked
     using BoundMap = std::unordered_map<std::string, Type>;
+    std::unordered_map<std::string, std::string> coreClasses_; // name -> program-wide name, from the core library
     BoundMap paramBounds_; // bounds of the names in typeParams_; an entry counts only while its name is in typeParams_
     BoundMap classBounds_; // bounds of the generic class whose body is being checked
     bool boundsReady_ = false; // false while the declarations of a module are made: bounds may not be known yet
@@ -756,6 +757,14 @@ class Analyzer
     std::string whyNotSatisfied(const Type &arg, const Type &bound, const BoundMap &scope) const
     {
         const Type *view = nullptr;
+        if (isPrimitiveLike(arg))
+        {
+            bool core = false;
+            for (const char *name : {"Comparable", "Hashable", "Stringable"})
+                core = core || (coreClasses_.count(name) && coreClasses_.at(name) == bound.name);
+            if (core && (bound.args.empty() || bound.args[0] == arg))
+                return "";
+        }
         if (!arg.nullable && arg.kind == TypeKind::Param && scope.count(arg.name))
             view = &scope.at(arg.name);
         else if (!arg.nullable && hasMembers(arg))
@@ -854,6 +863,7 @@ class Analyzer
         visibleFuncs_.clear();
         visibleClasses_.clear();
         visibleEnums_.clear();
+        visibleClasses_ = coreClasses_;
         for (const std::string &name : builtins_)
             visibleFuncs_[name] = name;
         scopes_.clear();
@@ -876,6 +886,8 @@ class Analyzer
                 declareFunction(*func, *item);
         }
         flushBounds();
+        if (mod.isCore)
+            coreClasses_ = visibleClasses_;
         for (StmtPtr &item : mod.program.items)
             if (auto *cls = std::get_if<ClassDecl>(&item->node); cls && accepted_.count(cls))
                 breakCycles(*cls, *item);
@@ -1871,10 +1883,20 @@ class Analyzer
     Type infer(FloatLit &, const Expr &) { return Type::Float; }
     Type infer(StringLit &, const Expr &) { return Type::String; }
 
+    // The type whose methods a value prints through: its own for an object, the bound for a type parameter.
+    std::optional<Type> textView(const Type &t) const
+    {
+        if (hasMembers(t))
+            return t;
+        if (t.kind == TypeKind::Param && !t.nullable && typeParams_.count(t.name) && paramBounds_.count(t.name))
+            return paramBounds_.at(t.name);
+        return std::nullopt;
+    }
+
     // An object is printed through its own `public func toString() -> string`: the expression becomes a call of it.
     void objectToText(ExprPtr &slot)
     {
-        MethodRef found = findMethod(slot->type.name, "toString");
+        MethodRef found = findMethod(textView(slot->type).value_or(slot->type).name, "toString");
         bool usable = found.info && found.info->methodParams.at("toString").empty() &&
                       found.info->methodReturns.at("toString") == Type::String &&
                       found.info->methodAccess.at("toString") == Access::Public;
@@ -1917,7 +1939,7 @@ class Analyzer
         for (ExprPtr &part : n.parts)
         {
             Type type = valueOf(*part);
-            if (hasMembers(type))
+            if (textView(type))
             {
                 objectToText(part);
                 continue;
@@ -2566,7 +2588,7 @@ class Analyzer
         {
             for (size_t i = 0; i < args.size(); ++i)
             {
-                if (hasMembers(args[i]))
+                if (textView(args[i]))
                 {
                     objectToText(n.args[i]);
                     args[i] = Type::String;

@@ -399,6 +399,7 @@ struct Module
     std::string prefix;
     Program program;
     bool isMain = false;
+    bool isCore = false; // its classes are visible in every other module
 };
 
 // Every file of a build, each module after the modules it imports and the main file last.
