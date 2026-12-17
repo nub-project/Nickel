@@ -47,7 +47,7 @@ template <class N> N copyNode(const N &n)
         return {copyExpr(n.base), n.name, n.enumValue, n.optional, n.staticSymbol};
     else if constexpr (std::is_same_v<N, ClassLit>)
     {
-        ClassLit out{n.name, {}};
+        ClassLit out{n.name, {}, n.typeArgs};
         for (const FieldInit &f : n.fields)
             out.fields.push_back({f.name, copyExpr(f.value), f.line, f.col});
         return out;
@@ -55,7 +55,7 @@ template <class N> N copyNode(const N &n)
     else if constexpr (std::is_same_v<N, SuperCall>)
         return {copyExprs(n.args), n.ctor};
     else if constexpr (std::is_same_v<N, New>)
-        return {n.name, copyExprs(n.args), n.ctor};
+        return {n.name, copyExprs(n.args), n.ctor, n.typeArgs};
     else if constexpr (std::is_same_v<N, Call>)
         return {n.callee, copyExprs(n.args), n.method, n.isSuper, n.symbol, n.optional, n.typeArgs};
     else if constexpr (std::is_same_v<N, SwitchExpr>)

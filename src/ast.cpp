@@ -5,6 +5,14 @@
 #include <ostream>
 #include <sstream>
 
+std::string typeArgsText(const std::vector<Type> &args)
+{
+    std::string text;
+    for (size_t i = 0; i < args.size(); ++i)
+        text += (i ? ", " : "<") + typeName(args[i]);
+    return args.empty() ? text : text + ">";
+}
+
 const char *accessName(Access access)
 {
     return access == Access::Public ? "public" : access == Access::Protected ? "protected" : "private";
@@ -58,7 +66,7 @@ bool Type::operator==(const Type &other) const
     if (kind == TypeKind::List)
         return *elem == *other.elem;
     if (kind == TypeKind::Class || kind == TypeKind::Enum || kind == TypeKind::Struct || kind == TypeKind::Param)
-        return name == other.name;
+        return name == other.name && args == other.args;
     return true;
 }
 
@@ -91,7 +99,7 @@ std::string typeNameWithoutMark(const Type &type)
     case TypeKind::Class:
     case TypeKind::Struct:
     case TypeKind::Enum:
-        return type.name.substr(type.name.rfind('.') + 1);
+        return type.name.substr(type.name.rfind('.') + 1) + typeArgsText(type.args);
     case TypeKind::Param:
         return type.name;
     case TypeKind::Array:
@@ -111,6 +119,14 @@ std::string typeNameWithoutMark(const Type &type)
 
 namespace
 {
+
+std::string typeParamsText(const std::vector<TypeParam> &params)
+{
+    std::string text;
+    for (size_t i = 0; i < params.size(); ++i)
+        text += (i ? ", " : "<") + params[i].name;
+    return params.empty() ? text : text + ">";
+}
 
 std::string str(const Expr &e);
 
@@ -175,14 +191,14 @@ std::string str(const Member &n)
 }
 std::string str(const ClassLit &n)
 {
-    std::string s = "(new " + n.name;
+    std::string s = "(new " + n.name + typeArgsText(n.typeArgs);
     for (const FieldInit &field : n.fields)
         s += " " + field.name + ": " + str(*field.value);
     return s + ")";
 }
 std::string str(const New &n)
 {
-    std::string s = "(construct " + n.name;
+    std::string s = "(construct " + n.name + typeArgsText(n.typeArgs);
     for (const ExprPtr &arg : n.args)
         s += " " + str(*arg);
     return s + ")";
@@ -224,13 +240,7 @@ std::string str(const Call &n)
                      : n.method   ? "(method "
                                   : "(call ") +
                     n.callee;
-    if (!n.typeArgs.empty())
-    {
-        s += '<';
-        for (size_t i = 0; i < n.typeArgs.size(); ++i)
-            s += (i ? ", " : "") + typeName(n.typeArgs[i]);
-        s += '>';
-    }
+    s += typeArgsText(n.typeArgs);
     for (const ExprPtr &arg : n.args)
         s += " " + str(*arg);
     return s + ")";
@@ -361,11 +371,12 @@ class Printer
     void print(const ClassDecl &n, int d)
     {
         line(d) << (n.exported ? "export " : "") << (n.isAbstract ? "abstract " : "") << (n.isFinal ? "final " : "")
-                << (n.isInterface ? "interface " : n.isStruct ? "struct " : "class ") << n.name;
+                << (n.isInterface ? "interface " : n.isStruct ? "struct " : "class ") << n.name << typeParamsText(n.typeParams);
         if (!n.base.empty())
-            out_ << " extends " << n.base;
+            out_ << " extends " << n.base << typeArgsText(n.baseArgs);
         for (size_t i = 0; i < n.interfaces.size(); ++i)
-            out_ << (i ? ", " : n.isInterface ? " extends " : " implements ") << n.interfaces[i];
+            out_ << (i ? ", " : n.isInterface ? " extends " : " implements ") << n.interfaces[i]
+                 << typeArgsText(n.interfaceArgs[i]);
         out_ << '\n';
         for (const Param &field : n.fields)
             line(d + 1) << "field " << accessName(field.access) << (field.isFinal ? " final " : " ")
@@ -383,14 +394,7 @@ class Printer
     {
         line(d) << (n.exported ? "export " : "") << (n.isExtern ? "extern " : "") << (n.isOverride ? "override " : "")
                 << (n.isStatic ? "static " : "") << (n.isFinal ? "final " : "") << (n.isAbstract && showAbstract ? "abstract " : "") << "func " << n.name;
-        if (!n.typeParams.empty())
-        {
-            out_ << '<';
-            for (size_t i = 0; i < n.typeParams.size(); ++i)
-                out_ << (i ? ", " : "") << n.typeParams[i].name;
-            out_ << '>';
-        }
-        out_ << '(';
+        out_ << typeParamsText(n.typeParams) << '(';
         for (size_t i = 0; i < n.params.size(); ++i)
             out_ << (i ? ", " : "") << typeName(n.params[i].type) << ' ' << n.params[i].name;
         out_ << ") -> " << typeName(n.ret) << '\n';
@@ -414,9 +418,10 @@ Type substitute(const Type &t, const Bindings &bound)
         auto it = bound.find(t.name);
         return it == bound.end() ? t : it->second.withNullable(it->second.nullable || t.nullable);
     }
-    if (!t.elem)
-        return t;
     Type copy = t;
-    copy.elem = std::make_shared<const Type>(substitute(*t.elem, bound));
+    if (t.elem)
+        copy.elem = std::make_shared<const Type>(substitute(*t.elem, bound));
+    for (Type &arg : copy.args)
+        arg = substitute(arg, bound);
     return copy;
 }
