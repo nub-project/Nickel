@@ -1,7 +1,9 @@
 #include "monomorph.hpp"
 
+#include <deque>
 #include <stdexcept>
 #include <unordered_map>
+#include <unordered_set>
 
 namespace
 {
@@ -146,14 +148,43 @@ FuncDecl copyFunc(const FuncDecl &f)
     out.ret = f.ret;
     out.body = copyBlock(f.body);
     out.exported = f.exported;
+    out.isExtern = f.isExtern;
+    out.access = f.access;
+    out.isOverride = f.isOverride;
+    out.isFinal = f.isFinal;
+    out.isStatic = f.isStatic;
+    out.isAbstract = f.isAbstract;
     return out;
 }
 
-std::string sanitized(const std::string &text)
+ClassDecl copyClass(const ClassDecl &c)
+{
+    ClassDecl out;
+    out.name = c.name;
+    out.fields = c.fields;
+    for (const StaticField &f : c.staticFields)
+        out.staticFields.push_back({f.field, copyExpr(f.init)});
+    for (const FuncDecl &m : c.methods)
+        out.methods.push_back(copyFunc(m));
+    for (const FuncDecl &m : c.constructors)
+        out.constructors.push_back(copyFunc(m));
+    out.base = c.base;
+    out.interfaces = c.interfaces;
+    out.baseArgs = c.baseArgs;
+    out.interfaceArgs = c.interfaceArgs;
+    out.isInterface = c.isInterface;
+    out.isStruct = c.isStruct;
+    out.isAbstract = c.isAbstract;
+    out.isFinal = c.isFinal;
+    out.exported = c.exported;
+    return out;
+}
+
+std::string sanitized(const std::string &text, bool keepDots = true)
 {
     std::string out;
     for (char c : text)
-        out += std::isalnum(static_cast<unsigned char>(c)) || c == '.' ? c : '_';
+        out += std::isalnum(static_cast<unsigned char>(c)) || (c == '.' && keepDots) ? c : '_';
     return out;
 }
 
@@ -168,13 +199,34 @@ class Monomorphizer
             for (const StmtPtr &item : project_.modules[m].program.items)
                 if (auto *func = std::get_if<FuncDecl>(&item->node))
                     generics_[project_.modules[m].prefix + func->name] = {m, func};
+                else if (auto *cls = std::get_if<ClassDecl>(&item->node))
+                {
+                    std::string name = project_.modules[m].prefix + cls->name;
+                    decls_[name] = cls;
+                    if (!cls->typeParams.empty())
+                        genericClasses_[name] = {m, cls, item.get()};
+                }
+        std::vector<size_t> counts; // instances appended meanwhile are already finished
         for (Module &mod : project_.modules)
+            counts.push_back(mod.program.items.size());
+        for (size_t m = 0; m < project_.modules.size(); ++m)
         {
+            Module &mod = project_.modules[m];
             file_ = mod.path;
-            size_t count = mod.program.items.size(); // instances appended meanwhile are already finished
-            for (size_t i = 0; i < count; ++i)
-                visitItem(*mod.program.items[i]);
+            for (size_t i = 0; i < counts[m]; ++i)
+                if (auto *cls = std::get_if<ClassDecl>(&mod.program.items[i]->node); cls && cls->typeParams.empty())
+                    rewriteHeader(*cls, nullptr);
         }
+        for (size_t m = 0; m < project_.modules.size(); ++m)
+        {
+            Module &mod = project_.modules[m];
+            file_ = mod.path;
+            for (size_t i = 0; i < counts[m]; ++i)
+                visitItem(*mod.program.items[i], mod.prefix);
+        }
+        for (size_t i = 0; i < pending_.size(); ++i)
+            finishInstance(pending_[i]);
+        placeInstances();
         return std::move(errors_);
     }
 
@@ -184,32 +236,247 @@ class Monomorphizer
         size_t module;
         FuncDecl *decl;
     };
+    struct GenericClass
+    {
+        size_t module;
+        ClassDecl *decl;
+        Stmt *item;
+    };
+    struct Pending
+    {
+        ClassDecl *decl;
+        std::string name;
+        size_t module;
+        Bindings bindings;
+        int depth;
+    };
+    struct Placement
+    {
+        size_t module;
+        Stmt *generic;
+        Stmt *instance;
+    };
     Project &project_;
     std::unordered_map<std::string, Generic> generics_;
+    std::unordered_map<std::string, GenericClass> genericClasses_;
+    std::unordered_map<std::string, ClassDecl *> decls_; // every class by program-wide name, instances included
+    std::unordered_map<std::string, std::string> origins_; // instance -> program-wide name of its generic class
+    std::unordered_map<std::string, std::string> classInstances_;
+    std::deque<Pending> pending_;
+    std::vector<Placement> placements_;
+    std::string currentClass_; // program-wide name of the class whose members are being visited
     std::unordered_map<std::string, std::string> instances_; // symbol and type arguments -> instance symbol
     std::vector<Diagnostic> errors_;
     const Bindings *bound_ = nullptr;
     std::string file_;
     int depth_ = 0;
 
-    void visitItem(Stmt &item)
+    void visitFunc(FuncDecl &f)
+    {
+        for (Param &p : f.params)
+            visitType(p.type);
+        visitType(f.ret);
+        visitBlock(f.body);
+    }
+
+    void visitItem(Stmt &item, const std::string &prefix)
     {
         if (auto *func = std::get_if<FuncDecl>(&item.node))
         {
             if (func->typeParams.empty())
-                visitBlock(func->body);
+                visitFunc(*func);
         }
         else if (auto *cls = std::get_if<ClassDecl>(&item.node))
         {
-            for (FuncDecl &ctor : cls->constructors)
-                visitBlock(ctor.body);
-            for (FuncDecl &method : cls->methods)
-                visitBlock(method.body);
-            for (StaticField &field : cls->staticFields)
-                visitExpr(field.init);
+            if (!cls->typeParams.empty())
+                return;
+            currentClass_ = prefix + cls->name;
+            visitMembers(*cls);
+            currentClass_.clear();
         }
         else
             visitStmt(item);
+    }
+
+    void visitMembers(ClassDecl &cls)
+    {
+        for (Param &field : cls.fields)
+            visitType(field.type);
+        for (StaticField &field : cls.staticFields)
+        {
+            visitType(field.field.type);
+            visitExpr(field.init);
+        }
+        for (FuncDecl &ctor : cls.constructors)
+            visitFunc(ctor);
+        for (FuncDecl &method : cls.methods)
+            visitFunc(method);
+    }
+
+    // The base class and interfaces written with type arguments become the names of their instances.
+    void rewriteHeader(ClassDecl &cls, const Bindings *bound)
+    {
+        auto named = [&](const std::string &name, const std::vector<Type> &args)
+        {
+            Type t = Type::classType(name);
+            for (const Type &a : args)
+                t.args.push_back(bound ? substitute(a, *bound) : a);
+            rewrite(t);
+            return t.name;
+        };
+        if (!cls.base.empty())
+            cls.base = named(cls.base, cls.baseArgs);
+        for (size_t i = 0; i < cls.interfaces.size(); ++i)
+            cls.interfaces[i] = named(cls.interfaces[i], i < cls.interfaceArgs.size() ? cls.interfaceArgs[i] : std::vector<Type>{});
+        cls.baseArgs.clear();
+        cls.interfaceArgs.clear();
+    }
+
+    // Replaces every generic class type by the type of its instance for these arguments.
+    void rewrite(Type &t)
+    {
+        if (t.elem)
+        {
+            Type inner = *t.elem;
+            rewrite(inner);
+            t.elem = std::make_shared<const Type>(std::move(inner));
+        }
+        if ((t.kind == TypeKind::Class || t.kind == TypeKind::Struct) && !t.args.empty())
+        {
+            for (Type &a : t.args)
+                rewrite(a);
+            t.name = instantiateClass(t);
+            t.args.clear();
+        }
+    }
+
+    std::string instantiateClass(const Type &t)
+    {
+        auto generic = genericClasses_.find(t.name);
+        if (generic == genericClasses_.end())
+            return t.name;
+        std::string key = t.name + "<";
+        for (const Type &a : t.args)
+            key += typeName(a) + ",";
+        if (auto known = classInstances_.find(key); known != classInstances_.end())
+            return known->second;
+        if (depth_ + 1 > maxDepth)
+        {
+            const TypeParam &at = generic->second.decl->typeParams[0];
+            errors_.push_back({at.line, at.col, "generic instantiation too deep", file_});
+            return t.name;
+        }
+        Module &mod = project_.modules[generic->second.module];
+        const ClassDecl &source = *generic->second.decl;
+        std::string shortName = source.name + "$";
+        for (const Type &a : t.args)
+            shortName += sanitized(typeName(a), false) + "$";
+        shortName += std::to_string(classInstances_.size());
+        std::string name = mod.prefix + shortName;
+        classInstances_.emplace(key, name);
+
+        Pending pending{nullptr, name, generic->second.module, {}, depth_ + 1};
+        for (size_t i = 0; i < source.typeParams.size(); ++i)
+            pending.bindings[source.typeParams[i].name] = t.args[i];
+        ClassDecl copy = copyClass(source);
+        copy.name = shortName;
+        auto item = std::make_unique<Stmt>(Stmt{std::move(copy), 0, 0});
+        ClassDecl &made = std::get<ClassDecl>(item->node);
+        placements_.push_back({generic->second.module, generic->second.item, item.get()});
+        mod.program.items.push_back(std::move(item));
+        decls_[name] = &made;
+        origins_[name] = t.name;
+        pending.decl = &made;
+
+        const Bindings *savedBound = bound_;
+        std::string savedFile = file_;
+        bound_ = &pending.bindings;
+        file_ = mod.path;
+        ++depth_;
+        rewriteHeader(made, bound_);
+        for (Param &field : made.fields)
+            visitType(field.type);
+        for (StaticField &field : made.staticFields)
+            visitType(field.field.type);
+        for (auto *group : {&made.constructors, &made.methods})
+            for (FuncDecl &f : *group)
+            {
+                for (Param &p : f.params)
+                    visitType(p.type);
+                visitType(f.ret);
+            }
+        --depth_;
+        bound_ = savedBound;
+        file_ = savedFile;
+        pending_.push_back(std::move(pending));
+        return name;
+    }
+
+    void finishInstance(Pending &p)
+    {
+        const Bindings *savedBound = bound_;
+        std::string savedFile = file_;
+        std::string savedClass = currentClass_;
+        bound_ = &p.bindings;
+        file_ = project_.modules[p.module].path;
+        currentClass_ = p.name;
+        depth_ = p.depth;
+        for (StaticField &field : p.decl->staticFields)
+            visitExpr(field.init);
+        for (FuncDecl &ctor : p.decl->constructors)
+            visitBlock(ctor.body);
+        for (FuncDecl &method : p.decl->methods)
+            visitBlock(method.body);
+        depth_ = 0;
+        bound_ = savedBound;
+        file_ = savedFile;
+        currentClass_ = savedClass;
+    }
+
+    // Each instance is declared right after its generic class, so its static fields start before the code that uses it.
+    void placeInstances()
+    {
+        for (size_t m = 0; m < project_.modules.size(); ++m)
+        {
+            std::unordered_map<const Stmt *, StmtPtr> moved;
+            std::vector<StmtPtr> &items = project_.modules[m].program.items;
+            for (const Placement &p : placements_)
+                if (p.module == m)
+                    moved[p.instance] = nullptr;
+            if (moved.empty())
+                continue;
+            std::vector<StmtPtr> ordered;
+            for (StmtPtr &item : items)
+            {
+                if (auto it = moved.find(item.get()); it != moved.end())
+                    it->second = std::move(item);
+                else
+                    ordered.push_back(std::move(item));
+            }
+            items.clear();
+            for (StmtPtr &item : ordered)
+            {
+                const Stmt *self = item.get();
+                items.push_back(std::move(item));
+                for (const Placement &p : placements_)
+                    if (p.module == m && p.generic == self)
+                        items.push_back(std::move(moved.at(p.instance)));
+            }
+        }
+    }
+
+    // The class named `owner` as seen from the class being visited: its instance when `owner` is generic.
+    std::string reach(const std::string &owner) const
+    {
+        if (!genericClasses_.count(owner))
+            return owner;
+        for (std::string name = currentClass_; !name.empty(); name = decls_.at(name)->base)
+        {
+            auto origin = origins_.find(name);
+            if (name == owner || (origin != origins_.end() && origin->second == owner))
+                return name;
+        }
+        return owner;
     }
 
     void visitBlock(Block &b)
@@ -228,6 +495,7 @@ class Monomorphizer
     {
         if (bound_)
             t = substitute(t, *bound_);
+        rewrite(t);
     }
 
     void visitStmt(Stmt &s)
@@ -330,17 +598,39 @@ class Monomorphizer
                     visitExpr(n.index);
                 }
                 else if constexpr (std::is_same_v<N, Member>)
+                {
                     visitExpr(n.base);
+                    if (!n.staticSymbol.empty())
+                    {
+                        size_t dot = n.staticSymbol.size() - n.name.size() - 1;
+                        n.staticSymbol = reach(n.staticSymbol.substr(0, dot)) + "." + n.name;
+                    }
+                }
                 else if constexpr (std::is_same_v<N, ClassLit>)
                 {
                     for (FieldInit &f : n.fields)
                         visitExpr(f.value);
+                    if (!n.typeArgs.empty())
+                        n.name = e.type.name;
+                    n.typeArgs.clear();
                 }
-                else if constexpr (std::is_same_v<N, SuperCall> || std::is_same_v<N, New>)
+                else if constexpr (std::is_same_v<N, SuperCall>)
                     visitExprs(n.args);
+                else if constexpr (std::is_same_v<N, New>)
+                {
+                    visitExprs(n.args);
+                    if (!n.typeArgs.empty())
+                        n.name = e.type.name;
+                    n.typeArgs.clear();
+                }
                 else if constexpr (std::is_same_v<N, Call>)
                 {
                     visitExprs(n.args);
+                    if (n.isSuper)
+                        n.symbol = reach(n.symbol);
+                    else if (!n.method && n.symbol.size() > n.callee.size() + 1 &&
+                             n.symbol.compare(n.symbol.size() - n.callee.size() - 1, std::string::npos, "." + n.callee) == 0)
+                        n.symbol = reach(n.symbol.substr(0, n.symbol.size() - n.callee.size() - 1)) + "." + n.callee;
                     for (Type &t : n.typeArgs)
                         visitType(t);
                     if (!n.typeArgs.empty())
@@ -400,9 +690,12 @@ class Monomorphizer
             std::string savedFile = file_;
             bound_ = &bindings;
             file_ = mod.path;
+            std::string savedClass = currentClass_;
+            currentClass_.clear();
             ++depth_;
-            visitBlock(made.body);
+            visitFunc(made);
             --depth_;
+            currentClass_ = savedClass;
             bound_ = savedBound;
             file_ = savedFile;
         }
