@@ -145,10 +145,113 @@ class Parser
     }
 
   private:
-    const std::vector<Token> &toks_;
+    std::vector<Token> toks_; // a copy: a closing '>>' is split in place when it ends two type argument lists
+    std::vector<std::pair<size_t, Token>> splits_; // the tokens before each split, to undo them when a guess fails
     size_t pos_ = 0;
     int forEachCount_ = 0;
     std::vector<Diagnostic> errors_;
+
+    struct Mark
+    {
+        size_t pos, splits, errors;
+    };
+    Mark mark() const { return {pos_, splits_.size(), errors_.size()}; }
+    void reset(const Mark &m)
+    {
+        pos_ = m.pos;
+        errors_.resize(m.errors);
+        while (splits_.size() > m.splits)
+        {
+            toks_[splits_.back().first] = splits_.back().second;
+            splits_.pop_back();
+        }
+    }
+
+    // Closes a type argument list. '>>', '>=' and '>>=' end it too: the rest stays as the next token.
+    void expectCloseAngle(const std::string &what)
+    {
+        Token &token = toks_[pos_];
+        if (token.kind == TokenKind::Gt)
+        {
+            advance();
+            return;
+        }
+        TokenKind rest;
+        switch (token.kind)
+        {
+        case TokenKind::Shr:
+            rest = TokenKind::Gt;
+            break;
+        case TokenKind::Ge:
+            rest = TokenKind::Assign;
+            break;
+        case TokenKind::ShrAssign:
+            rest = TokenKind::Ge;
+            break;
+        default:
+            fail(token, "expected " + what + " but found " + describe(token));
+        }
+        splits_.push_back({pos_, token});
+        token.kind = rest;
+        token.text.erase(0, 1);
+        ++token.col;
+    }
+
+    // At '<': `<int, Box<string>>`.
+    std::vector<Type> parseTypeArgs()
+    {
+        advance();
+        std::vector<Type> args;
+        do
+            args.push_back(parseType());
+        while (match(TokenKind::Comma));
+        expectCloseAngle("'>' to close the type arguments");
+        return args;
+    }
+
+    std::string parseTypeName(const std::string &what, std::vector<Type> &args)
+    {
+        std::string name = expect(TokenKind::Identifier, what).text;
+        if (check(TokenKind::Lt))
+            args = parseTypeArgs();
+        return name;
+    }
+
+    // At '<' in `Name<...>`: true when the tokens up to the matching '>' read as types.
+    bool skipTypeArgs(size_t &i) const
+    {
+        int depth = 0;
+        for (;; ++i)
+        {
+            switch (toks_[i].kind)
+            {
+            case TokenKind::Lt:
+                ++depth;
+                break;
+            case TokenKind::Gt:
+                --depth;
+                break;
+            case TokenKind::Shr:
+                depth -= 2;
+                break;
+            case TokenKind::Identifier:
+            case TokenKind::Comma:
+            case TokenKind::Question:
+            case TokenKind::LBracket:
+            case TokenKind::RBracket:
+            case TokenKind::IntLiteral:
+                break;
+            default:
+                if (!isTypeToken(toks_[i].kind))
+                    return false;
+            }
+            if (depth <= 0)
+            {
+                ++i;
+                return depth == 0;
+            }
+        }
+    }
 
     const Token &peek() const { return toks_[pos_]; }
     bool check(TokenKind kind) const { return peek().kind == kind; }
@@ -279,8 +382,13 @@ class Parser
             advance();
             return Type::Char;
         case TokenKind::Identifier:
+        {
             advance();
-            return Type::classType(token.text);
+            Type type = Type::classType(token.text);
+            if (check(TokenKind::Lt))
+                type.args = parseTypeArgs();
+            return type;
+        }
         default:
             fail(token, "expected a type but found " + describe(token));
         }
@@ -295,6 +403,8 @@ class Parser
         if (!check(TokenKind::Identifier))
             return false;
         size_t i = pos_ + 1;
+        if (toks_[i].kind == TokenKind::Lt && !skipTypeArgs(i))
+            return false;
         if (toks_[i].kind == TokenKind::Question)
             ++i;
         while (toks_[i].kind == TokenKind::LBracket)
@@ -351,36 +461,39 @@ class Parser
                 types.insert(e->name);
         }
         for (const StmtPtr &item : program.items)
+        {
+            const std::vector<TypeParam> *params = nullptr;
             if (auto *f = std::get_if<FuncDecl>(&item->node))
-                for (const TypeParam &param : f->typeParams)
+                params = &f->typeParams;
+            else if (auto *c = std::get_if<ClassDecl>(&item->node))
+                params = &c->typeParams;
+            if (params)
+                for (const TypeParam &param : *params)
                     if (types.count(param.name))
                         errors_.push_back(
                             {param.line, param.col, "type parameter '" + param.name + "' has the name of an existing type", ""});
+        }
     }
 
-    // After `name`, at '<': the type arguments of a call when a matching '>' is followed by '('.
-    bool tryTypeArgs(std::vector<Type> &out)
+    // After `name`, at '<': the type arguments when a matching '>' is followed by `follow`.
+    bool tryTypeArgs(std::vector<Type> &out, TokenKind follow)
     {
-        size_t start = pos_, errorCount = errors_.size();
-        bool ok = false;
+        Mark start = mark();
         try
         {
-            advance();
-            do
-                out.push_back(parseType());
-            while (match(TokenKind::Comma));
-            ok = match(TokenKind::Gt) && check(TokenKind::LParen);
+            out = parseTypeArgs();
+            if (check(follow))
+            {
+                errors_.resize(start.errors);
+                return true;
+            }
         }
         catch (Abort &)
         {
         }
-        errors_.resize(errorCount);
-        if (!ok)
-        {
-            pos_ = start;
-            out.clear();
-        }
-        return ok;
+        reset(start);
+        out.clear();
+        return false;
     }
 
     StmtPtr parseImport()
@@ -537,24 +650,25 @@ class Parser
                                                   : node.isStruct ? "a struct name"
                                                                   : "a class name")
                         .text;
+        if (check(TokenKind::Lt))
+            node.typeParams = parseTypeParams();
+        auto parseInterfaces = [&]
+        {
+            do
+            {
+                std::vector<Type> args;
+                node.interfaces.push_back(parseTypeName("an interface name", args));
+                node.interfaceArgs.push_back(std::move(args));
+            } while (match(TokenKind::Comma));
+        };
         if (node.isStruct && check(TokenKind::KwExtends))
             fail(peek(), "a struct cannot extend another type");
         if (node.isInterface && match(TokenKind::KwExtends))
-        {
-            do
-            {
-                node.interfaces.push_back(expect(TokenKind::Identifier, "an interface name").text);
-            } while (match(TokenKind::Comma));
-        }
+            parseInterfaces();
         if (!node.isInterface && match(TokenKind::KwExtends))
-            node.base = expect(TokenKind::Identifier, "a base class name").text;
+            node.base = parseTypeName("a base class name", node.baseArgs);
         if (!node.isInterface && match(TokenKind::KwImplements))
-        {
-            do
-            {
-                node.interfaces.push_back(expect(TokenKind::Identifier, "an interface name").text);
-            } while (match(TokenKind::Comma));
-        }
+            parseInterfaces();
         expect(TokenKind::LBrace, "'{'");
         while (!check(TokenKind::RBrace) && !check(TokenKind::Eof))
         {
@@ -950,7 +1064,7 @@ class Parser
         {
             std::vector<Type> typeArgs;
             if (check(TokenKind::Lt) && std::holds_alternative<Ident>(expr->node))
-                tryTypeArgs(typeArgs);
+                tryTypeArgs(typeArgs, TokenKind::LParen);
             const Token &token = peek();
             if (token.kind == TokenKind::LParen)
             {
@@ -1020,19 +1134,19 @@ class Parser
     }
 
     // Name { } or Name { field: ...: only these shapes, so a block after an expression is never mistaken for one.
-    bool startsClassLiteral() const
+    bool classBodyAt(size_t i) const
     {
-        if (toks_[pos_ + 1].kind != TokenKind::LBrace)
+        if (toks_[i].kind != TokenKind::LBrace)
             return false;
-        return toks_[pos_ + 2].kind == TokenKind::RBrace ||
-               (toks_[pos_ + 2].kind == TokenKind::Identifier && toks_[pos_ + 3].kind == TokenKind::Colon);
+        return toks_[i + 1].kind == TokenKind::RBrace ||
+               (toks_[i + 1].kind == TokenKind::Identifier && toks_[i + 2].kind == TokenKind::Colon);
     }
 
-    ExprPtr parseClassLiteral()
+    // At the '{' of a class literal.
+    ExprPtr parseClassLiteral(const Token &name, std::vector<Type> typeArgs)
     {
-        const Token &name = advance();
         advance();
-        ClassLit node{name.text, {}};
+        ClassLit node{name.text, {}, std::move(typeArgs)};
         if (!check(TokenKind::RBrace))
         {
             do
@@ -1192,6 +1306,8 @@ class Parser
         {
             advance();
             New node{expect(TokenKind::Identifier, "a class name").text, {}};
+            if (check(TokenKind::Lt))
+                node.typeArgs = parseTypeArgs();
             expect(TokenKind::LParen, "'('");
             if (!check(TokenKind::RParen))
             {
@@ -1204,8 +1320,20 @@ class Parser
             return makeExpr(token, std::move(node));
         }
         case TokenKind::Identifier:
-            if (startsClassLiteral())
-                return parseClassLiteral();
+            if (classBodyAt(pos_ + 1))
+            {
+                advance();
+                return parseClassLiteral(token, {});
+            }
+            if (toks_[pos_ + 1].kind == TokenKind::Lt)
+            {
+                Mark start = mark();
+                advance();
+                std::vector<Type> args;
+                if (tryTypeArgs(args, TokenKind::LBrace) && classBodyAt(pos_))
+                    return parseClassLiteral(token, std::move(args));
+                reset(start);
+            }
             advance();
             return makeExpr(token, Ident{token.text, ""});
         case TokenKind::LParen:

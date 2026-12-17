@@ -347,7 +347,7 @@ class Generator
             {
                 if (auto *en = std::get_if<EnumDecl>(&item->node))
                     enums_[mod.prefix + en->name] = en;
-                else if (auto *cls = std::get_if<ClassDecl>(&item->node))
+                else if (auto *cls = std::get_if<ClassDecl>(&item->node); cls && cls->typeParams.empty())
                 {
                     classes_[mod.prefix + cls->name] = {cls, static_cast<int>(classesByTag_.size())};
                     classesByTag_.push_back(mod.prefix + cls->name);
@@ -1185,7 +1185,7 @@ class Generator
 
     void stmt(const ClassDecl &n)
     {
-        if (n.isInterface)
+        if (n.isInterface || !n.typeParams.empty())
             return;
         Type self = n.isStruct ? Type::structType(prefix_ + n.name) : Type::classType(prefix_ + n.name);
         currentClass_ = self.name;

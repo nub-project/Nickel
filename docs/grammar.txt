@@ -7,25 +7,26 @@ import        : "import" "{" import_name { "," import_name } "}" "from" STRING "
 import_name   : IDENT [ "as" IDENT ]
 export        : "export" ( function_decl | class_decl | struct_decl | interface_decl | enum_decl | const_decl | extern_decl )
 extern_decl   : "extern" "func" IDENT "(" [ params ] ")" "->" ( type | "void" ) ";"
-class_decl    : [ "abstract" | "final" ] "class" IDENT [ "extends" IDENT ] [ "implements" IDENT { "," IDENT } ]
+class_decl    : [ "abstract" | "final" ] "class" IDENT [ type_params ] [ "extends" type_name ] [ "implements" type_name { "," type_name } ]
                 "{" { [ access ] ( field | static_field | method | constructor ) } "}"
-struct_decl   : "struct" IDENT [ "implements" IDENT { "," IDENT } ]
+struct_decl   : "struct" IDENT [ type_params ] [ "implements" type_name { "," type_name } ]
                 "{" { [ access ] ( field | static_field | method | constructor ) } "}"
 method        : { "override" | "final" | "abstract" | "static" } "func" IDENT "(" [ params ] ")" [ "->" ( type | "void" ) ] ( block | ";" )
 static_field  : "static" [ "final" ] type IDENT [ "=" expression ] ";"
 enum_decl     : "enum" IDENT "{" IDENT { "," IDENT } [ "," ] "}"
-interface_decl: "interface" IDENT [ "extends" IDENT { "," IDENT } ] "{" { "func" IDENT "(" [ params ] ")" [ "->" type ] ";" } "}"
+interface_decl: "interface" IDENT [ type_params ] [ "extends" type_name { "," type_name } ] "{" { "func" IDENT "(" [ params ] ")" [ "->" type ] ";" } "}"
 constructor   : "constructor" "(" [ params ] ")" block
 access        : "public" | "protected" | "private"
 field         : [ "final" ] type IDENT ";"
 
 function_decl : "func" IDENT [ type_params ] "(" [ params ] ")" [ "->" ( type | "void" ) ] block
 type_params   : "<" IDENT { "," IDENT } ">"
+type_name     : IDENT [ type_args ]
 params        : param { "," param }
 param         : type IDENT
 
 type          : base_type [ "?" ] { "[" [ INT ] "]" [ "?" ] }
-base_type     : "int" | "float" | "bool" | "string" | "char"
+base_type     : "int" | "float" | "bool" | "string" | "char" | type_name
 
 block         : "{" { statement } "}"
 
@@ -70,7 +71,7 @@ unary         : ( "-" | "!" | "~" ) unary | postfix
 postfix       : primary { [ type_args ] "(" [ arguments ] ")" | "[" expression "]" | ( "." | "?." ) IDENT [ "(" [ arguments ] ")" ] | "++" | "--" }
 arguments     : expression { "," expression }
 type_args     : "<" type { "," type } ">"
-primary       : "null" | switch_expr | IDENT "{" [ IDENT ":" expression { "," IDENT ":" expression } ] "}" | "this" | INT | FLOAT | STRING | CHAR | template | array_literal | "true" | "false" | IDENT | "(" expression ")"
+primary       : "null" | switch_expr | IDENT [ type_args ] "{" [ IDENT ":" expression { "," IDENT ":" expression } ] "}" | "this" | INT | FLOAT | STRING | CHAR | template | array_literal | "true" | "false" | IDENT | "(" expression ")"
 switch_expr   : "switch" "(" expression ")" "{" [ switch_arm { "," switch_arm } [ "," ] ] "}"
 switch_arm    : ( "case" expression { "," expression } | "default" ) ":" expression
 array_literal : "[" [ expression { "," expression } ] "]"
@@ -189,3 +190,5 @@ Scopes
   - A name may not be declared again while an outer declaration of it is visible (no shadowing),
     including function parameters versus file-level variables.
 - Generic functions: type parameters follow the name of a top-level or nested function (not a method). A '<' after a name starts type arguments only when the types up to a matching '>' are followed by '('; otherwise it is a comparison. So `a < b > (c)` with b a name is a call of a with type argument b. A type parameter cannot be empty, repeated, or named like a class or enum of the same file.
+- Generic classes, structs and interfaces: `class Box<T>`, `struct Pair<A, B>`, `interface Container<T>`, `extends Base<T>`, `implements Container<T>`, the types `Box<int>`, `Box<int>?` and `Box<int>[]`, `new Box<int>(1)` and `Box<int> { value: 1 }`. In a type and after `new`, a '<' after a name always starts type arguments. In an expression it does only when the types up to the matching '>' are followed by '(' (a call) or by '{' and a field list (a class literal); otherwise it is a comparison. A statement starting with `Name<types> name` is a declaration. '>>', '>=' and '>>=' that close type arguments are split, so `Box<Box<int>>` works. A type parameter of a class cannot be empty, repeated or named like a class or enum of the same file.
+- Static members of a generic class exist once per instantiation (`Box<int>` and `Box<string>` each have their own `made`). They are written `Box.made` and can only be used inside the class and its subclasses, where they mean the instance being compiled.

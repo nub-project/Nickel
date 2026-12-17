@@ -1,0 +1,11 @@
+test/parser/generic_types_errors.nl:1:8: error: a type parameter list cannot be empty
+test/parser/generic_types_errors.nl:2:13: error: type parameter 'T' is declared twice
+test/parser/generic_types_errors.nl:3:11: error: expected '>' to close the type parameters but found '{'
+test/parser/generic_types_errors.nl:3:13: error: expected an expression but found '}'
+test/parser/generic_types_errors.nl:5:9: error: type parameter 'Box' has the name of an existing type
+test/parser/generic_types_errors.nl:6:21: error: expected a type but found '>'
+test/parser/generic_types_errors.nl:6:25: error: expected an expression but found '}'
+test/parser/generic_types_errors.nl:7:28: error: expected '>' to close the type arguments but found '{'
+test/parser/generic_types_errors.nl:7:30: error: expected an expression but found '}'
+test/parser/generic_types_errors.nl:9:9: error: expected an expression but found 'int'
+test/parser/generic_types_errors.nl:10:21: error: expected a type but found '>'

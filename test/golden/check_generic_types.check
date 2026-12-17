@@ -1,0 +1,23 @@
+test/sema/generic_types.nl:163:1: error: 'Container' needs 1 type argument(s), write Container<...>; they are never inferred for a type
+test/sema/generic_types.nl:175:1: error: 'Box' expects 1 type argument(s) but got 2
+test/sema/generic_types.nl:151:1: error: 'add' in 'StringStack' does not match the one in 'Container'
+test/sema/generic_types.nl:117:5: error: 'Box' expects 1 type argument(s) but got 2
+test/sema/generic_types.nl:117:23: error: 'Box' expects 1 type argument(s) but got 2
+test/sema/generic_types.nl:118:5: error: 'Pair' expects 2 type argument(s) but got 1
+test/sema/generic_types.nl:118:19: error: 'Pair' expects 2 type argument(s) but got 1
+test/sema/generic_types.nl:123:18: error: 'Box' needs 1 type argument(s), write Box<...>; they are never inferred for a type
+test/sema/generic_types.nl:124:5: error: 'Box' needs 1 type argument(s), write Box<...>; they are never inferred for a type
+test/sema/generic_types.nl:124:13: error: cannot assign 'Box<int>' to 'b' of type 'Box'
+test/sema/generic_types.nl:129:5: error: 'IntBox' is not generic and takes no type arguments
+test/sema/generic_types.nl:129:21: error: 'IntBox' is not generic and takes no type arguments
+test/sema/generic_types.nl:134:21: error: cannot assign 'Box<int>' to 's' of type 'Box<string>'
+test/sema/generic_types.nl:135:18: error: cannot assign 'Box<string>' to 'i' of type 'Box<int>'
+test/sema/generic_types.nl:136:27: error: cannot assign 'Stack<int>' to 'c' of type 'Container<string>'
+test/sema/generic_types.nl:137:23: error: cannot assign 'IntBox' to 'sub' of type 'Box<string>'
+test/sema/generic_types.nl:143:18: error: cannot assign 'int' to 'bad' of type 'string'
+test/sema/generic_types.nl:144:11: error: argument 1 of 'set' must be 'int' but is 'string'
+test/sema/generic_types.nl:145:31: error: argument 1 of the constructor must be 'int' but is 'string'
+test/sema/generic_types.nl:146:54: error: cannot assign 'string' to the field 'first' of type 'int'
+test/sema/generic_types.nl:148:33: error: the right side of '??' must be 'int' but is 'string'
+test/sema/generic_types.nl:190:27: error: operator '+' cannot be applied to 'T' and 'int'
+test/sema/generic_types.nl:195:9: error: 'empty' must be given a value: a type parameter has no default value, add '= ...' or write T?

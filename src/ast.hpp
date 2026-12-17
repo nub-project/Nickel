@@ -34,6 +34,7 @@ struct Type
     long long length = 0;             // Array only
     std::string name;                 // Class, Struct, Enum and Param
     bool nullable = false;            // T?: may hold null
+    std::vector<Type> args;           // Box<int>: the type arguments of a generic class or struct
 
     static const Type Int, Float, Bool, String, Char, Void, Error, Null;
     static Type array(Type elem, long long length);
@@ -90,6 +91,7 @@ using Bindings = std::unordered_map<std::string, Type>;
 Type substitute(const Type &t, const Bindings &bound);
 
 std::string typeName(const Type &type);
+std::string typeArgsText(const std::vector<Type> &args); // "<int, string>", empty for no arguments
 std::string typeNameWithoutMark(const Type &type);
 const char *accessName(Access access);
 
@@ -179,6 +181,7 @@ struct ClassLit // Point { x: 1, y: 2 }
 {
     std::string name;
     std::vector<FieldInit> fields;
+    std::vector<Type> typeArgs = {}; // Box<int> { value: 1 }
 };
 struct SuperCall // super(1, 2) inside a constructor: runs the constructor of the base class
 {
@@ -190,6 +193,7 @@ struct New // new Point(1, 2)
     std::string name;
     std::vector<ExprPtr> args;
     int ctor = 0; // which constructor of the class, set by sema
+    std::vector<Type> typeArgs = {}; // new Box<int>(1)
 };
 // For a method call `a.push(x)` the receiver is args[0] and method is set.
 struct Call
@@ -344,12 +348,15 @@ struct StaticField // static int count = 0;  one variable shared by the class, r
 struct ClassDecl
 {
     std::string name;
+    std::vector<TypeParam> typeParams;   // class Box<T>
     std::vector<Param> fields;
     std::vector<StaticField> staticFields;
     std::vector<FuncDecl> methods;
     std::vector<FuncDecl> constructors;  // chosen by the types of the arguments
     std::string base;                    // `extends`, program-wide after sema
     std::vector<std::string> interfaces; // `implements`, program-wide after sema
+    std::vector<Type> baseArgs;          // extends Base<T>
+    std::vector<std::vector<Type>> interfaceArgs; // one list per entry of `interfaces`
     bool isInterface = false;
     bool isStruct = false;
     bool isAbstract = false; // cannot be created, may have abstract methods

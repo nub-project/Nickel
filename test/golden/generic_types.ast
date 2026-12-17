@@ -1,0 +1,36 @@
+interface Container<T>
+  func get() -> T
+interface Both<A, B> extends Container<A>, Other<B, Pair<A, B>>
+export class Box<T> implements Container<T>
+  field public T value
+  field public Box<T>? next
+  func get() -> T
+    return value
+struct Pair<A, B> implements Container<A>
+  field public A first
+  field public B second
+class IntBox extends Box<int> implements Container<int>
+class Deep<T> extends Box<Box<T>>
+func main2() -> void
+  var Box<int> a = (construct Box<int> 1)
+  var Box<int>? b = null
+  var Box<int>[] c = (list)
+  var Box<int>?[3] d
+  var Box<Box<int>> e = (construct Box<Box<int>> a)
+  var Box<Box<Box<int>>>[] f
+  var Pair<int, string[]> g = (new Pair<int, string[]> first: 1)
+  var auto h = (new Box<int> value: 1)
+  var auto i = (new Box<Pair<int, int>>)
+  var auto j = (construct Pair<Box<int>, string> a "s")
+  var auto k = (< x y)
+  var auto l = (< x (>> y 1))
+  var auto m = (>= (< x y) z)
+  expr (>>= x y)
+  var auto o = (> (< a b) c)
+  var auto p = (< x (new Box))
+  block
+    var auto .items0 = c
+    for init=[var int .index0 = 0] cond=[(< .index0 (method len .items0))] step=[(.index0++)]
+      var Box<int> q = (index .items0 .index0)
+  try
+  catch Box<string> r

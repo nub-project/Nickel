@@ -52,15 +52,15 @@ Releases 0.9.0 to 1.0.0. Behaviour of each feature is in docs/SPEC.md, hard deci
 
 ## feat: generic types
 
-- [ ] feat: parse generic classes, structs and interfaces and type arguments in types
+- [x] feat: parse generic classes, structs and interfaces and type arguments in types
   - Do: Grammar and parser for `class Box<T>`, `struct Pair<A, B>`, `interface Container<T>`, `extends Base<T>`, `implements Container<T>`, the type `Box<int>` and `Box<int>?` and `Box<int>[]`, `new Box<int>(1)` and the literal `Box<int> { value: 1 }`. Nested `Box<Box<int>>` works: the lexer now has `>>`, `>=` and `>>=` for shifts and comparisons, and the parser splits them when they close type arguments. Add AST nodes and dump output, update docs/grammar.txt. Tests `ast_generic_types`, `ast_generic_types_errors`.
   - Done when: existing expressions with `<` and `>` parse as before and the golden trees cover every form above.
   - Check: `cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build -R ast_generic_types --no-tests=error`
-- [ ] feat: check generic types
+- [x] feat: check generic types
   - Do: Sema for generic classes, structs and interfaces following ADR 0002: bodies checked once with opaque type parameters; fields, methods, constructors and static members substituted per use; `Box<int>` needs exactly the declared number of type arguments; type arguments are never inferred for types; a generic class may extend or implement a generic type with its own or concrete type arguments (`class IntBox extends Box<int>`, `class Stack<T> implements Container<T>`); `Box<int>` and `Box<string>` are different types; a self-referencing `Node<T>` with a `Node<T>?` field works. Tests `check_generic_types` with valid and invalid programs.
   - Done when: every rule above has a passing and a failing example with a line and column message.
   - Check: `cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build -R check_generic_types --no-tests=error`
-- [ ] feat: compile generic types by monomorphization
+- [x] feat: compile generic types by monomorphization
   - Do: Codegen emits one class or struct layout, method set and vtable per distinct tuple of type arguments; a struct such as `Pair<int, float>` stays inline in arrays and lists; a static field exists once per instantiation; generic types exported from a file can be imported and instantiated in another; `==` on a generic struct works field by field. Tests `run_generic_types`, `run_modules_generic_types` (test/modules/generic_types/), both also in the `stress_*` list where they allocate.
   - Done when: `Box<T>`, `Stack<T>` with a list inside, a linked `Node<T>`, `Pair<A, B>` as a struct in a list and an interface-typed `Container<int>` variable all run correctly.
   - Check: `cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build -R run_modules_generic_types --no-tests=error`
