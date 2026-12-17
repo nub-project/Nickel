@@ -11,7 +11,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 file(READ runtime/rt.c NIKLANG_RUNTIME_SOURCE)
 file(WRITE ${CMAKE_BINARY_DIR}/generated/runtime_source.inc "R\"NLRT(${NIKLANG_RUNTIME_SOURCE})NLRT\"")
 
-add_executable(niklang src/main.cpp src/lexer.cpp src/ast.cpp src/parser.cpp src/sema.cpp src/codegen.cpp
+add_executable(niklang src/main.cpp src/lexer.cpp src/ast.cpp src/parser.cpp src/sema.cpp src/monomorph.cpp src/codegen.cpp
   src/toolchain.cpp src/loader.cpp)
 # The standard library (lib/*.nl) is embedded the same way, one entry per module, imported as "std/<name>".
 file(GLOB NIKLANG_STD_FILES CONFIGURE_DEPENDS lib/*.nl)
@@ -133,6 +133,9 @@ add_golden_test(run_modules_structs test/modules/structs/main.nl "" test/modules
 add_golden_test(check_struct test/sema/errors_struct.nl --check test/golden/sema_struct.check)
 add_golden_test(ast_struct_errors test/parser/struct_errors.nl --dump-ast test/golden/struct_errors.ast)
 add_golden_test(check_generic_functions test/sema/generic_functions.nl --check test/golden/check_generic_functions.check)
+add_golden_test(run_generic_functions test/run/generic_functions.nl "" test/run/generic_functions.expected)
+add_golden_test(run_modules_generics test/modules/generics/main.nl "" test/modules/generics/main.expected)
+add_golden_test(check_generic_too_deep test/sema/generic_too_deep.nl --check test/golden/check_generic_too_deep.check)
 add_golden_test(check_switch_expr test/sema/errors_switch_expr.nl --check test/golden/sema_switch_expr.check)
 add_golden_test(check_null_switch_expr test/sema/null_switch_expr.nl --check test/golden/sema_null_switch_expr.check)
 add_golden_test(ast_switch_expr test/parser/switch_expr.nl --dump-ast test/golden/switch_expr.ast)
@@ -180,7 +183,7 @@ add_golden_test(run_text test/run/text.nl "" test/run/text.expected)
 add_golden_test(run_gc test/run/gc.nl "" test/run/gc.expected)
 
 # The same programs again with a collection before every allocation, which exposes any value the collector forgets.
-foreach(name gc arrays classes inheritance text error_objects try_catch nullable structs structs_inline switch_expr static_members abstract_final constructors_overload interfaces_extend wrapping primitive_methods)
+foreach(name gc arrays classes inheritance text error_objects try_catch nullable structs structs_inline switch_expr static_members abstract_final constructors_overload interfaces_extend wrapping primitive_methods generic_functions)
   add_golden_test(stress_${name} test/run/${name}.nl "" test/run/${name}.expected)
   set_tests_properties(stress_${name} PROPERTIES ENVIRONMENT NL_GC_STRESS=1)
 endforeach()
