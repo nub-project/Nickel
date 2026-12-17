@@ -322,6 +322,7 @@ struct TypeParam
     std::string name;
     int line;
     int col;
+    std::optional<Type> bound; // T extends Shape
 };
 struct FuncDecl
 {
