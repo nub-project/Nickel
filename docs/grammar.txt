@@ -57,7 +57,7 @@ return_stmt   : "return" [ expression ] ";"
 try_stmt      : "try" block { "catch" "(" type IDENT ")" block } [ "finally" block ]
 
 expression    : assignment
-assignment    : coalesce [ ( "=" | "+=" | "-=" | "*=" | "/=" | "&=" | "|=" | "^=" | "<<=" | ">>=" ) assignment ]
+assignment    : lambda | coalesce [ ( "=" | "+=" | "-=" | "*=" | "/=" | "&=" | "|=" | "^=" | "<<=" | ">>=" ) assignment ]
 coalesce      : logic_or [ "??" coalesce ]
 logic_or      : logic_and { "||" logic_and }
 logic_and     : equality  { "&&" equality }
@@ -71,6 +71,8 @@ term          : factor { ( "+" | "-" ) factor }
 factor        : unary { ( "*" | "/" | "%" ) unary }
 unary         : ( "-" | "!" | "~" ) unary | postfix
 postfix       : primary { [ type_args ] "(" [ arguments ] ")" | "[" expression "]" | ( "." | "?." ) IDENT [ "(" [ arguments ] ")" ] | "++" | "--" }
+lambda        : "(" [ lambda_param { "," lambda_param } ] ")" "=>" ( expression | block )
+lambda_param  : [ type ] IDENT
 arguments     : expression { "," expression }
 type_args     : "<" type { "," type } ">"
 primary       : "null" | switch_expr | "new" IDENT [ type_args ] "(" [ arguments ] ")" | IDENT [ type_args ] "{" [ IDENT ":" expression { "," IDENT ":" expression } ] "}" | "this" | INT | FLOAT | STRING | CHAR | template | array_literal | "true" | "false" | IDENT | "(" expression ")"
@@ -188,6 +190,9 @@ Constants, classes and modules
     values. One function type is assignable to another only when parameters and result are exactly equal (no int to
     float, no subclass). A function value is null only if its type is nullable, has no default and cannot be compared
     with == or !=, except with null, or printed.
+  - (x) => x * 2 and () => { ... } are lambdas. A '(' starts one when its matching ')' is followed by '=>'; otherwise it
+    groups an expression. A '{' after '=>' is always a block body. An expression body reaches as far to the right as it
+    can, and a lambda may stand where any operand may. To call a lambda at once, put it in parentheses: ((x) => x)(1).
   - var takes its type from the value: var n = 5; is an int. It needs a value, which cannot be null or empty [].
 
 Defaults
