@@ -101,7 +101,8 @@ Notes
   - & | ^ ~ << >> and their compound forms work only on int. >> keeps the sign. They bind tighter than comparisons, unlike in C:
     a & b == c is (a & b) == c. A shift count outside 0 to 63 throws "shift count out of range".
   - The left side of an assignment, ++ and -- must be an identifier or an element a[i] (checked after parsing).
-  - A call target must be an identifier (checked after parsing).
+  - Any expression of a function type can be called: a variable, a field, an element xs[0](1) or a returned function
+    make()(1). An object's method and a function field cannot share a name, and '?.' does not call a function field.
 
 Errors
   - throw takes a string or an object of any class. try needs a catch, a finally or both. Each catch names the type it
@@ -183,6 +184,10 @@ Constants, classes and modules
     type takes everything after the arrow: func() -> int? returns int?, func() -> func(int) -> int returns a function.
     A function type that is itself nullable or an array element is parenthesized: (func(int) -> int)?,
     (func(int) -> int)[]. 'func' followed by '(' is a type, 'func' followed by a name declares a function.
+  - The name of a top-level function is a value of its function type; built-in and generic functions and methods are not
+    values. One function type is assignable to another only when parameters and result are exactly equal (no int to
+    float, no subclass). A function value is null only if its type is nullable, has no default and cannot be compared
+    with == or !=, except with null, or printed.
   - var takes its type from the value: var n = 5; is an int. It needs a value, which cannot be null or empty [].
 
 Defaults
