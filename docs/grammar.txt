@@ -193,6 +193,12 @@ Constants, classes and modules
   - (x) => x * 2 and () => { ... } are lambdas. A '(' starts one when its matching ')' is followed by '=>'; otherwise it
     groups an expression. A '{' after '=>' is always a block body. An expression body reaches as far to the right as it
     can, and a lambda may stand where any operand may. To call a lambda at once, put it in parentheses: ((x) => x)(1).
+  - A lambda takes unwritten parameter types from the function type expected where it stands (declaration, assignment,
+    argument, return, field); with no such type they must be written. Its result type is the expected one, or else what
+    its body gives. In a generic call the arguments are read from left to right: the earlier ones must fix the type
+    parameters that a lambda's unwritten parameters use, and its result may fix the rest.
+  - A variable that some lambda assigns is no longer known to be non-null after a call. A lambda body starts with
+    nothing known to be non-null.
   - var takes its type from the value: var n = 5; is an int. It needs a value, which cannot be null or empty [].
 
 Defaults
