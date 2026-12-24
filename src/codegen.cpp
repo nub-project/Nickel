@@ -1505,8 +1505,8 @@ class Generator
         std::string tag = emit("load i64, ptr @nl_error_tag");
         line("store ptr null, ptr @nl_error");
         line("store ptr " + error + ", ptr %test.message");
-        std::string isObject = emit("and i1 " + emit("icmp ne ptr " + error + ", null") + ", " +
-                                    emit("icmp sge i64 " + tag + ", 0"));
+        std::string isObject =
+            emit("and i1 " + emit("icmp ne ptr " + error + ", null") + ", " + emit("icmp sge i64 " + tag + ", 0"));
         std::string objects = label("test.object"), done = label("test.message");
         terminate("br i1 " + isObject + ", label %" + objects + ", label %" + done);
 
