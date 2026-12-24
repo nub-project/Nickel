@@ -2,7 +2,8 @@ Nickel grammar (EBNF).  ""  terminal,  []  optional,  {}  zero or more,  |  alte
 
 program       : { item } EOF
 
-item          : import | export | function_decl | class_decl | struct_decl | interface_decl | enum_decl | extern_decl | statement
+item          : import | export | function_decl | class_decl | struct_decl | interface_decl | enum_decl | extern_decl | test_block | statement
+test_block    : "test" STRING block
 import        : "import" "{" import_name { "," import_name } "}" "from" STRING ";"
 import_name   : IDENT [ "as" IDENT ]
 export        : "export" ( function_decl | class_decl | struct_decl | interface_decl | enum_decl | const_decl | extern_decl )
@@ -200,6 +201,11 @@ Constants, classes and modules
     main file; other files hold imports, declarations and variable or constant declarations. func, class, struct,
     interface, enum, const and extern func can be exported.
   - extern func declares a C function the linker resolves; it is meant for the standard library.
+  - test "name" { ... } is a test block: a function with no parameters and no result that sees the declarations of its
+    file and its imports. It may appear only at the top level of a file named *.test.nl, and the names in a file are
+    unique string literals. 'test' is not reserved: it starts a block only at the top level when a string literal
+    follows, so it can still name a variable, function or type. A *.test.nl file cannot be imported and is not run by
+    'nickel file.test.nl'.
 
   - func(int, string) -> bool is the type of a function; without '->' (or with -> void) it returns nothing. The result
     type takes everything after the arrow: func() -> int? returns int?, func() -> func(int) -> int returns a function.
