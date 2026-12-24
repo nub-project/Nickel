@@ -641,6 +641,13 @@ class Monomorphizer
                     if (!n.typeArgs.empty())
                         instantiate(n, e);
                 }
+                else if constexpr (std::is_same_v<N, Lambda>)
+                {
+                    for (Param &p : n.params)
+                        visitType(p.type);
+                    visitExpr(n.value);
+                    visitBlock(n.body);
+                }
                 else if constexpr (std::is_same_v<N, SwitchExpr>)
                 {
                     visitExpr(n.subject);
