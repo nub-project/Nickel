@@ -136,7 +136,7 @@ Releases 0.9.0 to 1.0.0. Behaviour of each feature is in docs/SPEC.md, hard deci
 
 ## feat: list operations with function values
 
-- [ ] feat: add map, filter, reduce, forEach and sortBy to lists
+- [x] feat: add map, filter, reduce, forEach and sortBy to lists
   - Do: List methods in `lib/core/list.nl`, available with no import: `xs.map(f)` (`func(T) -> R`, returns `R[]`), `xs.filter(f)` (`func(T) -> bool`), `xs.reduce(initial, f)` (`func(A, T) -> A`, returns `A`), `xs.forEach(f)` (`func(T)`) and `xs.sortBy(compare)` (`func(T, T) -> int`, in place, stable, the same algorithm as `sort`). Lambda parameter types are inferred left to right as in SPEC. Test `run_list_function_methods` including a chain over a list of structs, a closure with state, and an error thrown inside a callback, also in the `stress_*` list.
   - Done when: `people.sortBy((a, b) => a.age.compareTo(b.age))` sorts a list of structs.
   - Check: `cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build -R run_list_function_methods --no-tests=error`

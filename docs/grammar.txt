@@ -245,6 +245,9 @@ Core library
     satisfy all three; classes and structs write implements.
   - Arrays and lists: xs.contains(x) and xs.indexOf(x) (-1 if absent) use ==, so classes compare by identity. xs.sort()
     sorts in place and is stable; the elements must be Comparable.
+  - They also take functions: xs.map(f) and xs.filter(f) give a new list, xs.reduce(initial, f) folds from the left
+    with f(result, x), xs.forEach(f) calls f on every element, and xs.sortBy(compare) sorts like sort, in the order of
+    compare(a, b) (negative, zero or positive). If compare throws, the elements are left in no particular state.
   - new Map<K, V>(), with K Hashable: put(key, value), get(key) -> V?, has(key) -> bool, remove(key) -> bool, len(), clear(),
     keys() -> K[], values() -> V[], entries() -> Entry<K, V>[] (a struct with the fields key and value).
   - new Set<T>(), with T Hashable: add(item) -> bool (false if already there), has(item) -> bool, remove(item) -> bool, len(),
