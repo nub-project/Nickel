@@ -258,6 +258,20 @@ Options come after the file; `-o` in front of it is a usage error. No arguments,
 
 The layout follows the `.editorconfig` files above each file (for standard input, above the current folder): `indent_style`, `indent_size`, `tab_width`, `max_line_length`, `end_of_line`, `insert_final_newline`, `trim_trailing_whitespace` and `nickel_brace_style` (`same_line` or `next_line`).
 
+### Tests
+
+Tests of Nickel code live in files named `*.test.nl`. A test file imports what it tests and contains `test "name" { ... }` blocks, which can use `assert(condition)`, `assertEqual(expected, actual)`, `assertNotEqual(a, b)` and `fail(message)`.
+
+```
+import { add } from "./math.nl";
+
+test "adds numbers" {
+    assertEqual(4, add(2, 2));
+}
+```
+
+`nickel test <file-or-folder>...` runs the given test files and the `*.test.nl` files found in the given folders, or in the current folder when no path is given. It prints `PASS name` or `FAIL name: message` for every test and then `N passed, M failed`, and exits with 1 when something failed. `--filter text` runs only the tests whose name contains the text.
+
 ### Project Structure
 
 ```

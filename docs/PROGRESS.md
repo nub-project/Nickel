@@ -23,3 +23,4 @@ Facts for later sessions that the code does not show.
 - File API (`nl_file_*` in rt.c): an `extern func` cannot return `string?`, so `std/io` `readLine` must return `null` when `nl_file_at_end(h)` is 1. Only externs named `nl_*` are followed by an error check, so a runtime function that raises needs that prefix.
 - `test/modules/test_blocks/` holds `*.test.nl` fixtures that are broken on purpose, so `nickel test test` or `nickel test` from the repository root fails on them; point the runner at `test/unit` or its own fixtures.
 - Core functions that are a name in user files (not only a list method) are the `export func`s of `lib/core/` whose first parameter is not a list; sema keeps them in `coreFuncs_`. A call of `assertEqual` with a `Stringable` type is redirected in sema (`showValues`) to `assertEqualShown`.
+- `test/runner/` and `test/modules/test_ignored/` are also fixtures of `nickel test` that fail on purpose.
