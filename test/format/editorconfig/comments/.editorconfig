@@ -1,0 +1,4 @@
+[*.nl]
+trim_trailing_whitespace = false
+indent_size = tab
+tab_width = 6

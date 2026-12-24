@@ -1,5 +1,8 @@
 // Test driver for the formatter: format_tool <input> <output> [--tabs] [--indent=N] [--max=N] [--next-line] [--crlf]
+// [--config-for=<path>] takes the options that .editorconfig files give to that path.
+#include "editorconfig.hpp"
 #include "format.hpp"
+#include "pathutil.hpp"
 
 #include <fstream>
 #include <iterator>
@@ -17,6 +20,8 @@ int main(int argc, char **argv)
             options.nextLineBraces = true;
         else if (arg == "--crlf")
             options.crlf = true;
+        else if (arg.starts_with("--config-for="))
+            options = editorConfigOptions(pathFromUtf8(arg.substr(13)));
         else if (arg.starts_with("--indent="))
             options.indentSize = std::stoi(arg.substr(9));
         else if (arg.starts_with("--max="))

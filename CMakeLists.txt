@@ -51,7 +51,7 @@ elseif(UNIX AND NOT APPLE)
   target_link_options(nickel PRIVATE -static-libstdc++ -static-libgcc)
 endif()
 
-add_executable(format_tool test/format/format_tool.cpp src/format.cpp src/lexer.cpp)
+add_executable(format_tool test/format/format_tool.cpp src/editorconfig.cpp src/format.cpp src/lexer.cpp)
 target_include_directories(format_tool PRIVATE src)
 if(WIN32)
   target_link_options(format_tool PRIVATE -static)
@@ -295,3 +295,13 @@ add_format_test(next_line --next-line)
 add_format_test(tabs_crlf --tabs --crlf)
 add_format_test(generics)
 add_format_test(templates)
+
+# One source, formatted as if it lay in different folders of a tree of .editorconfig files.
+foreach(case spaces tabs tabs/nearer tabs/isolated comments)
+  string(REPLACE "/" "_" name ${case})
+  set(folder ${CMAKE_SOURCE_DIR}/test/format/editorconfig/${case})
+  add_test(NAME format_editorconfig_${name}
+    COMMAND ${CMAKE_COMMAND} -DTOOL=$<TARGET_FILE:format_tool> -DINPUT=${CMAKE_SOURCE_DIR}/test/format/editorconfig/input.nl
+      -DEXPECTED=${folder}/output.expected -DOUTPUT=${CMAKE_BINARY_DIR}/format_editorconfig_${name}.out
+      -DFLAGS=--config-for=${folder}/input.nl -P ${CMAKE_SOURCE_DIR}/test/run_format.cmake)
+endforeach()
