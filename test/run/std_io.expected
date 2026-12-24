@@ -1,0 +1,36 @@
+std_io.tmp exists false
+std_io.tmp exists true
+[first]
+[]
+[привіт, світ]
+[last]
+end null
+35
+[one two]
+[three]
+[four]
+end null
+one two
+three
+four
+[] null
+end null
+std_io.tmp exists false
+файл_std_io.tmp exists false
+файл_std_io.tmp exists true
+[first]
+[]
+[привіт, світ]
+[last]
+end null
+35
+[one two]
+[three]
+[four]
+end null
+one two
+three
+four
+[] null
+end null
+файл_std_io.tmp exists false
