@@ -3213,7 +3213,8 @@ class Analyzer
             if (receiver->nullable)
                 error(*n.args[0], mayBeNull(*receiver, "use '" + n.callee + "' on a value"));
             else if (n.args.size() != 1)
-                error(e, "method '" + n.callee + "' expects 0 argument(s) but got " + std::to_string(n.args.size() - 1));
+                error(e,
+                      "method '" + n.callee + "' expects 0 argument(s) but got " + std::to_string(n.args.size() - 1));
             return n.callee == "codePoint" ? Type::Int : Type::Bool;
         }
         static const std::unordered_map<std::string, size_t> intMethods = {

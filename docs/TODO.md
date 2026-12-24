@@ -200,7 +200,7 @@ Releases 0.9.0 to 1.0.0. Behaviour of each feature is in docs/SPEC.md, hard deci
 
 ## feat: character methods
 
-- [ ] feat: add character classification and code point conversion
+- [x] feat: add character classification and code point conversion
   - Do: Built-in methods on `char`: `isLetter()`, `isDigit()`, `isWhitespace()`, `isUpper()`, `isLower()`, `codePoint() -> int`, and the built-in function `charFromCodePoint(n) -> char` (catchable error for a value that is not a Unicode scalar value). No `std/text` module. Use range tables in rt.c (and a `lib/core/char.nl` only if some of it is ordinary Nickel code) covering the same blocks as the case mapping plus ASCII and Unicode decimal digits and whitespace. Test `run_char_methods` with Latin, Cyrillic, Greek, digits and an emoji.
   - Done when: the test passes.
   - Check: `cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build -R run_char_methods --no-tests=error`
