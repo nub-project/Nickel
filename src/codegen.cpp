@@ -8,6 +8,7 @@
 #include <sstream>
 #include <unordered_map>
 #include <unordered_set>
+#include <utility>
 
 namespace
 {
@@ -447,6 +448,7 @@ class Generator
     std::unordered_set<std::string> zeroStructs_;
     std::unordered_set<std::string> functionValues_; // functions whose static block has been emitted
     int globalInits_ = 0;
+    int lambdas_ = 0;
 
     std::string temp() { return "%t" + std::to_string(fn_->temps++); }
     std::string label(const std::string &base) { return base + "." + std::to_string(fn_->labels++); }
@@ -855,7 +857,7 @@ class Generator
     }
 
     // value empty: a global keeps its static zero, a local is explicitly zeroed
-    void declare(const std::string &name, Type type, const std::string &value)
+    void declare(const std::string &name, Type type, const std::string &value, bool captured = false)
     {
         std::string store = value;
         std::string ptr;
@@ -883,8 +885,13 @@ class Generator
         }
         else
         {
-            ptr = "%v." + name + "." + std::to_string(fn_->vars++);
-            fn_->allocas += "  " + ptr + " = alloca " + llvmType(type) + "\n";
+            if (captured)
+                ptr = newBlock(slotsOf(type)); // made where the variable is declared, so every iteration gets its own
+            else
+            {
+                ptr = "%v." + name + "." + std::to_string(fn_->vars++);
+                fn_->allocas += "  " + ptr + " = alloca " + llvmType(type) + "\n";
+            }
             if (store.empty())
                 store = zero(type);
         }
@@ -893,6 +900,12 @@ class Generator
             line("store i1 true, ptr " + ptr + ".init");
         if (!store.empty())
             line(std::string("store ") + llvmType(type) + " " + store + ", ptr " + ptr);
+    }
+
+    // Zeroed memory the collector scans, for a captured variable or a closure.
+    std::string newBlock(int slots)
+    {
+        return emit("call ptr @nl_object_new(i64 " + std::to_string(8 * slots) + ", i64 0)");
     }
 
     void genBlock(const Block &block)
@@ -911,7 +924,7 @@ class Generator
     void stmt(const VarDecl &n)
     {
         std::string value = n.init ? convert(genExpr(*n.init), n.init->type, n.type) : "";
-        declare(n.name, n.type, value);
+        declare(n.name, n.type, value, n.captured);
     }
 
     void stmt(const ExprStmt &n) { genExpr(*n.expr); }
@@ -954,6 +967,72 @@ class Generator
             any = any.empty() ? same : emit("or i1 " + any + ", " + same);
         }
         return any;
+    }
+
+    // A function value [code, captured boxes...]. Without captures it is static, like that of a named function.
+    std::string val(const Lambda &n, const Expr &e)
+    {
+        std::string symbol = "@nl.lambda." + std::to_string(lambdas_++);
+        std::vector<Var> captured;
+        for (const std::string &name : n.captures)
+            captured.push_back(lookup(name));
+        genLambda(n, e.type, symbol, captured);
+        if (captured.empty())
+        {
+            globals_ += symbol + "$value = private constant [1 x ptr] [ptr " + symbol + "]\n";
+            return symbol + "$value";
+        }
+        std::string block = newBlock(1 + static_cast<int>(captured.size()));
+        line("store ptr " + symbol + ", ptr " + block);
+        for (size_t i = 0; i < captured.size(); ++i)
+            line("store ptr " + captured[i].ptr + ", ptr " +
+                 emit("getelementptr ptr, ptr " + block + ", i64 " + std::to_string(i + 1)));
+        return block;
+    }
+
+    void genLambda(const Lambda &n, const Type &type, const std::string &symbol, const std::vector<Var> &captured)
+    {
+        Fn local;
+        local.ret = *type.elem;
+        Fn *savedFn = std::exchange(fn_, &local);
+        auto savedScopes = scopes_;
+        auto savedLoops = std::exchange(loops_, {});
+        auto savedHandlers = std::exchange(handlers_, {});
+        auto savedFinallies = std::exchange(finallies_, {});
+        scopes_.resize(1); // the globals
+        scopes_.emplace_back();
+
+        std::string params = "ptr %self";
+        for (size_t i = 0; i < captured.size(); ++i)
+        {
+            std::string at = emit("getelementptr ptr, ptr %self, i64 " + std::to_string(i + 1));
+            scopes_.back()[n.captures[i]] = {emit("load ptr, ptr " + at), captured[i].type};
+        }
+        for (size_t i = 0; i < n.params.size(); ++i)
+        {
+            const Param &p = n.params[i];
+            params += std::string(", ") + llvmType(type.args[i]) + " %" + p.name + ".arg";
+            declare(p.name, type.args[i], "%" + p.name + ".arg", p.captured);
+        }
+        genStackCheck();
+        if (n.value)
+        {
+            std::string value = genExpr(*n.value);
+            if (local.ret != Type::Void)
+            {
+                value = convert(value, n.value->type, local.ret);
+                terminate(std::string("ret ") + llvmType(local.ret) + " " + value);
+            }
+        }
+        else
+            genBlock(n.body);
+        finishFunction(symbol + "(" + params + ")");
+
+        fn_ = savedFn;
+        scopes_ = std::move(savedScopes);
+        loops_ = std::move(savedLoops);
+        handlers_ = std::move(savedHandlers);
+        finallies_ = std::move(savedFinallies);
     }
 
     std::string val(const SwitchExpr &n, const Expr &e)
@@ -1102,7 +1181,7 @@ class Generator
                 std::string value = emit("load ptr, ptr @nl_error");
                 line("store ptr null, ptr @nl_error");
                 scopes_.emplace_back();
-                declare(clause.name, clause.type, value);
+                declare(clause.name, clause.type, value, clause.captured);
                 genBlock(clause.body);
                 scopes_.pop_back();
                 leaveTry(n, end);
@@ -1221,26 +1300,31 @@ class Generator
             scopes_.back()["this"] = {slot, *self, true};
         }
         else if (self)
-            declare("this", *self, "%this.arg");
+            declare("this", *self, "%this.arg", n.capturesThis);
         for (const Param &p : n.params)
             params += std::string(params.empty() ? "" : ", ") + llvmType(p.type) + " %" + p.name + ".arg";
         for (const Param &p : n.params)
-            declare(p.name, p.type, "%" + p.name + ".arg");
+            declare(p.name, p.type, "%" + p.name + ".arg", p.captured);
         genStackCheck();
         for (const StmtPtr &s : n.body.stmts)
             genStmt(*s);
-        if (!local.terminated)
-            terminate(n.ret == Type::Void ? "ret void" : "unreachable");
-        if (local.propagates)
-            local.body +=
-                std::string("propagate:\n  ret ") +
-                (n.ret == Type::Void ? std::string("void") : std::string(llvmType(n.ret)) + " " + staticZero(n.ret)) +
-                "\n";
 
         scopes_.pop_back();
-        functions_ += std::string("define ") + llvmType(n.ret) + " @nl." + symbol + "(" + params + ") {\nentry:\n" +
-                      local.allocas + local.body + "}\n\n";
+        finishFunction("@nl." + symbol + "(" + params + ")");
         fn_ = saved;
+    }
+
+    void finishFunction(const std::string &signature)
+    {
+        Type ret = fn_->ret;
+        if (!fn_->terminated)
+            terminate(ret == Type::Void ? "ret void" : "unreachable");
+        if (fn_->propagates)
+            fn_->body +=
+                std::string("propagate:\n  ret ") +
+                (ret == Type::Void ? std::string("void") : std::string(llvmType(ret)) + " " + staticZero(ret)) + "\n";
+        functions_ += std::string("define ") + llvmType(ret) + " " + signature + " {\nentry:\n" + fn_->allocas +
+                      fn_->body + "}\n\n";
     }
 
     std::string genExpr(const Expr &e)

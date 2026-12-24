@@ -121,15 +121,15 @@ Releases 0.9.0 to 1.0.0. Behaviour of each feature is in docs/SPEC.md, hard deci
 
 ## feat: lambdas and closures
 
-- [ ] feat: parse lambdas
+- [x] feat: parse lambdas
   - Do: `(x) => x * 2`, `(int a, int b) => a + b`, `() => { print("hi"); }` as expressions; a lambda is told from a parenthesized expression by looking for `)` followed by `=>`. Expression body or block body. AST nodes, dump output, docs/grammar.txt. Tests `ast_lambdas`, `ast_lambdas_errors`.
   - Done when: `(a) + b` and `(a)` as grouped expressions still parse as before.
   - Check: `cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build -R ast_lambdas --no-tests=error`
-- [ ] feat: check lambdas and infer their types
+- [x] feat: check lambdas and infer their types
   - Do: A lambda's parameter types come from the expected function type (assignment, argument, return, field) and must be written when there is none; the result type comes from the body (the expected type when it is a block that returns). Generic inference runs left to right: arguments before the lambda fix the type parameters the lambda parameters need, then the lambda's result fixes the rest (`map(xs, (x) => x.toString())`). Errors: a parameter type that cannot be known, a body that does not return the expected type, wrong parameter count, a lambda where no function type is expected and no types are written. Test `check_lambdas`.
   - Done when: each rule has a passing and a failing example.
   - Check: `cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build -R check_lambdas --no-tests=error`
-- [ ] feat: compile lambdas and closures that capture variables by reference
+- [x] feat: compile lambdas and closures that capture variables by reference
   - Do: Capture analysis and codegen following ADR 0003: captured locals and parameters move to heap boxes shared by every closure that sees them, `this` can be captured, lambdas nest, a lambda can call itself through a captured variable, the `for-in` variable is new per iteration and a C-style `for` variable is one variable. A closure keeps its captures alive for the collector. Tests `run_closures` (counter factory, two closures sharing one variable, closures made in loops of both kinds, a closure stored in a list and a field, captured struct and class values) and add `run_closures` to the `stress_*` list.
   - Done when: the test passes in normal and stress mode.
   - Check: `cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build -R run_closures --no-tests=error`

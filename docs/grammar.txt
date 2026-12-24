@@ -57,7 +57,7 @@ return_stmt   : "return" [ expression ] ";"
 try_stmt      : "try" block { "catch" "(" type IDENT ")" block } [ "finally" block ]
 
 expression    : assignment
-assignment    : coalesce [ ( "=" | "+=" | "-=" | "*=" | "/=" | "&=" | "|=" | "^=" | "<<=" | ">>=" ) assignment ]
+assignment    : lambda | coalesce [ ( "=" | "+=" | "-=" | "*=" | "/=" | "&=" | "|=" | "^=" | "<<=" | ">>=" ) assignment ]
 coalesce      : logic_or [ "??" coalesce ]
 logic_or      : logic_and { "||" logic_and }
 logic_and     : equality  { "&&" equality }
@@ -71,6 +71,8 @@ term          : factor { ( "+" | "-" ) factor }
 factor        : unary { ( "*" | "/" | "%" ) unary }
 unary         : ( "-" | "!" | "~" ) unary | postfix
 postfix       : primary { [ type_args ] "(" [ arguments ] ")" | "[" expression "]" | ( "." | "?." ) IDENT [ "(" [ arguments ] ")" ] | "++" | "--" }
+lambda        : "(" [ lambda_param { "," lambda_param } ] ")" "=>" ( expression | block )
+lambda_param  : [ type ] IDENT
 arguments     : expression { "," expression }
 type_args     : "<" type { "," type } ">"
 primary       : "null" | switch_expr | "new" IDENT [ type_args ] "(" [ arguments ] ")" | IDENT [ type_args ] "{" [ IDENT ":" expression { "," IDENT ":" expression } ] "}" | "this" | INT | FLOAT | STRING | CHAR | template | array_literal | "true" | "false" | IDENT | "(" expression ")"
@@ -188,6 +190,19 @@ Constants, classes and modules
     values. One function type is assignable to another only when parameters and result are exactly equal (no int to
     float, no subclass). A function value is null only if its type is nullable, has no default and cannot be compared
     with == or !=, except with null, or printed.
+  - (x) => x * 2 and () => { ... } are lambdas. A '(' starts one when its matching ')' is followed by '=>'; otherwise it
+    groups an expression. A '{' after '=>' is always a block body. An expression body reaches as far to the right as it
+    can, and a lambda may stand where any operand may. To call a lambda at once, put it in parentheses: ((x) => x)(1).
+  - A lambda takes unwritten parameter types from the function type expected where it stands (declaration, assignment,
+    argument, return, field); with no such type they must be written. Its result type is the expected one, or else what
+    its body gives. In a generic call the arguments are read from left to right: the earlier ones must fix the type
+    parameters that a lambda's unwritten parameters use, and its result may fix the rest.
+  - A variable that a lambda captures and assigns is never known to be non-null: copy it to a local and check that.
+    A lambda body starts with nothing known to be non-null.
+  - A lambda captures the local variables and parameters of the enclosing code by reference: both sides see every
+    change. The variable of a for-in loop is new in every iteration, that of a C-style for is one variable for the
+    whole loop. A lambda may use 'this' of a class but not 'this' of a struct. To call itself, a lambda uses a variable
+    that already holds a function: func(int) -> int f = (int n) => n; f = (int n) => { ... f(n - 1) ... };
   - var takes its type from the value: var n = 5; is an int. It needs a value, which cannot be null or empty [].
 
 Defaults

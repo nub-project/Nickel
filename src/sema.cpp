@@ -4,6 +4,7 @@
 #include <optional>
 #include <unordered_map>
 #include <unordered_set>
+#include <utility>
 
 namespace
 {
@@ -13,6 +14,7 @@ struct Symbol
     Type type;
     bool isConst = false;
     std::string symbol; // program-wide global name of an imported constant, empty for the file's own variables
+    bool *captured = nullptr; // the flag of the local declaration, set when a lambda uses the variable
 };
 
 // What a file offers to the files that import it.
@@ -82,6 +84,19 @@ bool mentions(const Type &t, const std::vector<std::string> &names)
         if (mentions(arg, names))
             return true;
     return t.elem && mentions(*t.elem, names);
+}
+
+// What a lambda is told about a type parameter that no earlier argument has fixed.
+const char *const unknownName = "?";
+
+bool hasUnknown(const Type &t)
+{
+    if (t.kind == TypeKind::Param && t.name == unknownName)
+        return true;
+    for (const Type &arg : t.args)
+        if (hasUnknown(arg))
+            return true;
+    return t.elem && hasUnknown(*t.elem);
 }
 
 // Collects what each type parameter in `pattern` must be for `actual` to fit. On a disagreement, returns false
@@ -157,7 +172,8 @@ bool hasMembers(const Type &t)
     return t.kind == TypeKind::Class || t.kind == TypeKind::Struct;
 }
 
-// Every statement and expression below this one that assigns to a plain variable, by name.
+// Every statement and expression below this one that assigns to a plain variable, by name. Also lists "+name" for
+// every variable declared there and "^name" for every outer variable a lambda assigns.
 void collectAssigned(const Expr &e, std::unordered_set<std::string> &names);
 
 void collectAssigned(const Stmt &s, std::unordered_set<std::string> &names);
@@ -220,6 +236,25 @@ void collectAssigned(const Expr &e, std::unordered_set<std::string> &names)
             collectAssigned(*n->target, names);
         all(n->args);
     }
+    else if (auto *n = std::get_if<Lambda>(&e.node))
+    {
+        std::unordered_set<std::string> inside;
+        if (n->value)
+            collectAssigned(*n->value, inside);
+        collectAssigned(n->body, inside);
+        for (const Param &p : n->params)
+            inside.insert("+" + p.name);
+        for (const std::string &name : inside)
+        {
+            if (name[0] == '^')
+                names.insert(name); // a nested lambda writes it, maybe a local of this one
+            else if (name[0] != '+' && name.rfind("this.", 0) != 0 && !inside.count("+" + name))
+            {
+                names.insert(name); // "this." is left out: a lambda in a constructor does not set the field
+                names.insert("^" + name);
+            }
+        }
+    }
     else if (auto *n = std::get_if<SwitchExpr>(&e.node))
     {
         collectAssigned(*n->subject, names);
@@ -235,6 +270,7 @@ void collectAssigned(const Stmt &s, std::unordered_set<std::string> &names)
 {
     if (auto *n = std::get_if<VarDecl>(&s.node))
     {
+        names.insert("+" + n->name);
         if (n->init)
             collectAssigned(*n->init, names);
     }
@@ -286,12 +322,25 @@ void collectAssigned(const Stmt &s, std::unordered_set<std::string> &names)
     {
         collectAssigned(n->body, names);
         for (const CatchClause &clause : n->handlers)
+        {
+            names.insert("+" + clause.name);
             collectAssigned(clause.body, names);
+        }
         if (n->finallyBody)
             collectAssigned(*n->finallyBody, names);
     }
     else if (auto *n = std::get_if<Block>(&s.node))
         collectAssigned(*n, names);
+}
+
+// The variables of `assigned` that a lambda can change whenever something is called: they are never narrowed.
+std::unordered_set<std::string> writtenByLambdas(const std::unordered_set<std::string> &assigned)
+{
+    std::unordered_set<std::string> result;
+    for (const std::string &name : assigned)
+        if (name[0] == '^')
+            result.insert(name.substr(1));
+    return result;
 }
 
 bool leaves(const Block &block);
@@ -417,6 +466,7 @@ class Analyzer
     std::unordered_map<std::string, std::vector<std::string>> enums_; // program-wide name -> value names
     std::vector<std::unordered_map<std::string, Export>> exports_;    // per module, by name
     std::vector<std::unordered_map<std::string, Symbol>> scopes_;
+    std::vector<std::pair<size_t, Lambda *>> lambdas_; // being checked, each with the index of its first scope
     std::optional<Type> expected_; // type the enclosing context wants for the expression being checked
     std::unordered_map<std::string, ClassInfo> classes_;
     std::unordered_map<std::string, FuncSig> funcs_ = {
@@ -438,6 +488,14 @@ class Analyzer
     int finallyDepth_ = 0;
     std::optional<Type> currentRet_;           // set while checking a function body
     std::unordered_set<std::string> narrowed_; // variables known not to be null at this point
+    std::unordered_set<std::string> lambdaWrites_; // of the function or the top-level code being checked
+    struct InferredReturn // what the `return`s of a lambda with an unknown result type give
+    {
+        std::optional<Type> type;
+        bool bare = false;
+        bool failed = false;
+    };
+    InferredReturn *inferring_ = nullptr;
     bool inFunction_ = false;
     const Expr *allowedSuper_ = nullptr; // the super(...) call that opens the constructor being checked
     bool inConstructor_ = false;
@@ -619,7 +677,8 @@ class Analyzer
     {
         const Type *type = find(name);
         const Symbol *symbol = findSymbol(name);
-        if (type && type->nullable && symbol->symbol.empty() && (!isGlobalName(name) || !inFunction_))
+        if (type && type->nullable && symbol->symbol.empty() && (!isGlobalName(name) || !inFunction_) &&
+            !lambdaWrites_.count(name))
             narrowed_.insert(name);
     }
 
@@ -676,7 +735,8 @@ class Analyzer
             narrowed_.erase(name);
     }
 
-    void declareVar(const std::string &name, Type type, const Stmt &at, bool isConst = false)
+    template <class Node>
+    void declareVar(const std::string &name, Type type, const Node &at, bool isConst = false, bool *captured = nullptr)
     {
         narrowed_.erase(name);
         if (name == "this")
@@ -688,7 +748,7 @@ class Analyzer
         else if (visibleFuncs_.count(name))
             error(at, "'" + name + "' is already the name of a function");
         else
-            scopes_.back()[name] = {type, isConst, ""};
+            scopes_.back()[name] = {type, isConst, "", captured};
     }
 
     // Replaces the class names a type mentions with their program-wide names.
@@ -915,6 +975,18 @@ class Analyzer
         for (StmtPtr &item : mod.program.items)
             if (auto *cls = std::get_if<ClassDecl>(&item->node); cls && accepted_.count(cls))
                 checkHierarchy(*cls, *item);
+        std::unordered_set<std::string> assigned;
+        for (const StmtPtr &item : mod.program.items)
+        {
+            collectAssigned(*item, assigned);
+            if (auto *func = std::get_if<FuncDecl>(&item->node))
+                collectAssigned(func->body, assigned);
+            else if (auto *cls = std::get_if<ClassDecl>(&item->node))
+                for (const std::vector<FuncDecl> *list : {&cls->constructors, &cls->methods})
+                    for (const FuncDecl &method : *list)
+                        collectAssigned(method.body, assigned);
+        }
+        lambdaWrites_ = writtenByLambdas(assigned);
         for (StmtPtr &item : mod.program.items)
             checkStmt(*item);
         for (StmtPtr &item : mod.program.items)
@@ -1493,7 +1565,7 @@ class Analyzer
                 error(*n.init, "'for' ... 'in' needs a string, an array or a list but got " + quote(init));
                 n.type = Type::Error;
             }
-            declareVar(n.name, n.type, s, n.isConst);
+            declareVar(n.name, n.type, s, n.isConst, &n.captured);
             return;
         }
         resolveType(n.type, s);
@@ -1516,7 +1588,7 @@ class Analyzer
                               ? "a field of " + typeName(n.type) + " cannot be null, add '= ...'"
                               : "its elements would start as null, write the element type "
                                 "with a '?' or add '= ...'"));
-        declareVar(n.name, n.type, s, n.isConst);
+        declareVar(n.name, n.type, s, n.isConst, &n.captured);
         if (nonNullInit)
             narrow(n.name);
     }
@@ -1602,6 +1674,115 @@ class Analyzer
         return missing.empty();
     }
 
+    // Parameter types come from the expected function type unless written; the result type comes from it too, and
+    // from the body when it is not known.
+    Type infer(Lambda &n, const Expr &e)
+    {
+        const std::optional<Type> expected = expected_;
+        const Type *wanted = expected && expected->kind == TypeKind::Function ? &*expected : nullptr;
+        if (wanted && wanted->args.size() != n.params.size())
+        {
+            error(e, "expected a function of " + std::to_string(wanted->args.size()) +
+                         " parameter(s) but this lambda has " + std::to_string(n.params.size()));
+            return Type::Error;
+        }
+        bool typed = true;
+        std::vector<Type> params;
+        for (size_t i = 0; i < n.params.size(); ++i)
+        {
+            Param &p = n.params[i];
+            if (p.type != Type::Error)
+            {
+                if (!resolveType(p.type, e))
+                    p.type = Type::Error;
+            }
+            else if (wanted && !hasUnknown(wanted->args[i]))
+                p.type = wanted->args[i];
+            else if (!expected || *expected != Type::Error)
+                error(e, "cannot tell the type of parameter '" + p.name + "' of this lambda" +
+                             (wanted ? "" : ", no function type is expected here") + "; write the type before the name");
+            typed = typed && p.type != Type::Error;
+            params.push_back(p.type);
+        }
+        if (!typed)
+            return Type::Error;
+
+        std::optional<Type> ret;
+        if (wanted && !hasUnknown(*wanted->elem) && *wanted->elem != Type::Error)
+            ret = *wanted->elem;
+        const bool nullableResult = wanted && wanted->elem->nullable;
+
+        auto savedRet = currentRet_;
+        InferredReturn *savedInferring = inferring_;
+        auto savedNarrowed = std::move(narrowed_);
+        const int savedLoops = loopDepth_, savedFinally = finallyDepth_;
+        const bool savedInFunction = inFunction_, savedInConstructor = inConstructor_;
+        narrowed_.clear();
+        loopDepth_ = finallyDepth_ = 0;
+        inFunction_ = true;
+        inConstructor_ = false;
+        inferring_ = nullptr;
+        scopes_.emplace_back();
+        lambdas_.push_back({scopes_.size() - 1, &n});
+        for (Param &p : n.params)
+            declareVar(p.name, p.type, e, false, &p.captured);
+
+        bool failed = false;
+        if (n.value && ret)
+        {
+            if (*ret == Type::Void)
+                checkExpr(*n.value);
+            else if (Type value = valueOf(*n.value, &*ret); value != Type::Error && !assignable(*ret, value))
+                error(*n.value, "this lambda gives " + quote(value) + " where " + quote(*ret) + " is expected");
+        }
+        else if (n.value)
+        {
+            Type value = checkExpr(*n.value);
+            if (value.kind == TypeKind::Null)
+                error(*n.value, "cannot tell the result type of this lambda from 'null'");
+            failed = value == Type::Error || value.kind == TypeKind::Null;
+            ret = value;
+        }
+        else
+        {
+            InferredReturn found;
+            inferring_ = ret ? nullptr : &found;
+            currentRet_ = ret ? *ret : Type::Void;
+            for (StmtPtr &stmt : n.body.stmts)
+                checkStmt(*stmt);
+            if (!ret)
+            {
+                ret = found.type.value_or(Type::Void);
+                failed = found.failed;
+                if (!failed && ret->kind == TypeKind::Null)
+                {
+                    error(e, "cannot tell the result type of this lambda from 'null'");
+                    failed = true;
+                }
+                else if (!failed && found.bare && found.type)
+                    error(e, "this lambda returns a value in one place and nothing in another");
+            }
+            if (!failed && *ret != Type::Void && !returns(n.body))
+                error(e, "this lambda might not return a value of type " + quote(*ret));
+        }
+
+        lambdas_.pop_back();
+        scopes_.pop_back();
+        currentRet_ = savedRet;
+        inferring_ = savedInferring;
+        narrowed_ = std::move(savedNarrowed);
+        loopDepth_ = savedLoops;
+        finallyDepth_ = savedFinally;
+        inFunction_ = savedInFunction;
+        inConstructor_ = savedInConstructor;
+
+        if (failed)
+            return Type::Error;
+        if (nullableResult && *ret != Type::Void)
+            ret = ret->withNullable(true);
+        return Type::function(params, *ret);
+    }
+
     Type infer(SwitchExpr &n, const Expr &e)
     {
         std::optional<Type> expected = expected_;
@@ -1631,14 +1812,8 @@ class Analyzer
                     error(*arm.value, "this arm gives " + quote(value) + " where " + quote(*wanted) + " is expected");
                 continue;
             }
-            if (!result || assignable(*result, value))
-                result = result ? result : value;
-            else if (assignable(value, *result))
-                result = value;
-            else if (value.kind == TypeKind::Null && result->kind != TypeKind::Null)
-                result = result->withNullable(true);
-            else if (result->kind == TypeKind::Null)
-                result = value.withNullable(true);
+            if (auto joined = join(result, value))
+                result = joined;
             else
                 error(*arm.value, "this arm gives " + quote(value) + " but the earlier ones give " + quote(*result));
         }
@@ -1752,7 +1927,7 @@ class Analyzer
                 handled.push_back(clause.type);
             }
             scopes_.emplace_back();
-            declareVar(clause.name, clause.type, s);
+            declareVar(clause.name, clause.type, s, false, &clause.captured);
             narrowed_ = atHandlers;
             checkBlock(clause.body);
             scopes_.pop_back();
@@ -1772,6 +1947,8 @@ class Analyzer
 
     void check(Return &n, const Stmt &s)
     {
+        if (inferring_ && !finallyDepth_)
+            return inferReturn(n);
         std::optional<Type> value;
         if (n.value)
             value = valueOf(*n.value, currentRet_ ? &*currentRet_ : nullptr);
@@ -1793,6 +1970,40 @@ class Analyzer
         {
             error(*n.value, "cannot return " + quote(*value) + " from a function returning " + quote(*currentRet_));
         }
+    }
+
+    void inferReturn(Return &n)
+    {
+        if (!n.value)
+        {
+            inferring_->bare = true;
+            return;
+        }
+        Type value = valueOf(*n.value);
+        if (value == Type::Error)
+            inferring_->failed = true;
+        else if (auto joined = join(inferring_->type, value))
+            inferring_->type = joined;
+        else
+        {
+            error(*n.value, "this 'return' gives " + quote(value) + " but the earlier ones give " +
+                                quote(*inferring_->type));
+            inferring_->failed = true;
+        }
+    }
+
+    // The type that holds both what came before and `value`, or nothing when neither holds the other.
+    std::optional<Type> join(const std::optional<Type> &result, const Type &value) const
+    {
+        if (!result || assignable(*result, value))
+            return result ? *result : value;
+        if (assignable(value, *result))
+            return value;
+        if (value.kind == TypeKind::Null && result->kind != TypeKind::Null)
+            return result->withNullable(true);
+        if (result->kind == TypeKind::Null)
+            return value.withNullable(true);
+        return std::nullopt;
     }
 
     void check(Block &n, const Stmt &) { checkBlock(n); }
@@ -1875,16 +2086,20 @@ class Analyzer
         }
         auto savedNarrowed = std::move(narrowed_);
         narrowed_.clear();
+        std::unordered_set<std::string> assigned;
+        collectAssigned(n.body, assigned);
+        auto savedWrites = std::exchange(lambdaWrites_, writtenByLambdas(assigned));
         inFunction_ = true;
         scopes_.emplace_back();
         if (self)
-            scopes_.back()["this"] = {*self, true, ""};
-        for (const Param &p : n.params)
-            declareVar(p.name, p.type, s);
+            scopes_.back()["this"] = {*self, true, "", &n.capturesThis};
+        for (Param &p : n.params)
+            declareVar(p.name, p.type, s, false, &p.captured);
         for (StmtPtr &stmt : n.body.stmts)
             checkStmt(*stmt);
         scopes_.pop_back();
         narrowed_ = std::move(savedNarrowed);
+        lambdaWrites_ = std::move(savedWrites);
         inFunction_ = false;
         currentRet_.reset();
         typeParams_.clear();
@@ -2076,10 +2291,11 @@ class Analyzer
             name = "'" + id->name + "'";
         else if (auto *member = std::get_if<Member>(&n.target->node))
             name = "'" + member->name + "'";
-        bool usable = callee.kind == TypeKind::Function && !callee.nullable;
         std::vector<Type> argTypes;
         for (size_t i = 0; i < n.args.size(); ++i)
-            argTypes.push_back(valueOf(*n.args[i], usable && i < callee.args.size() ? &callee.args[i] : nullptr));
+            argTypes.push_back(valueOf(*n.args[i], callee.kind == TypeKind::Function && i < callee.args.size()
+                                                       ? &callee.args[i]
+                                                       : nullptr));
         if (callee == Type::Error)
             return Type::Error;
         if (callee.kind != TypeKind::Function)
@@ -2391,7 +2607,31 @@ class Analyzer
         if (!type)
             return inferFunctionName(n, e);
         n.symbol = findSymbol(n.name)->symbol;
+        capture(n.name, e);
         return type->nullable && narrowed_.count(n.name) ? type->withNullable(false) : *type;
+    }
+
+    // Every lambda between the declaration of a local variable and this use of it captures it. Globals are not
+    // captured.
+    void capture(const std::string &name, const Expr &e)
+    {
+        size_t scope = scopes_.size() - 1;
+        while (!scopes_[scope].count(name))
+            --scope;
+        const Symbol &symbol = scopes_[scope].at(name);
+        for (const auto &[first, lambda] : lambdas_)
+        {
+            if (scope == 0 || scope >= first)
+                continue;
+            if (name == "this" && symbol.type.kind == TypeKind::Struct)
+            {
+                error(e, "a lambda cannot capture 'this' of a struct, copy what it needs into a local variable");
+                return;
+            }
+            *symbol.captured = true;
+            if (std::find(lambda->captures.begin(), lambda->captures.end(), name) == lambda->captures.end())
+                lambda->captures.push_back(name);
+        }
     }
 
     Type inferFunctionName(Ident &n, const Expr &e)
@@ -2438,7 +2678,9 @@ class Analyzer
         auto atRight = narrowed_;
         if (n.op == TokenKind::AndAnd || n.op == TokenKind::OrOr)
             assume(*n.lhs, n.op == TokenKind::AndAnd);
-        Type r = valueOf(*n.rhs, n.op == TokenKind::QuestionQuestion && l.nullable ? &l : nullptr);
+        // a narrowed function value on the left still says what a lambda on the right takes
+        const bool hint = n.op == TokenKind::QuestionQuestion && (l.nullable || l.kind == TypeKind::Function);
+        Type r = valueOf(*n.rhs, hint ? &l : nullptr);
         narrowed_ = atRight;
         if (l == Type::Error || r == Type::Error)
             return Type::Error;
@@ -3025,14 +3267,33 @@ class Analyzer
         for (const Type &p : sig.params)
             params.push_back(substitute(p, bound));
         std::vector<Type> argTypes;
+        Bindings early = bound; // what the arguments so far say, for the parameter types of a later lambda
+        bool lambdaFailed = false;
         for (size_t i = 0; i < n.args.size(); ++i)
         {
             const Type *expected = nullptr;
-            if (!sig.anyArgs && i < params.size() && !(inferred && mentions(params[i], names)))
+            const bool lambda = std::holds_alternative<Lambda>(n.args[i]->node);
+            std::optional<Type> partial;
+            if (lambda && inferred && i < params.size())
+            {
+                Bindings view = early;
+                for (const std::string &name : names)
+                    view.emplace(name, Type::typeParam(unknownName));
+                partial = substitute(sig.params[i], view);
+                expected = &*partial;
+            }
+            else if (!sig.anyArgs && i < params.size() && !(inferred && mentions(params[i], names)))
                 expected = &params[i];
             else if (n.callee == "push" && i == 1 && argTypes[0].kind == TypeKind::List)
                 expected = argTypes[0].elem.get();
             argTypes.push_back(i == 0 && receiver ? *receiver : valueOf(*n.args[i], expected));
+            lambdaFailed = lambdaFailed || (lambda && argTypes[i] == Type::Error);
+            if (inferred && i < params.size())
+            {
+                std::string clashName; // reported below, once the number of arguments is known to be right
+                Type clashType;
+                unify(sig.params[i], argTypes[i], early, names, clashName, clashType);
+            }
         }
 
         if (sig.anyArgs)
@@ -3045,6 +3306,8 @@ class Analyzer
                          " argument(s) but got " + std::to_string(n.args.size()));
             return inferred ? Type::Error : sig.ret;
         }
+        if (inferred && lambdaFailed)
+            return Type::Error;
         if (inferred)
         {
             std::string clashName;

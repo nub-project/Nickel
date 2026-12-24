@@ -148,6 +148,9 @@ std::string typeParamsText(const std::vector<TypeParam> &params)
 }
 
 std::string str(const Expr &e);
+std::string str(const Lambda &n);
+
+int dumpDepth = 0; // indentation of the statement being printed, for block bodies inside expressions
 
 std::string str(const IntLit &n)
 {
@@ -283,7 +286,10 @@ class Printer
 
     void stmt(const Stmt &s, int depth)
     {
+        int outer = dumpDepth;
+        dumpDepth = depth;
         std::visit([&](const auto &n) { print(n, depth); }, s.node);
+        dumpDepth = outer;
     }
 
     void block(const Block &b, int depth)
@@ -427,6 +433,22 @@ class Printer
         block(n.body, d + 1);
     }
 };
+
+std::string str(const Lambda &n)
+{
+    std::string s = "(lambda (";
+    for (size_t i = 0; i < n.params.size(); ++i)
+    {
+        const Param &p = n.params[i];
+        s += (i ? ", " : "") + (p.type.kind == TypeKind::Error ? "" : typeName(p.type) + " ") + p.name;
+    }
+    s += ") ";
+    if (n.value)
+        return s + str(*n.value) + ")";
+    std::ostringstream body;
+    Printer(body).block(n.body, dumpDepth + 1);
+    return s + "{\n" + body.str() + std::string(2 * dumpDepth, ' ') + "})";
+}
 
 } // namespace
 

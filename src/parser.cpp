@@ -1094,6 +1094,8 @@ class Parser
     // Pratt loop: keep absorbing operators whose binding power is at least minBp.
     ExprPtr parseExpression(int minBp = 0)
     {
+        if (startsLambda())
+            return parseLambda();
         ExprPtr lhs = parsePrefix();
         for (;;)
         {
@@ -1115,6 +1117,45 @@ class Parser
             }
         }
         return lhs;
+    }
+
+    // '(' whose matching ')' is followed by '=>'.
+    bool startsLambda() const
+    {
+        if (!check(TokenKind::LParen))
+            return false;
+        int depth = 0;
+        for (size_t i = pos_; toks_[i].kind != TokenKind::Eof; ++i)
+        {
+            if (toks_[i].kind == TokenKind::LParen)
+                ++depth;
+            else if (toks_[i].kind == TokenKind::RParen && --depth == 0)
+                return toks_[i + 1].kind == TokenKind::FatArrow;
+        }
+        return false;
+    }
+
+    ExprPtr parseLambda()
+    {
+        const Token &open = advance();
+        Lambda node;
+        if (!check(TokenKind::RParen))
+        {
+            do
+            {
+                TokenKind next = check(TokenKind::Identifier) ? toks_[pos_ + 1].kind : TokenKind::Eof;
+                bool untyped = next == TokenKind::Comma || next == TokenKind::RParen;
+                Type type = untyped ? Type::Error : parseType();
+                node.params.push_back({type, expect(TokenKind::Identifier, "a parameter name").text});
+            } while (match(TokenKind::Comma));
+        }
+        expect(TokenKind::RParen, "')'");
+        expect(TokenKind::FatArrow, "'=>'");
+        if (check(TokenKind::LBrace))
+            node.body = parseBlock();
+        else
+            node.value = parseExpression();
+        return makeExpr(open, std::move(node));
     }
 
     ExprPtr parsePrefix()

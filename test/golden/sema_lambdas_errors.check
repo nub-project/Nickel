@@ -1,0 +1,38 @@
+test/sema/lambdas_errors.nl:10:27: error: the field 'fixed' is final and can only be set in a constructor
+test/sema/lambdas_errors.nl:16:9: error: cannot tell the type of parameter 'x' of this lambda, no function type is expected here; write the type before the name
+test/sema/lambdas_errors.nl:17:9: error: cannot tell the type of parameter 'x' of this lambda, no function type is expected here; write the type before the name
+test/sema/lambdas_errors.nl:18:10: error: cannot tell the type of parameter 'x' of this lambda, no function type is expected here; write the type before the name
+test/sema/lambdas_errors.nl:19:7: error: cannot tell the type of parameter 'x' of this lambda, no function type is expected here; write the type before the name
+test/sema/lambdas_errors.nl:22:6: error: cannot tell the type of parameter 'x' of this lambda; write the type before the name
+test/sema/lambdas_errors.nl:25:29: error: this lambda gives 'string' where 'int' is expected
+test/sema/lambdas_errors.nl:26:38: error: cannot return 'string' from a function returning 'int'
+test/sema/lambdas_errors.nl:27:22: error: this lambda might not return a value of type 'int'
+test/sema/lambdas_errors.nl:28:31: error: this function must return a value of type 'int'
+test/sema/lambdas_errors.nl:29:32: error: this function does not return a value
+test/sema/lambdas_errors.nl:30:14: error: this lambda gives 'bool' where 'int' is expected
+test/sema/lambdas_errors.nl:31:52: error: this lambda gives 'int' where 'string' is expected
+test/sema/lambdas_errors.nl:33:21: error: this lambda gives 'float' where 'int' is expected
+test/sema/lambdas_errors.nl:34:9: error: cannot assign 'string' to 'i' of type 'int'
+test/sema/lambdas_errors.nl:37:22: error: expected a function of 1 parameter(s) but this lambda has 2
+test/sema/lambdas_errors.nl:38:5: error: expected a function of 1 parameter(s) but this lambda has 0
+test/sema/lambdas_errors.nl:39:10: error: expected a function of 1 parameter(s) but this lambda has 2
+test/sema/lambdas_errors.nl:42:22: error: cannot assign 'func(float) -> int' to 'k' of type 'func(int) -> int'
+test/sema/lambdas_errors.nl:43:10: error: type parameter 'T' of 'apply' is 'int' from an earlier argument, but argument 2 gives 'string'
+test/sema/lambdas_errors.nl:44:9: error: unknown type 'Nope'
+test/sema/lambdas_errors.nl:47:15: error: cannot tell the result type of this lambda from 'null'
+test/sema/lambdas_errors.nl:52:12: error: this 'return' gives 'int' but the earlier ones give 'string'
+test/sema/lambdas_errors.nl:54:9: error: this lambda might not return a value of type 'int'
+test/sema/lambdas_errors.nl:59:9: error: this lambda returns a value in one place and nothing in another
+test/sema/lambdas_errors.nl:65:1: error: cannot infer type parameter 'R' of 'apply'; write the type arguments, as in apply<...>(...)
+test/sema/lambdas_errors.nl:68:20: error: undeclared variable 'missing'
+test/sema/lambdas_errors.nl:69:17: error: cannot read the field 'nothing' of a value of type 'int'
+test/sema/lambdas_errors.nl:71:21: error: 'break' outside of a loop
+test/sema/lambdas_errors.nl:74:9: error: 'x' is already declared
+test/sema/lambdas_errors.nl:75:9: error: 'a' is already declared
+test/sema/lambdas_errors.nl:82:16: error: cannot use 'len' on a value of 'string?', it may be null: use '?.', '??' or check it with '!= null' first
+test/sema/lambdas_errors.nl:93:9: error: cannot use 'len' on a value of 'string?', it may be null: use '?.', '??' or check it with '!= null' first
+test/sema/lambdas_errors.nl:95:13: error: cannot use 'len' on a value of 'string?', it may be null: use '?.', '??' or check it with '!= null' first
+test/sema/lambdas_errors.nl:99:9: error: cannot use 'len' on a value of 'string?', it may be null: use '?.', '??' or check it with '!= null' first
+test/sema/lambdas_errors.nl:109:9: error: cannot use 'len' on a value of 'string?', it may be null: use '?.', '??' or check it with '!= null' first
+test/sema/lambdas_errors.nl:118:13: error: cannot use 'len' on a value of 'string?', it may be null: use '?.', '??' or check it with '!= null' first
+test/sema/lambdas_errors.nl:125:23: error: cannot use 'len' on a value of 'string?', it may be null: use '?.', '??' or check it with '!= null' first

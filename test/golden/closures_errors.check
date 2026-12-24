@@ -1,0 +1,3 @@
+test/sema/closures_errors.nl:5:33: error: a lambda cannot capture 'this' of a struct, copy what it needs into a local variable
+test/sema/closures_errors.nl:8:22: error: a lambda cannot capture 'this' of a struct, copy what it needs into a local variable
+test/sema/closures_errors.nl:12:28: error: a lambda cannot capture 'this' of a struct, copy what it needs into a local variable
