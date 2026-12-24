@@ -1358,7 +1358,8 @@ class Generator
             fn_->body +=
                 std::string("propagate:\n  ret ") +
                 (ret == Type::Void ? std::string("void") : std::string(llvmType(ret)) + " " + staticZero(ret)) + "\n";
-        functions_ += std::string("define ") + llvmType(ret) + " " + signature + " {\nentry:\n" + fn_->allocas +
+        // A tail call turned into a jump would make endless recursion loop forever instead of overflowing the stack.
+        functions_ += std::string("define ") + llvmType(ret) + " " + signature + " \"disable-tail-calls\"=\"true\" {\nentry:\n" + fn_->allocas +
                       fn_->body + "}\n\n";
     }
 

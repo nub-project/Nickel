@@ -300,6 +300,7 @@ add_test(NAME cli_program_args
     -P ${CMAKE_SOURCE_DIR}/test/cli_program_args.cmake)
 add_golden_test(run_overflow test/run/overflow.nl "" test/run/overflow.expected)
 add_golden_test(run_stack_overflow test/run/stack_overflow.nl "" test/run/stack_overflow.expected)
+add_golden_test(run_tail_recursion test/run/tail_recursion.nl "" test/run/tail_recursion.expected)
 add_golden_test(run_to_string test/run/to_string.nl "" test/run/to_string.expected)
 add_golden_test(check_tostring test/sema/errors_tostring.nl --check test/golden/sema_tostring.check)
 add_golden_test(ast_nullable test/parser/nullable.nl --dump-ast test/golden/nullable.ast)
