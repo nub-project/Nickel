@@ -153,7 +153,7 @@ Releases 0.9.0 to 1.0.0. Behaviour of each feature is in docs/SPEC.md, hard deci
   - Do: `"\u{044F}"` and `'\u{1F600}'` in the lexer (one to six hex digits, valid scalar values only, error otherwise, also inside template literals), and the built-in `byteLen(s)` (bytes of the UTF-8 text) in the form `len` has. Tests `tokens_unicode_escapes`, `run_unicode_escapes`.
   - Done when: `"\u{41}\u{44f}".len()` is 2 and `byteLen` of it is 3.
   - Check: `cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build -R run_unicode_escapes --no-tests=error`
-- [ ] feat: add Unicode-aware toUpper and toLower
+- [x] feat: add Unicode-aware toUpper and toLower
   - Do: `toUpper(s)` and `toLower(s)` in the form of the existing string built-ins, implemented in rt.c with range tables for one-to-one mappings in Basic Latin, Latin-1, Latin Extended-A and B and Additional, Greek, Cyrillic and Armenian; other characters, and characters with multi-character mappings such as `ß`, are unchanged (say so in docs/grammar.txt). Test `run_case_mapping` with Latin, Ukrainian, Greek and a character outside the tables.
   - Done when: `toUpper("привіт")` is `ПРИВІТ` and `toLower("ΣΑΣ")` maps each letter on its own.
   - Check: `cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build -R run_case_mapping --no-tests=error`

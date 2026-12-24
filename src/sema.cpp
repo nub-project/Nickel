@@ -483,6 +483,8 @@ class Analyzer
         {"substring", {{Type::String, Type::Int, Type::Int}, Type::String}},
         {"indexOf", {{Type::String, Type::String}, Type::Int}},
         {"repeat", {{Type::String, Type::Int}, Type::String}},
+        {"toUpper", {{Type::String}, Type::String}},
+        {"toLower", {{Type::String}, Type::String}},
     };
     int loopDepth_ = 0;
     int finallyDepth_ = 0;
