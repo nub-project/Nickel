@@ -182,7 +182,7 @@ Releases 0.9.0 to 1.0.0. Behaviour of each feature is in docs/SPEC.md, hard deci
 
 ## feat: process environment
 
-- [ ] feat: add std/os with args, env and exit
+- [x] feat: add std/os with args, env and exit
   - Do: New `lib/os.nl` per SPEC: `args()`, `env(name) -> string?`, `exit(code)` (no `finally` blocks run, buffered output is flushed). `nickel file.nl -- a b` passes `a b` to the program; a built executable gets its arguments directly. Arguments and environment values are repaired as UTF-8 like input, and on Windows read as UTF-16. Tests `run_std_os` and `cli_program_args` (a cmake script test that runs the compiler with `--` arguments and compares the output).
   - Done when: both pass and an uncaught error still exits with code 1.
   - Check: `cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build -R cli_program_args --no-tests=error`

@@ -17,6 +17,8 @@
 #ifdef _WIN32
 #include <windows.h>
 
+#include <shellapi.h> // needs windows.h first
+
 // Source files are UTF-8; without this a console on a legacy code page prints Ukrainian text as garbage.
 __attribute__((constructor)) static void use_utf8_console(void)
 {
@@ -440,6 +442,60 @@ char *nl_input(void)
     return valid_utf8(buffer, strlen(buffer));
 }
 
+// The program's arguments without its own name.
+static char **program_args;
+static int64_t program_arg_count;
+
+#ifdef _WIN32
+// The narrow argv is in the ANSI code page, so the UTF-16 command line is read instead.
+void nl_args_init(int argc, char **argv)
+{
+    (void)argc;
+    (void)argv;
+    int count = 0;
+    wchar_t **wide = CommandLineToArgvW(GetCommandLineW(), &count);
+    if (!wide || count < 1)
+        return;
+    program_args = malloc((size_t)count * sizeof *program_args);
+    for (int i = 1; program_args && i < count; ++i)
+    {
+        int size = WideCharToMultiByte(CP_UTF8, 0, wide[i], -1, NULL, 0, NULL, NULL);
+        program_args[i - 1] = malloc((size_t)size);
+        if (!program_args[i - 1])
+            break;
+        WideCharToMultiByte(CP_UTF8, 0, wide[i], -1, program_args[i - 1], size, NULL, NULL);
+        program_arg_count = i;
+    }
+    LocalFree(wide);
+}
+#else
+void nl_args_init(int argc, char **argv)
+{
+    program_args = argv + 1;
+    program_arg_count = argc > 0 ? argc - 1 : 0;
+}
+#endif
+
+int64_t nl_args_count(void)
+{
+    return program_arg_count;
+}
+
+char *nl_arg(int64_t index)
+{
+    if (index < 0 || index >= program_arg_count)
+    {
+        raise("argument index out of range");
+        return dummy_text;
+    }
+    return valid_utf8(program_args[index], strlen(program_args[index]));
+}
+
+void nl_exit(int64_t code)
+{
+    exit((int)code);
+}
+
 // Open files by handle. A closed slot stays NULL and is never reused, so a stale handle cannot reach another file.
 static FILE **files;
 static int64_t file_count;
@@ -461,6 +517,40 @@ static wchar_t *wide_path(const char *path)
     wchar_t *wide = nl_alloc((size_t)length * sizeof *wide);
     MultiByteToWideChar(CP_UTF8, 0, path, -1, wide, length);
     return wide;
+}
+#endif
+
+#ifdef _WIN32
+int64_t nl_env_exists(const char *name)
+{
+    SetLastError(ERROR_SUCCESS);
+    return GetEnvironmentVariableW(wide_path(name), NULL, 0) != 0 || GetLastError() != ERROR_ENVVAR_NOT_FOUND;
+}
+
+char *nl_env_get(const char *name)
+{
+    wchar_t *wide_name = wide_path(name);
+    DWORD size = GetEnvironmentVariableW(wide_name, NULL, 0);
+    if (!size)
+        return copy_string("");
+    wchar_t *value = nl_alloc((size_t)size * sizeof *value);
+    int length = (int)GetEnvironmentVariableW(wide_name, value, size);
+    int bytes = WideCharToMultiByte(CP_UTF8, 0, value, length, NULL, 0, NULL, NULL);
+    char *result = nl_alloc((size_t)bytes + 1);
+    WideCharToMultiByte(CP_UTF8, 0, value, length, result, bytes, NULL, NULL);
+    result[bytes] = '\0';
+    return result;
+}
+#else
+int64_t nl_env_exists(const char *name)
+{
+    return getenv(name) != NULL;
+}
+
+char *nl_env_get(const char *name)
+{
+    const char *value = getenv(name);
+    return value ? valid_utf8(value, strlen(value)) : copy_string("");
 }
 #endif
 

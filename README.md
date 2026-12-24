@@ -238,6 +238,7 @@ Usage: `nickel <file.nl> [option]`
 | -------------- | ------------------------------------------------------------ |
 | (none)         | Build in a temporary directory, run, delete the executable.  |
 | `-o <exe>`     | Build an executable and do not run it.                       |
+| `-- <args>`    | Run, passing everything after `--` to the program.           |
 | `--check`      | Check names and types without generating code.               |
 | `--emit-ir`    | Generate and display LLVM IR.                                |
 | `-h`, `--help` | Print the usage and exit.                                    |

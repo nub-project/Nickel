@@ -258,6 +258,13 @@ Files (import from "std/io")
       try { print(file.readAll()); }
       finally { file.close(); }
 
+Process (import from "std/os")
+  - args() -> string[] is the program's arguments without its name: what follows -- in nickel file.nl -- a b, or what a
+    built executable was given.
+  - env(name) -> string? is an environment variable, null when it is not set.
+  - exit(code) ends the program at once: printed output is flushed and no finally block runs.
+  - Arguments and environment values that are not valid UTF-8 are repaired like input.
+
 Core library
   - Built into every program, with no import. A user's declaration with the name of a core class or
     interface hides it. The list methods are not names of their own, so a user's func sort does not affect xs.sort().

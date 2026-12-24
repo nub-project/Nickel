@@ -8,6 +8,7 @@
 #include "pathutil.hpp"
 
 #ifdef _WIN32
+#include <process.h>
 #include <windows.h>
 #else
 #include <sys/wait.h>
@@ -43,6 +44,36 @@ int shell(const Native &command)
 {
     return _wsystem((L"\"" + command + L"\"").c_str());
 }
+
+// The spawned program splits its command line by the C runtime rules: backslashes are literal unless before a quote.
+std::wstring argument(const std::wstring &text)
+{
+    std::wstring result = L"\"";
+    size_t backslashes = 0;
+    for (wchar_t c : text)
+    {
+        if (c == L'"')
+            result.append(backslashes + 1, L'\\');
+        backslashes = c == L'\\' ? backslashes + 1 : 0;
+        result += c;
+    }
+    result.append(backslashes, L'\\');
+    return result + L"\"";
+}
+
+// Without a shell: cmd.exe would expand %NAME% and interpret & and ^ in the program's arguments.
+int run(const fs::path &exe, const std::vector<std::string> &args)
+{
+    std::vector<std::wstring> texts = {argument(exe.native())};
+    for (const std::string &arg : args)
+        texts.push_back(argument(native(arg)));
+    std::vector<const wchar_t *> argv;
+    for (const std::wstring &text : texts)
+        argv.push_back(text.c_str());
+    argv.push_back(nullptr);
+    intptr_t status = _wspawnv(_P_WAIT, exe.c_str(), argv.data());
+    return static_cast<int>(status);
+}
 #else
 const char *cCompiler = "cc";
 const char *libraries = " -lm"; // extern functions from std/math live in libm
@@ -52,6 +83,22 @@ int shell(const Native &command)
 {
     int status = std::system(command.c_str());
     return WIFEXITED(status) ? WEXITSTATUS(status) : 1;
+}
+
+std::string argument(const std::string &text)
+{
+    std::string result = "'";
+    for (char c : text)
+        result += c == '\'' ? std::string("'\\''") : std::string(1, c);
+    return result + "'";
+}
+
+int run(const fs::path &exe, const std::vector<std::string> &args)
+{
+    std::string command = argument(exe.native());
+    for (const std::string &arg : args)
+        command += " " + argument(arg);
+    return shell(command);
 }
 #endif
 
@@ -192,7 +239,7 @@ bool buildExecutable(const std::string &ir, const fs::path &exe)
     return ok;
 }
 
-int runExecutable(const fs::path &exe)
+int runExecutable(const fs::path &exe, const std::vector<std::string> &args)
 {
-    return shell(quoted(exe));
+    return run(exe, args);
 }

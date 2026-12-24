@@ -29,8 +29,10 @@ static int report(const std::string &file, const std::vector<Diagnostic> &errors
 static const char *helpText =
     "Usage: nickel <file.nl> [option]\n"
     "       nickel <file.nl> -o <exe>\n"
+    "       nickel <file.nl> -- <argument>...\n"
     "\n"
     "  (none)       build, run and delete the executable\n"
+    "  -- <args>    pass the rest of the line to the program\n"
     "  -o <exe>     build an executable and do not run it\n"
     "  --check      check names and types\n"
     "  --emit-ir    print LLVM IR\n"
@@ -48,6 +50,7 @@ struct Options
     std::string path;
     std::string flag;
     std::string output;
+    std::vector<std::string> programArgs;
 };
 
 // Returns -1 when the options are valid and compilation should go on, otherwise the exit code.
@@ -58,6 +61,15 @@ static int parseArguments(const std::vector<std::string> &args, Options &options
     for (size_t i = 1; i < args.size(); ++i)
     {
         const std::string &arg = args[i];
+        if (arg == "--")
+        {
+            if (options.path.empty())
+                return usageError("-- must come after the input file");
+            if (!options.flag.empty() || !options.output.empty())
+                return usageError("-- cannot be used with another option");
+            options.programArgs.assign(args.begin() + i + 1, args.end());
+            break;
+        }
         if (arg == "-h" || arg == "--help")
         {
             std::cout << helpText;
@@ -199,7 +211,7 @@ int main(int argc, char *argv[])
     if (toFile)
         return 0;
 
-    int exitCode = runExecutable(exe);
+    int exitCode = runExecutable(exe, options.programArgs);
     std::error_code ignored;
     std::filesystem::remove(exe, ignored);
     return exitCode;
