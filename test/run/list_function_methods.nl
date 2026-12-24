@@ -1,15 +1,4 @@
-class Person
-{
-    public string name;
-    public int age;
-
-    public constructor(string name, int age)
-    {
-        this.name = name;
-        this.age = age;
-    }
-}
-
+struct Person { public string name; public int age; }
 struct Item { public string label; public int price; }
 
 func twice(int x) -> int { return x * 2; }
@@ -39,11 +28,11 @@ print(fixed[0], fixed[1], fixed[2]);
 show(fixed.map(twice));
 
 Person[] people = [
-    new Person("Ann", 41),
-    new Person("Bob", 25),
-    new Person("Cid", 41),
-    new Person("Dee", 25),
-    new Person("Eve", 17)
+    Person { name: "Ann", age: 41 },
+    Person { name: "Bob", age: 25 },
+    Person { name: "Cid", age: 41 },
+    Person { name: "Dee", age: 25 },
+    Person { name: "Eve", age: 17 }
 ];
 people.sortBy((a, b) => a.age.compareTo(b.age));
 people.forEach((p) => print(p.name, " ", p.age));
