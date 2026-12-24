@@ -36,7 +36,8 @@ test/sema/function_types_errors.nl:68:1: error: cannot call a value of '(func(in
 test/sema/function_types_errors.nl:69:1: error: cannot call a value of '(func(int) -> int)?', it may be null: check it with '!= null' first
 test/sema/function_types_errors.nl:70:3: error: cannot assign '(func(int) -> int)?' to 'g' of type 'func(int) -> int'
 test/sema/function_types_errors.nl:73:7: error: cannot print a value of type 'func(int) -> int'
+test/sema/function_types_errors.nl:74:15: error: cannot turn a value of type 'func(int) -> int' into text
 test/sema/function_types_errors.nl:77:12: error: type parameter 'T' of 'apply' is 'string' from an earlier argument, but argument 2 gives 'int'
 test/sema/function_types_errors.nl:78:9: error: cannot assign 'float' to 'w' of type 'int'
-test/sema/function_types_errors.nl:79:10: error: type parameter 'T' of 'apply' is 'int' from an earlier argument, but argument 2 gives 'string'
+test/sema/function_types_errors.nl:79:1: error: cannot infer type parameter 'R' of 'apply'; write the type arguments, as in apply<...>(...)
 test/sema/function_types_errors.nl:80:1: error: cannot infer type parameter 'R' of 'apply'; write the type arguments, as in apply<...>(...)

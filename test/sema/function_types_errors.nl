@@ -71,10 +71,10 @@ g = maybe;
 
 // text
 print(g);
-string t = "{g}";
+string t = `${g}`;
 
 // generic inference
 apply("s", double);
 int w = apply(1, half);
-apply(1, say);
+apply("s", say);
 apply(1, 2);
