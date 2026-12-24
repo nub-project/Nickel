@@ -26,7 +26,8 @@ type_name     : IDENT [ type_args ]
 params        : param { "," param }
 param         : type IDENT
 
-type          : base_type [ "?" ] { "[" [ INT ] "]" [ "?" ] }
+type          : func_type | ( base_type | "(" func_type ")" ) [ "?" ] { "[" [ INT ] "]" [ "?" ] }
+func_type     : "func" "(" [ type { "," type } ] ")" [ "->" ( type | "void" ) ]
 base_type     : "int" | "float" | "bool" | "string" | "char" | type_name
 
 block         : "{" { statement } "}"
@@ -178,6 +179,10 @@ Constants, classes and modules
     can be exported.
   - extern func declares a C function the linker resolves; it is meant for the standard library.
 
+  - func(int, string) -> bool is the type of a function; without '->' (or with -> void) it returns nothing. The result
+    type takes everything after the arrow: func() -> int? returns int?, func() -> func(int) -> int returns a function.
+    A function type that is itself nullable or an array element is parenthesized: (func(int) -> int)?,
+    (func(int) -> int)[]. 'func' followed by '(' is a type, 'func' followed by a name declares a function.
   - var takes its type from the value: var n = 5; is an int. It needs a value, which cannot be null or empty [].
 
 Defaults
