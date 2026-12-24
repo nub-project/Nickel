@@ -115,10 +115,13 @@ class Map<K extends Hashable<K>, V>
         return result;
     }
 
-    // The bucket count is a power of two. The multiplication spreads keys that differ only in their high or low bits.
+    // The bucket count is a power of two. A product carries bits only upwards, so the high half of the hash is folded
+    // down first, or keys that differ only there (whole floats, multiples of 2^40) would share a few buckets.
     private func bucketOf(K key) -> int
     {
-        return (key.hashCode().wrappingMul(2685821657736338717) >> 32) & (this.buckets.len() - 1);
+        int hash = key.hashCode();
+        hash = hash ^ (hash >> 32);
+        return (hash.wrappingMul(2685821657736338717) >> 32) & (this.buckets.len() - 1);
     }
 
     private func find(K key) -> int

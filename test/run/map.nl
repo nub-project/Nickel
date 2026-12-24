@@ -97,3 +97,15 @@ int[] order = big.keys();
 print(big.len(), " ", order[0], " ", order[99], " ", order[100], " ", order[1098]);
 for (int key in order) { big.remove(key); }
 print(big.len(), " ", big.keys().len());
+
+Map<float, int> floats = new Map<float, int>();
+float whole = 0.0;
+for (int i = 0; i < 20000; i++)
+{
+    floats.put(whole, i);
+    whole = whole + 1.0;
+}
+print(floats.len(), " ", floats.get(1023.0), " ", floats.has(0.5));
+Map<int, int> high = new Map<int, int>();
+for (int i = 0; i < 20000; i++) { high.put(i * 35184372088832, i); }
+print(high.len(), " ", high.get(19999 * 35184372088832), " ", high.has(1));

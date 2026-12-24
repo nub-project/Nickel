@@ -89,7 +89,7 @@ Releases 0.9.0 to 1.0.0. Behaviour of each feature is in docs/SPEC.md, hard deci
 
 ## feat: Map and Set
 
-- [ ] feat: add Map to the core library
+- [x] feat: add Map to the core library
   - Do: In `lib/core/collections.nl` add `struct Entry<K, V>` (fields `key`, `value`) and `class Map<K extends Hashable<K>, V>` with `put`, `get` (returns `V?`), `has`, `remove` (returns bool), `len`, `clear`, `keys()`, `values()`, `entries()`. A hash table that doubles at load factor 0.75, collisions by chaining or open addressing as you see fit, iteration in insertion order (removals keep the order of the rest). No import needed. Test `run_map` (int and string keys, a struct key that implements `Hashable`, 100000 insertions and removals, `get` of a missing key, iteration order after removals), also in the `stress_*` list.
   - Done when: the test passes and 100000 insertions take well under a second at the default optimization level.
   - Check: `cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build -R run_map --no-tests=error`
