@@ -49,12 +49,12 @@ bool isLineComment(const Atom &atom)
     return atom.kind == K::Comment && atom.text.starts_with("//");
 }
 
-std::string trimLines(const std::string &text, const std::string &eol)
+std::string rewriteLines(const std::string &text, const std::string &eol, bool trim)
 {
     std::string out, line;
     auto flush = [&]
     {
-        line.erase(line.find_last_not_of(" \t\r\f\v") + 1);
+        line.erase(line.find_last_not_of(trim ? " \t\r\f\v" : "\r") + 1);
         out += line;
         line.clear();
     };
@@ -72,7 +72,7 @@ std::string trimLines(const std::string &text, const std::string &eol)
     return out;
 }
 
-std::vector<Atom> readAtoms(const std::string &source, const std::vector<Token> &tokens, const std::string &eol)
+std::vector<Atom> readAtoms(const std::string &source, const std::vector<Token> &tokens, const FormatOptions &options)
 {
     std::vector<Atom> atoms;
     size_t previousEnd = 0;
@@ -88,7 +88,7 @@ std::vector<Atom> readAtoms(const std::string &source, const std::vector<Token> 
         Atom atom{first.kind, source.substr(first.begin, tokens[i].end - first.begin)};
         atom.newlines = static_cast<int>(std::count(source.begin() + previousEnd, source.begin() + first.begin, '\n'));
         if (atom.kind == K::Comment)
-            atom.text = trimLines(atom.text, eol);
+            atom.text = rewriteLines(atom.text, options.crlf ? "\r\n" : "\n", options.trimTrailingWhitespace);
         previousEnd = tokens[i].end;
         atoms.push_back(std::move(atom));
     }
@@ -594,7 +594,7 @@ class Formatter
                 frames.pop_back();
             q = c;
         }
-        if (!out.empty())
+        if (!out.empty() && options_.insertFinalNewline)
             out += eol_;
         return out;
     }
@@ -637,6 +637,6 @@ std::string format(const std::string &source, const FormatOptions &options)
         if (token.kind == K::Error)
             return source;
     std::string bom = source.starts_with("\xEF\xBB\xBF") ? "\xEF\xBB\xBF" : "";
-    std::vector<Atom> atoms = readAtoms(source, tokens, options.crlf ? "\r\n" : "\n");
+    std::vector<Atom> atoms = readAtoms(source, tokens, options);
     return bom + Formatter(std::move(atoms), options).run();
 }

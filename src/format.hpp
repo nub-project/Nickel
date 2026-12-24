@@ -8,6 +8,8 @@ struct FormatOptions
     int maxLineLength = 120;
     bool nextLineBraces = false;
     bool crlf = false;
+    bool insertFinalNewline = true;
+    bool trimTrailingWhitespace = true; // only comments can keep any, the rest is regenerated
 };
 
 // Changes only whitespace between tokens. A source with lexical errors is returned as it is.
