@@ -11,6 +11,7 @@
 
 #ifndef _WIN32
 #include <sys/resource.h>
+#include <unistd.h>
 #endif
 
 #ifdef _WIN32
@@ -203,7 +204,8 @@ void nl_gc_init(char *base, void *const *roots, int64_t count)
 {
     stack_base = base;
 #ifdef _WIN32
-    // The frame address on Windows x64 can sit below some of main's locals, so scan up to the top of the thread's stack.
+    // The frame address on Windows x64 can sit below some of main's locals, so scan up to the top of the thread's
+    // stack.
     ULONG_PTR low, high;
     GetCurrentThreadStackLimits(&low, &high);
     stack_base = (char *)high;
@@ -380,17 +382,18 @@ void nl_print_newline(void)
     putchar('\n');
 }
 
-// Replaces every malformed byte with U+FFFD so that strings are always valid UTF-8.
-static char *valid_utf8(const char *text)
+// Replaces every malformed or NUL byte with U+FFFD so that strings are always valid UTF-8. text[length] must be NUL.
+static char *valid_utf8(const char *text, size_t length)
 {
-    char *result = nl_alloc(strlen(text) * 3 + 1);
+    char *result = nl_alloc(length * 3 + 1);
     char *out = result;
-    while (*text)
+    const char *end = text + length;
+    while (text < end)
     {
         int size;
         int32_t point = decode_utf8(text, &size);
-        if (point == 0xFFFD && size == 1)
-            out += encode_utf8(point, out);
+        if (!point || (point == 0xFFFD && size == 1))
+            out += encode_utf8(0xFFFD, out);
         else
         {
             memcpy(out, text, (size_t)size);
@@ -434,7 +437,183 @@ char *nl_input(void)
         return copy_string("");
 #endif
     buffer[strcspn(buffer, "\r\n")] = '\0';
-    return valid_utf8(buffer);
+    return valid_utf8(buffer, strlen(buffer));
+}
+
+// Open files by handle. A closed slot stays NULL and is never reused, so a stale handle cannot reach another file.
+static FILE **files;
+static int64_t file_count;
+
+static void raise_path(const char *action, const char *path)
+{
+    const char *reason = strerror(errno);
+    size_t size = strlen(action) + strlen(path) + strlen(reason) + 16;
+    char *message = nl_alloc(size);
+    snprintf(message, size, "cannot %s '%s': %s", action, path, reason);
+    nl_error_tag = -1;
+    nl_error = message;
+}
+
+#ifdef _WIN32
+static wchar_t *wide_path(const char *path)
+{
+    int length = MultiByteToWideChar(CP_UTF8, 0, path, -1, NULL, 0);
+    wchar_t *wide = nl_alloc((size_t)length * sizeof *wide);
+    MultiByteToWideChar(CP_UTF8, 0, path, -1, wide, length);
+    return wide;
+}
+#endif
+
+int64_t nl_file_open(const char *path, const char *mode)
+{
+    const char *native = strcmp(mode, "r") == 0   ? "rb"
+                         : strcmp(mode, "w") == 0 ? "wb"
+                         : strcmp(mode, "a") == 0 ? "ab"
+                                                  : NULL;
+    if (!native)
+    {
+        raise("invalid file mode '%s'", mode);
+        return -1;
+    }
+#ifdef _WIN32
+    wchar_t wide_mode[3] = {(wchar_t)native[0], L'b', 0};
+    FILE *file = _wfopen(wide_path(path), wide_mode);
+#else
+    FILE *file = fopen(path, native);
+#endif
+    if (!file)
+    {
+        raise_path("open", path);
+        return -1;
+    }
+    FILE **grown = realloc(files, (size_t)(file_count + 1) * sizeof *files);
+    if (!grown)
+        nl_uncaught_exit("out of memory");
+    files = grown;
+    files[file_count] = file;
+    return file_count++;
+}
+
+static FILE *open_file(int64_t handle)
+{
+    if (handle >= 0 && handle < file_count && files[handle])
+        return files[handle];
+    raise("file is not open");
+    return NULL;
+}
+
+static void check_stream(FILE *file, int failed, const char *action)
+{
+    if (!failed)
+        return;
+    raise("cannot %s file: %s", action, strerror(errno));
+    clearerr(file);
+}
+
+// Reads to the end of the file, or through the next newline, which is not part of the result.
+static char *read_text(int64_t handle, int one_line)
+{
+    FILE *file = open_file(handle);
+    if (!file)
+        return dummy_text;
+    size_t length = 0, capacity = 128;
+    char *data = nl_alloc(capacity);
+    int c;
+    while ((c = getc(file)) != EOF && !(one_line && c == '\n'))
+    {
+        if (length + 1 == capacity)
+        {
+            char *grown = nl_alloc(capacity * 2);
+            memcpy(grown, data, length);
+            data = grown;
+            capacity *= 2;
+        }
+        data[length++] = (char)c;
+    }
+    if (ferror(file))
+    {
+        check_stream(file, 1, "read");
+        return dummy_text;
+    }
+    if (one_line && c == '\n' && length && data[length - 1] == '\r')
+        --length;
+    data[length] = '\0';
+    return valid_utf8(data, length);
+}
+
+char *nl_file_read_line(int64_t handle)
+{
+    return read_text(handle, 1);
+}
+
+char *nl_file_read_all(int64_t handle)
+{
+    return read_text(handle, 0);
+}
+
+// 1 when nothing is left to read, which an empty result of read_line alone cannot tell.
+int64_t nl_file_at_end(int64_t handle)
+{
+    FILE *file = open_file(handle);
+    if (!file)
+        return 1;
+    int c = getc(file);
+    if (c != EOF)
+    {
+        ungetc(c, file);
+        return 0;
+    }
+    check_stream(file, ferror(file), "read");
+    return 1;
+}
+
+void nl_file_write(int64_t handle, const char *text)
+{
+    FILE *file = open_file(handle);
+    if (!file)
+        return;
+    size_t length = strlen(text);
+    check_stream(file, fwrite(text, 1, length, file) != length, "write");
+}
+
+void nl_file_flush(int64_t handle)
+{
+    FILE *file = open_file(handle);
+    if (file)
+        check_stream(file, fflush(file) != 0, "write");
+}
+
+// Closing a closed file does nothing.
+void nl_file_close(int64_t handle)
+{
+    if (handle >= 0 && handle < file_count && !files[handle])
+        return;
+    FILE *file = open_file(handle);
+    if (!file)
+        return;
+    files[handle] = NULL;
+    if (fclose(file) != 0)
+        raise("cannot close file: %s", strerror(errno));
+}
+
+int64_t nl_file_exists(const char *path)
+{
+#ifdef _WIN32
+    return GetFileAttributesW(wide_path(path)) != INVALID_FILE_ATTRIBUTES;
+#else
+    return access(path, F_OK) == 0;
+#endif
+}
+
+void nl_file_remove(const char *path)
+{
+#ifdef _WIN32
+    int failed = _wremove(wide_path(path));
+#else
+    int failed = remove(path);
+#endif
+    if (failed)
+        raise_path("remove", path);
 }
 
 int64_t nl_to_int(const char *text)

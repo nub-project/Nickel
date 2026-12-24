@@ -745,8 +745,8 @@ class Generator
                 }
             std::string value = emit("load " + llvmType(type) + ", ptr " + slot);
             terminate("ret " + llvmType(type) + " " + value);
-            functions_ += "define " + llvmType(type) + " " + symbol + "() {\nentry:\n" + local.allocas + local.body +
-                          "}\n\n";
+            functions_ +=
+                "define " + llvmType(type) + " " + symbol + "() {\nentry:\n" + local.allocas + local.body + "}\n\n";
             fn_ = saved;
         }
         return "call " + llvmType(type) + " " + symbol + "()";
@@ -771,15 +771,16 @@ class Generator
             int id = static_cast<int>(zeroConstructors_.size());
             known = zeroConstructors_.emplace(name, id).first;
             bool isString = elem.kind == TypeKind::String;
-            std::string fill = isString ? "" : "  %z = " + (isStructValue(elem) ? zeroStructCall(elem) : zeroConstructor(elem)) + "\n";
+            std::string fill =
+                isString ? "" : "  %z = " + (isStructValue(elem) ? zeroStructCall(elem) : zeroConstructor(elem)) + "\n";
             std::string zeroPtr = isString ? stringConstant("") : "%z";
             std::string fn = "define ptr @nl.zero." + std::to_string(id) +
                              "() {\nentry:\n  %l = call ptr @nl_list_new(i64 " + shape +
                              ")\n  br label %loop\nloop:\n  %i = phi i64 [ 0, %entry ], [ %next, %body ]\n" +
                              "  %c = icmp slt i64 %i, " + std::to_string(length) +
                              "\n  br i1 %c, label %body, label %done\nbody:\n" + fill +
-                             "  %p = call ptr @nl_elem(ptr %l, i64 %i)\n  store " + llvmType(elem) + " " + zeroPtr + ", ptr %p\n" +
-                             "  %next = add i64 %i, 1\n  br label %loop\ndone:\n  ret ptr %l\n}\n\n";
+                             "  %p = call ptr @nl_elem(ptr %l, i64 %i)\n  store " + llvmType(elem) + " " + zeroPtr +
+                             ", ptr %p\n" + "  %next = add i64 %i, 1\n  br label %loop\ndone:\n  ret ptr %l\n}\n\n";
             functions_ += fn;
         }
         return "call ptr @nl.zero." + std::to_string(known->second) + "()";
@@ -969,10 +970,11 @@ class Generator
         for (const ExprPtr &pattern : patterns)
         {
             std::string value = genExpr(*pattern);
-            std::string same = type == Type::String
-                                   ? emit(compare(TokenKind::Eq, Type::Int,
-                                                  emit("call i64 @nl_str_cmp(ptr " + subject + ", ptr " + value + ")"), "0"))
-                                   : emit(compare(TokenKind::Eq, type, subject, value));
+            std::string same =
+                type == Type::String
+                    ? emit(compare(TokenKind::Eq, Type::Int,
+                                   emit("call i64 @nl_str_cmp(ptr " + subject + ", ptr " + value + ")"), "0"))
+                    : emit(compare(TokenKind::Eq, type, subject, value));
             any = any.empty() ? same : emit("or i1 " + any + ", " + same);
         }
         return any;
@@ -1696,10 +1698,9 @@ class Generator
             args += (i ? ", " : "") + param;
         }
         std::string ret = llvmType(target.ret);
-        std::string call =
-            "call " + ret + (target.isExtern ? " @" + target.name : " @nl." + symbol) + "(" + args + ")";
-        std::string body = target.ret == Type::Void ? "  " + call + "\n  ret void\n"
-                                                    : "  %r = " + call + "\n  ret " + ret + " %r\n";
+        std::string call = "call " + ret + (target.isExtern ? " @" + target.name : " @nl." + symbol) + "(" + args + ")";
+        std::string body =
+            target.ret == Type::Void ? "  " + call + "\n  ret void\n" : "  %r = " + call + "\n  ret " + ret + " %r\n";
         functions_ += "define " + ret + " " + thunk + "(" + params + ") {\nentry:\n" + body + "}\n\n";
         globals_ += block + " = private constant [1 x ptr] [ptr " + thunk + "]\n";
         return block;
@@ -1820,7 +1821,8 @@ class Generator
         std::string x = emit("load " + llvmType(type) + ", ptr " + a);
         std::string y = emit("load " + llvmType(type) + ", ptr " + b);
         if (type == Type::String)
-            return emit(compare(TokenKind::Eq, Type::Int, emit("call i64 @nl_str_cmp(ptr " + x + ", ptr " + y + ")"), "0"));
+            return emit(
+                compare(TokenKind::Eq, Type::Int, emit("call i64 @nl_str_cmp(ptr " + x + ", ptr " + y + ")"), "0"));
         return emit(compare(TokenKind::Eq, type, x, y));
     }
 
@@ -2068,14 +2070,16 @@ class Generator
         }
         std::string call = std::string("call ") + llvmType(e.type) +
                            (target->isExtern ? " @" + target->name : " @nl." + n.symbol) + "(" + args + ")";
+        // Of the extern functions only the runtime's own set the pending error.
+        bool canRaise = !target->isExtern || target->name.starts_with("nl_");
         if (e.type == Type::Void)
         {
             line(call);
-            if (!target->isExtern)
+            if (canRaise)
                 checkError();
             return "";
         }
-        return target->isExtern ? emit(call) : emitChecked(call);
+        return canRaise ? emitChecked(call) : emit(call);
     }
 
     std::string genPrint(const Call &n)
