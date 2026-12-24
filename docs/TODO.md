@@ -239,7 +239,7 @@ Releases 0.9.0 to 1.0.0. Behaviour of each feature is in docs/SPEC.md, hard deci
 
 ## feat: test runner
 
-- [ ] feat: parse and check test blocks in test files
+- [x] feat: parse and check test blocks in test files
   - Do: `test "name" { ... }` at the top level of a file named `*.test.nl`, and only there: a test block in any other file is an error that names the file rule. `test` is a contextual keyword: it starts a block only at the top level when a string literal follows, so programs using `test` as a name keep working. A test block is a function with no parameters and no result that sees the declarations of its file and its imports; the name must be a unique string literal. A `*.test.nl` file cannot be imported, and `nickel file.test.nl` refuses to run it with a message that points to `nickel test`. Update docs/grammar.txt and the AST dump. Tests `ast_test_blocks`, `check_test_blocks` (valid file, block in an ordinary file, duplicate name, non-literal name, importing a test file).
   - Done when: each rule has a passing and a failing example with a line and column message.
   - Check: `cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build -R check_test_blocks --no-tests=error`
