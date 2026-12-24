@@ -372,6 +372,7 @@ foreach(name ${stress_tests})
 endforeach()
 add_optimization_test(opt_O2_stress modules_generic_types test/modules/generic_types/main.nl
   test/modules/generic_types/main.expected -O2)
+set_property(TEST opt_O2_stress_modules_generic_types APPEND PROPERTY ENVIRONMENT NL_GC_STRESS=1)
 add_test(NAME opt_O2_stress_unit_tests
   COMMAND ${CMAKE_COMMAND} -DNICKEL=$<TARGET_FILE:nickel> -DSRC=${CMAKE_SOURCE_DIR} -DLEVEL=-O2
     -P ${CMAKE_SOURCE_DIR}/test/unit_tests.cmake)

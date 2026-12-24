@@ -264,7 +264,7 @@ Releases 0.9.0 to 1.0.0. Behaviour of each feature is in docs/SPEC.md, hard deci
 
 ## feat: optimization
 
-- [ ] feat: add -O levels and test the compiler at every level
+- [x] feat: add -O levels and test the compiler at every level
   - Do: `-O0`, `-O1`, `-O2`, `-O3` pass the matching level to clang for both the program and the runtime; the default is `-O2`; show them in `--help`. Add tests `cli_optimization_levels`, and `opt_O0_<name>` and `opt_O3_<name>` copies of a broad set of run tests (at least the ones in the `stress_*` list, plus `run_closures` and `run_std_map`), and `opt_O2_stress_<name>` for the stress list running with `NL_GC_STRESS=1`. The conservative collector and the optimizer can disagree (pointers kept only in registers, derived pointers): fix every failure in codegen or the runtime and write what you learn in docs/PROGRESS.md.
   - Done when: the whole suite passes at the default level, and the copies pass at `-O0` and `-O3`.
   - Check: `cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build -R opt_O3_gc --no-tests=error`
