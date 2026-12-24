@@ -65,17 +65,17 @@ jobs:
 
       - name: Check the binary reports the version from VERSION
         run: |
-          expected="niklang ${{ steps.version.outputs.value }}"
-          actual=$(./build/niklang --version | tr -d '\r')
+          expected="nickel ${{ steps.version.outputs.value }}"
+          actual=$(./build/nickel --version | tr -d '\r')
           [ "$actual" = "$expected" ] || { echo "::error::got '$actual', expected '$expected'"; exit 1; }
 
       - name: Package
         id: package
         run: |
-          name="niklang-v${{ steps.version.outputs.value }}-${{ matrix.name }}"
+          name="nickel-v${{ steps.version.outputs.value }}-${{ matrix.name }}"
           mkdir "$name"
-          bin=build/niklang
-          [ -f build/niklang.exe ] && bin=build/niklang.exe
+          bin=build/nickel
+          [ -f build/nickel.exe ] && bin=build/nickel.exe
           cp "$bin" "$name/"
           cp LICENSE README.md "$name/"
           if [ "${{ matrix.archive }}" = zip ]; then
@@ -133,5 +133,5 @@ jobs:
         run: |
           gh release create "${{ steps.tag.outputs.name }}" dist/* \
             --target "$(git rev-parse HEAD)" \
-            --title "NikLang ${{ steps.tag.outputs.name }}" \
+            --title "Nickel ${{ steps.tag.outputs.name }}" \
             --generate-notes

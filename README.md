@@ -1,12 +1,12 @@
-# NikLang
+# Nickel
 
 <p align='center'>
-  <img src='assets/icon.png' alt='NikLang icon' style="width:50%">
+  <img src='assets/icon.png' alt='Nickel icon' style="width:50%">
 </p>
 
-NikLang is a statically typed, compiled programming language designed for building structured applications. It features a familiar syntax inspired by JavaScript, C#, and Rust, combining procedural programming with modern language design principles.
+Nickel is a statically typed, compiled programming language designed for building structured applications. It features a familiar syntax inspired by JavaScript, C#, and Rust, combining procedural programming with modern language design principles.
 
-The compiler translates NikLang source code into native executables using LLVM IR, providing a foundation for platform-independent code generation and compiler optimizations.
+The compiler translates Nickel source code into native executables using LLVM IR, providing a foundation for platform-independent code generation and compiler optimizations.
 
 ## Technologies
 
@@ -143,7 +143,7 @@ More programs live in [`test/`](test). The grammar is in [`docs/grammar.txt`](do
 
 ## Requirements
 
-To build and run NikLang, the following tools are required:
+To build and run Nickel, the following tools are required:
 
 - [C++20 compiler](https://en.cppreference.com/w/cpp/compiler_support.html) — GCC or Clang (MSVC is not supported).
 - [CMake](https://cmake.org/download/) — version 3.20 or later.
@@ -152,7 +152,7 @@ To build and run NikLang, the following tools are required:
 - A C compiler in `PATH` (`cc` on Linux and macOS, `gcc` from MinGW-w64 on Windows) — links the object file with the runtime.
 - Git — for cloning the repository.
 
-You need the same tools to _use_ NikLang, including the prebuilt binaries from the [Releases](https://github.com/NikitaBerezhnyj/NikLang/releases) page.
+You need the same tools to _use_ Nickel, including the prebuilt binaries from the [Releases](https://github.com/nub-project/Nickel/releases) page.
 
 **Windows users:** the compiler emits objects for `x86_64-w64-windows-gnu` and links them with MinGW's `gcc`, so install MinGW-w64 (for example [Strawberry Perl](https://strawberryperl.com/) or [MSYS2](https://www.msys2.org/)) and LLVM, and make sure `gcc` and `clang` are in `PATH`.
 
@@ -161,8 +161,8 @@ You need the same tools to _use_ NikLang, including the prebuilt binaries from t
 1. Clone the repository:
 
 ```bash
-git clone https://github.com/NikitaBerezhnyj/NikLang.git
-cd NikLang
+git clone https://github.com/nub-project/Nickel.git
+cd Nickel
 ```
 
 2. Configure the project:
@@ -177,10 +177,10 @@ cmake -S . -B build -G Ninja
 cmake --build build
 ```
 
-4. Compile a NikLang source file:
+4. Compile a Nickel source file:
 
 ```bash
-./build/niklang path/to/program.nl -o program
+./build/nickel path/to/program.nl -o program
 ```
 
 5. Run the generated executable (`program.exe` on Windows):
@@ -189,11 +189,11 @@ cmake --build build
 ./program
 ```
 
-To build and run in one step, run `./build/niklang path/to/program.nl`. It builds in a temporary directory, runs the program, deletes the executable and exits with the program's exit code.
+To build and run in one step, run `./build/nickel path/to/program.nl`. It builds in a temporary directory, runs the program, deletes the executable and exits with the program's exit code.
 
 ### Compiler Options
 
-Usage: `niklang <file.nl> [option]`
+Usage: `nickel <file.nl> [option]`
 
 | Option         | Description                                                  |
 | -------------- | ------------------------------------------------------------ |
@@ -202,7 +202,7 @@ Usage: `niklang <file.nl> [option]`
 | `--check`      | Check names and types without generating code.               |
 | `--emit-ir`    | Generate and display LLVM IR.                                |
 | `-h`, `--help` | Print the usage and exit.                                    |
-| `-V`, `--version` | Print `niklang X.Y.Z` and exit.                           |
+| `-V`, `--version` | Print `nickel X.Y.Z` and exit.                           |
 
 Options come after the file; `-o` in front of it is a usage error. No arguments, an unknown option or a missing file print one line and a hint to use `--help` on stderr and exit with code 2. A compile error exits with code 1.
 
@@ -232,7 +232,7 @@ Run the test suite using CTest:
 ctest --test-dir build --output-on-failure
 ```
 
-Tests are golden tests: each one runs `niklang` with an option on a file from `test/` and compares the output with the stored expectation (`test/golden/`, `test/run/*.expected`). Programs that read input have a matching `.in` file. `clang` and a C compiler must be in `PATH` for the `run_*` tests.
+Tests are golden tests: each one runs `nickel` with an option on a file from `test/` and compares the output with the stored expectation (`test/golden/`, `test/run/*.expected`). Programs that read input have a matching `.in` file. `clang` and a C compiler must be in `PATH` for the `run_*` tests.
 
 ## Releases
 
@@ -249,4 +249,4 @@ To publish a new release, change `VERSION` (`MAJOR.MINOR.PATCH`) in the same pul
 
 ## Feedback
 
-If you have suggestions, encounter bugs, or want to discuss the language, please create an issue on [GitHub](https://github.com/NikitaBerezhnyj/NikLang/issues).
+If you have suggestions, encounter bugs, or want to discuss the language, please create an issue on [GitHub](https://github.com/nub-project/Nickel/issues).

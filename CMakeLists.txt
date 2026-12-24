@@ -1,72 +1,72 @@
 cmake_minimum_required(VERSION 3.20)
 
-file(STRINGS VERSION NIKLANG_VERSION LIMIT_COUNT 1)
-project(NikLang VERSION ${NIKLANG_VERSION} LANGUAGES C CXX)
+file(STRINGS VERSION NICKEL_VERSION LIMIT_COUNT 1)
+project(Nickel VERSION ${NICKEL_VERSION} LANGUAGES C CXX)
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS VERSION runtime/rt.c)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 # The C runtime is compiled into the compiler binary, so a release is a single file.
-file(READ runtime/rt.c NIKLANG_RUNTIME_SOURCE)
-file(WRITE ${CMAKE_BINARY_DIR}/generated/runtime_source.inc "R\"NLRT(${NIKLANG_RUNTIME_SOURCE})NLRT\"")
+file(READ runtime/rt.c NICKEL_RUNTIME_SOURCE)
+file(WRITE ${CMAKE_BINARY_DIR}/generated/runtime_source.inc "R\"NLRT(${NICKEL_RUNTIME_SOURCE})NLRT\"")
 
-add_executable(niklang src/main.cpp src/lexer.cpp src/ast.cpp src/parser.cpp src/sema.cpp src/monomorph.cpp src/codegen.cpp
+add_executable(nickel src/main.cpp src/lexer.cpp src/ast.cpp src/parser.cpp src/sema.cpp src/monomorph.cpp src/codegen.cpp
   src/toolchain.cpp src/loader.cpp)
 # The standard library (lib/*.nl) is embedded the same way, one entry per module, imported as "std/<name>".
-file(GLOB NIKLANG_STD_FILES CONFIGURE_DEPENDS lib/*.nl)
-set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${NIKLANG_STD_FILES})
-set(NIKLANG_STD_ENTRIES "")
-foreach(std_file ${NIKLANG_STD_FILES})
+file(GLOB NICKEL_STD_FILES CONFIGURE_DEPENDS lib/*.nl)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${NICKEL_STD_FILES})
+set(NICKEL_STD_ENTRIES "")
+foreach(std_file ${NICKEL_STD_FILES})
   get_filename_component(std_name ${std_file} NAME_WE)
   file(READ ${std_file} std_text)
-  string(APPEND NIKLANG_STD_ENTRIES "{\"std/${std_name}\", R\"NLSTD(${std_text})NLSTD\"},\n")
+  string(APPEND NICKEL_STD_ENTRIES "{\"std/${std_name}\", R\"NLSTD(${std_text})NLSTD\"},\n")
 endforeach()
-file(WRITE ${CMAKE_BINARY_DIR}/generated/std_sources.inc "${NIKLANG_STD_ENTRIES}")
+file(WRITE ${CMAKE_BINARY_DIR}/generated/std_sources.inc "${NICKEL_STD_ENTRIES}")
 
 # The core library (lib/core/*.nl) is loaded before every program and its names need no import.
-file(GLOB NIKLANG_CORE_FILES CONFIGURE_DEPENDS lib/core/*.nl)
-set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${NIKLANG_CORE_FILES})
-set(NIKLANG_CORE_ENTRIES "")
-foreach(core_file ${NIKLANG_CORE_FILES})
+file(GLOB NICKEL_CORE_FILES CONFIGURE_DEPENDS lib/core/*.nl)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${NICKEL_CORE_FILES})
+set(NICKEL_CORE_ENTRIES "")
+foreach(core_file ${NICKEL_CORE_FILES})
   get_filename_component(core_name ${core_file} NAME_WE)
   file(READ ${core_file} core_text)
-  string(APPEND NIKLANG_CORE_ENTRIES "{\"core/${core_name}\", R\"NLSTD(${core_text})NLSTD\"},\n")
+  string(APPEND NICKEL_CORE_ENTRIES "{\"core/${core_name}\", R\"NLSTD(${core_text})NLSTD\"},\n")
 endforeach()
-file(WRITE ${CMAKE_BINARY_DIR}/generated/core_sources.inc "${NIKLANG_CORE_ENTRIES}")
+file(WRITE ${CMAKE_BINARY_DIR}/generated/core_sources.inc "${NICKEL_CORE_ENTRIES}")
 
-target_include_directories(niklang PRIVATE ${CMAKE_BINARY_DIR}/generated)
-target_compile_definitions(niklang PRIVATE NIKLANG_VERSION="${PROJECT_VERSION}")
+target_include_directories(nickel PRIVATE ${CMAKE_BINARY_DIR}/generated)
+target_compile_definitions(nickel PRIVATE NICKEL_VERSION="${PROJECT_VERSION}")
 
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
-  target_compile_options(niklang PRIVATE -Wall -Wextra)
+  target_compile_options(nickel PRIVATE -Wall -Wextra)
 endif()
 # Ship binaries that do not depend on a libstdc++ DLL or .so found on the user's machine.
 if(WIN32)
-  target_link_options(niklang PRIVATE -static)
+  target_link_options(nickel PRIVATE -static)
 elseif(UNIX AND NOT APPLE)
-  target_link_options(niklang PRIVATE -static-libstdc++ -static-libgcc)
+  target_link_options(nickel PRIVATE -static-libstdc++ -static-libgcc)
 endif()
 
 enable_testing()
 
 function(add_golden_test name input flag expected)
   add_test(NAME ${name}
-    COMMAND ${CMAKE_COMMAND} -DNIKLANG=$<TARGET_FILE:niklang> -DINPUT=${input} -DFLAG=${flag}
+    COMMAND ${CMAKE_COMMAND} -DNICKEL=$<TARGET_FILE:nickel> -DINPUT=${input} -DFLAG=${flag}
       -DEXPECTED=${expected} -DSTDIN=${ARGN} -DSRC=${CMAKE_SOURCE_DIR} -P ${CMAKE_SOURCE_DIR}/test/run_golden.cmake)
 endfunction()
 
-add_test(NAME version COMMAND niklang --version)
-set_tests_properties(version PROPERTIES PASS_REGULAR_EXPRESSION "^niklang ${PROJECT_VERSION}")
+add_test(NAME version COMMAND nickel --version)
+set_tests_properties(version PROPERTIES PASS_REGULAR_EXPRESSION "^nickel ${PROJECT_VERSION}")
 
-add_test(NAME cli_help COMMAND niklang --help)
-set_tests_properties(cli_help PROPERTIES PASS_REGULAR_EXPRESSION "^Usage: niklang" FAIL_REGULAR_EXPRESSION "dump")
-add_test(NAME cli_version_short COMMAND niklang -V)
-set_tests_properties(cli_version_short PROPERTIES PASS_REGULAR_EXPRESSION "^niklang ${PROJECT_VERSION}")
+add_test(NAME cli_help COMMAND nickel --help)
+set_tests_properties(cli_help PROPERTIES PASS_REGULAR_EXPRESSION "^Usage: nickel" FAIL_REGULAR_EXPRESSION "dump")
+add_test(NAME cli_version_short COMMAND nickel -V)
+set_tests_properties(cli_version_short PROPERTIES PASS_REGULAR_EXPRESSION "^nickel ${PROJECT_VERSION}")
 add_test(NAME cli_usage_error
-  COMMAND ${CMAKE_COMMAND} -DNIKLANG=$<TARGET_FILE:niklang> -P ${CMAKE_SOURCE_DIR}/test/cli_usage_error.cmake)
+  COMMAND ${CMAKE_COMMAND} -DNICKEL=$<TARGET_FILE:nickel> -P ${CMAKE_SOURCE_DIR}/test/cli_usage_error.cmake)
 add_test(NAME cli_build_output
-  COMMAND ${CMAKE_COMMAND} -DNIKLANG=$<TARGET_FILE:niklang> -DSRC=${CMAKE_SOURCE_DIR} -DBIN=${CMAKE_BINARY_DIR}
+  COMMAND ${CMAKE_COMMAND} -DNICKEL=$<TARGET_FILE:nickel> -DSRC=${CMAKE_SOURCE_DIR} -DBIN=${CMAKE_BINARY_DIR}
     -P ${CMAKE_SOURCE_DIR}/test/cli_build_output.cmake)
 
 foreach(name mainTest subTest_1 subTest_2 subTest_3 subTest_4)
@@ -159,6 +159,9 @@ add_golden_test(check_generic_too_deep test/sema/generic_too_deep.nl --check tes
 add_golden_test(check_generic_types test/sema/generic_types.nl --check test/golden/check_generic_types.check)
 add_golden_test(check_bounds test/sema/bounds.nl --check test/golden/check_bounds.check)
 add_golden_test(run_bounds test/run/bounds.nl "" test/run/bounds.expected)
+add_golden_test(run_core_library test/run/core_library.nl "" test/run/core_library.expected)
+add_golden_test(check_list_methods test/sema/list_methods.nl --check test/golden/check_list_methods.check)
+add_golden_test(run_list_sort test/run/list_sort.nl "" test/run/list_sort.expected)
 add_golden_test(run_builtin_interfaces test/run/builtin_interfaces.nl "" test/run/builtin_interfaces.expected)
 add_golden_test(check_builtin_interfaces test/sema/builtin_interfaces.nl --check test/golden/check_builtin_interfaces.check)
 add_golden_test(check_switch_expr test/sema/errors_switch_expr.nl --check test/golden/sema_switch_expr.check)
@@ -208,7 +211,7 @@ add_golden_test(run_text test/run/text.nl "" test/run/text.expected)
 add_golden_test(run_gc test/run/gc.nl "" test/run/gc.expected)
 
 # The same programs again with a collection before every allocation, which exposes any value the collector forgets.
-foreach(name gc arrays classes inheritance text error_objects try_catch nullable structs structs_inline switch_expr static_members abstract_final constructors_overload interfaces_extend wrapping primitive_methods generic_functions generic_types bounds builtin_interfaces)
+foreach(name gc arrays classes inheritance text error_objects try_catch nullable structs structs_inline switch_expr static_members abstract_final constructors_overload interfaces_extend wrapping primitive_methods generic_functions generic_types bounds builtin_interfaces core_library list_sort)
   add_golden_test(stress_${name} test/run/${name}.nl "" test/run/${name}.expected)
   set_tests_properties(stress_${name} PROPERTIES ENVIRONMENT NL_GC_STRESS=1)
 endforeach()
@@ -220,9 +223,9 @@ add_golden_test(ast_nullable test/parser/nullable.nl --dump-ast test/golden/null
 add_golden_test(run_nullable test/run/nullable.nl "" test/run/nullable.expected)
 add_golden_test(check_nullable test/sema/errors_nullable.nl --check test/golden/sema_nullable.check)
 
-add_test(NAME cli_dump_tokens COMMAND niklang ${CMAKE_SOURCE_DIR}/test/mainTest.nl --dump-tokens)
+add_test(NAME cli_dump_tokens COMMAND nickel ${CMAKE_SOURCE_DIR}/test/mainTest.nl --dump-tokens)
 set_tests_properties(cli_dump_tokens PROPERTIES PASS_REGULAR_EXPRESSION "3:1 KwFunc func")
-add_test(NAME cli_dump_ast COMMAND niklang ${CMAKE_SOURCE_DIR}/test/mainTest.nl --dump-ast)
+add_test(NAME cli_dump_ast COMMAND nickel ${CMAKE_SOURCE_DIR}/test/mainTest.nl --dump-ast)
 set_tests_properties(cli_dump_ast PROPERTIES PASS_REGULAR_EXPRESSION "func Main\\(\\) -> void")
-add_test(NAME cli_old_flag_rejected COMMAND niklang ${CMAKE_SOURCE_DIR}/test/mainTest.nl -t)
-set_tests_properties(cli_old_flag_rejected PROPERTIES PASS_REGULAR_EXPRESSION "unknown option -t; try niklang --help")
+add_test(NAME cli_old_flag_rejected COMMAND nickel ${CMAKE_SOURCE_DIR}/test/mainTest.nl -t)
+set_tests_properties(cli_old_flag_rejected PROPERTIES PASS_REGULAR_EXPRESSION "unknown option -t; try nickel --help")

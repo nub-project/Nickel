@@ -1,0 +1,9 @@
+test/sema/list_methods.nl:3:19: error: type parameter 'T' of 'contains' is 'int' from an earlier argument, but argument 2 gives 'string'
+test/sema/list_methods.nl:4:21: error: type parameter 'T' of 'indexOf' is 'string' from an earlier argument, but argument 2 gives 'int'
+test/sema/list_methods.nl:5:7: error: method 'indexOf' expects 1 argument(s) but got 0
+test/sema/list_methods.nl:6:7: error: method 'indexOf' expects 1 argument(s) but got 2
+test/sema/list_methods.nl:7:7: error: 'shuffle' is not a method
+test/sema/list_methods.nl:9:7: error: cannot use 'contains' on a value of 'int[]?', it may be null: use '?.', '??' or check it with '!= null' first
+test/sema/list_methods.nl:14:1: error: type 'Dog' does not satisfy the bound 'Comparable<Dog>' of type parameter 'T': missing method 'compareTo'
+test/sema/list_methods.nl:16:1: error: type 'bool[]' does not satisfy the bound 'Comparable<bool[]>' of type parameter 'T': missing method 'compareTo'
+test/sema/list_methods.nl:17:1: error: method 'sort' expects 0 argument(s) but got 1

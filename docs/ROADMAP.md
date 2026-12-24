@@ -1,4 +1,4 @@
-# NikLang roadmap
+# Nickel roadmap
 
 Details of each release are in [SPEC.md](SPEC.md), the task list in [TODO.md](TODO.md).
 
@@ -16,6 +16,6 @@ Details of each release are in [SPEC.md](SPEC.md), the task list in [TODO.md](TO
 - **v0.9.0**: new command line, generics, bounds, `std/list`, `Map` and `Set`.
 - **v0.10.0**: function types, lambdas, closures, `map` / `filter` / `reduce` / `sortBy`.
 - **v0.11.0**: Unicode escapes and string helpers, `std/io`, `std/os`, `std/time`, `std/random`, `std/text`.
-- **v0.12.0**: source excerpts in diagnostics, `niklang format`, `niklang test`.
+- **v0.12.0**: source excerpts in diagnostics, `nickel format`, `nickel test`.
 - **v1.0.0**: optimization levels and benchmarks, fuzzing, catchable out of memory, a security review, the frozen specification, the documentation site and the compatibility promise.
 - **v1.1.0 or later**: a language server (diagnostics, go to definition, hover) and checks in the VS Code extension.

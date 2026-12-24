@@ -1,6 +1,6 @@
 # Memory is reclaimed by our own conservative mark-and-sweep collector
 
-A NikLang programmer never frees memory and never writes ownership or lifetime annotations. The runtime (`runtime/rt.c`) keeps a header on every block allocated through `nl_alloc` and reclaims what nothing can reach. The collector is non-moving and scans the machine stack conservatively (interior pointers count), so generated code needs no stack maps and no per-class pointer maps.
+A Nickel programmer never frees memory and never writes ownership or lifetime annotations. The runtime (`runtime/rt.c`) keeps a header on every block allocated through `nl_alloc` and reclaims what nothing can reach. The collector is non-moving and scans the machine stack conservatively (interior pointers count), so generated code needs no stack maps and no per-class pointer maps.
 
 ## Considered Options
 
@@ -16,6 +16,6 @@ A NikLang programmer never frees memory and never writes ownership or lifetime a
 - `bytes` blocks (string text, buffers of numbers) are never scanned; `words` blocks (objects, list headers, buffers of references) are scanned slot by slot.
 - A collection runs after the program allocates as much as the live heap after the previous one, with a floor of 1 MiB. The language is single-threaded, so the world is stopped.
 - Files and sockets are not released by the collector: `close()` is explicit and `try / finally` is the pattern. No finalizers, because when they run would be unpredictable.
-- `extern func` takes and returns only `int`, `float` and `string`. A string passed to C is valid only for the call; a returned string is copied into the heap. C code cannot hold NikLang pointers. This is the one place where memory safety ends, and there is no `unsafe` keyword.
+- `extern func` takes and returns only `int`, `float` and `string`. A string passed to C is valid only for the call; a returned string is copied into the heap. C code cannot hold Nickel pointers. This is the one place where memory safety ends, and there is no `unsafe` keyword.
 - `NL_GC_STRESS=1` collects at every allocation. Every run test that allocates must also appear in the `stress_*` list in `CMakeLists.txt`.
 - Concurrency, if it ever comes, is share-nothing with message passing, so the collector can stay stop-the-world.

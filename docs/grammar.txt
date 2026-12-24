@@ -1,4 +1,4 @@
-NikLang grammar (EBNF).  ""  terminal,  []  optional,  {}  zero or more,  |  alternative
+Nickel grammar (EBNF).  ""  terminal,  []  optional,  {}  zero or more,  |  alternative
 
 program       : { item } EOF
 

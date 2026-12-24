@@ -1,6 +1,6 @@
 set(exe ${BIN}/cli_build_output_test${CMAKE_EXECUTABLE_SUFFIX})
 file(REMOVE ${exe})
-execute_process(COMMAND ${NIKLANG} test/cli_hello.nl -o ${exe} WORKING_DIRECTORY ${SRC}
+execute_process(COMMAND ${NICKEL} test/cli_hello.nl -o ${exe} WORKING_DIRECTORY ${SRC}
   RESULT_VARIABLE code OUTPUT_VARIABLE out ERROR_VARIABLE err)
 if(NOT code EQUAL 0 OR NOT out STREQUAL "")
   message(FATAL_ERROR "build failed (${code}): ${out}${err}")

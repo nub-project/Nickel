@@ -142,9 +142,9 @@ fs::path temporaryExecutable(const std::string &name)
 {
 #ifdef _WIN32
     return fs::temp_directory_path() /
-           pathFromUtf8("niklang_" + asciiOnly(name) + "_" + std::to_string(processId()) + ".exe");
+           pathFromUtf8("nickel_" + asciiOnly(name) + "_" + std::to_string(processId()) + ".exe");
 #else
-    return fs::temp_directory_path() / pathFromUtf8("niklang_" + asciiOnly(name) + "_" + std::to_string(processId()));
+    return fs::temp_directory_path() / pathFromUtf8("nickel_" + asciiOnly(name) + "_" + std::to_string(processId()));
 #endif
 }
 
@@ -154,7 +154,7 @@ fs::path temporaryExecutable(const std::string &name)
 bool buildExecutable(const std::string &ir, const fs::path &exe)
 {
     fs::path dir = buildDirectory();
-    std::string stem = "niklang_build_" + std::to_string(processId());
+    std::string stem = "nickel_build_" + std::to_string(processId());
     fs::path ll = dir / pathFromUtf8(stem + ".ll");
     fs::path obj = dir / pathFromUtf8(stem + ".o");
     fs::path rt = dir / pathFromUtf8(stem + ".rt.c");

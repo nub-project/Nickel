@@ -1,6 +1,6 @@
 # Whatever mainstream languages build in is built in here, and `std/` holds only the rest
 
-If Rust, Go, C#, Python and JavaScript provide something as part of the language, NikLang provides it without an import: `sort` and `map` on lists, `Map`, `Set`, character classification, assertions. Those that are not the language, the operating system, files, time, random numbers, math and later an HTTP server or database access, are modules imported as `std/<name>`. Library-sized built-ins are written in NikLang in `lib/core/`, which is embedded in the compiler and always loaded (the **core library**); a declaration in the user's own file with the same name shadows the core one.
+If Rust, Go, C#, Python and JavaScript provide something as part of the language, Nickel provides it without an import: `sort` and `map` on lists, `Map`, `Set`, character classification, assertions. Those that are not the language, the operating system, files, time, random numbers, math and later an HTTP server or database access, are modules imported as `std/<name>`. Library-sized built-ins are written in Nickel in `lib/core/`, which is embedded in the compiler and always loaded (the **core library**); a declaration in the user's own file with the same name shadows the core one.
 
 ## Considered Options
 
