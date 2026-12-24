@@ -250,6 +250,7 @@ add_golden_test(run_std_io_errors test/run/std_io_errors.nl "" test/run/std_io_e
 set_tests_properties(run_std_io_errors stress_std_io_errors PROPERTIES RESOURCE_LOCK std_io_errors_files)
 add_golden_test(run_std_os test/run/std_os.nl "" test/run/std_os.expected)
 set_property(TEST run_std_os stress_std_os APPEND PROPERTY ENVIRONMENT "NL_OS_TEST=значення = value")
+add_golden_test(run_std_time test/run/std_time.nl "" test/run/std_time.expected)
 add_test(NAME cli_program_args
   COMMAND ${CMAKE_COMMAND} -DNICKEL=$<TARGET_FILE:nickel> -DSRC=${CMAKE_SOURCE_DIR} -DBIN=${CMAKE_BINARY_DIR}
     -P ${CMAKE_SOURCE_DIR}/test/cli_program_args.cmake)
