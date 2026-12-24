@@ -18,7 +18,7 @@
     X(PlusPlus) X(MinusMinus)                                                       \
     X(Eq) X(NotEq) X(Lt) X(Gt) X(Le) X(Ge) X(AndAnd) X(OrOr) X(Bang)                \
     X(TemplateStart) X(TemplateText) X(TemplateExprStart) X(TemplateExprEnd) X(TemplateEnd) \
-    X(Eof) X(Error)
+    X(Comment) X(Eof) X(Error)
 // clang-format on
 
 enum class TokenKind
@@ -37,6 +37,8 @@ struct Token
     std::string text; // for string/char literals: the decoded value; for Error: the message
     int line;
     int col;
+    size_t begin = 0; // byte range in the source
+    size_t end = 0;
 };
 
-std::vector<Token> tokenize(const std::string &source);
+std::vector<Token> tokenize(const std::string &source, bool keepComments = false);

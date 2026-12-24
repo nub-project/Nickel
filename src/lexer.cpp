@@ -124,7 +124,7 @@ const std::pair<std::string_view, TokenKind> operators[] = {
 class Lexer
 {
   public:
-    explicit Lexer(const std::string &source) : src_(source)
+    Lexer(const std::string &source, bool keepComments) : src_(source), keepComments_(keepComments)
     {
         if (src_.compare(0, 3, "\xEF\xBB\xBF") == 0)
             pos_ = 3;
@@ -147,6 +147,8 @@ class Lexer
 
   private:
     const std::string &src_;
+    bool keepComments_;
+    size_t tokenStart_ = 0;
     size_t pos_ = 0;
     int line_ = 1;
     int col_ = 1;
@@ -173,7 +175,7 @@ class Lexer
 
     void emit(TokenKind kind, std::string text, int line, int col)
     {
-        out_.push_back({kind, std::move(text), line, col});
+        out_.push_back({kind, std::move(text), line, col, tokenStart_, pos_});
     }
 
     static bool isIdentStart(char c)
@@ -193,12 +195,17 @@ class Lexer
             }
             else if (c == '/' && peek(1) == '/')
             {
+                int line = line_, col = col_;
+                tokenStart_ = pos_;
                 while (pos_ < src_.size() && peek() != '\n')
                     advance();
+                if (keepComments_)
+                    emit(TokenKind::Comment, "", line, col);
             }
             else if (c == '/' && peek(1) == '*')
             {
                 int line = line_, col = col_;
+                tokenStart_ = pos_;
                 advance();
                 advance();
                 while (pos_ < src_.size() && !(peek() == '*' && peek(1) == '/'))
@@ -210,6 +217,8 @@ class Lexer
                 }
                 advance();
                 advance();
+                if (keepComments_)
+                    emit(TokenKind::Comment, "", line, col);
             }
             else
             {
@@ -220,6 +229,7 @@ class Lexer
 
     void scanToken()
     {
+        tokenStart_ = pos_;
         char c = peek();
         if (c == '`')
         {
@@ -506,9 +516,9 @@ class Lexer
 
 } // namespace
 
-std::vector<Token> tokenize(const std::string &source)
+std::vector<Token> tokenize(const std::string &source, bool keepComments)
 {
-    return Lexer(source).run();
+    return Lexer(source, keepComments).run();
 }
 
 std::string_view operatorText(TokenKind kind)
