@@ -1,0 +1,6 @@
+test/modules/excerpts/lib.nl:3:12: error: cannot return 'string' from a function returning 'int'
+    return "їжак";
+           ^
+test/modules/excerpts/main.nl:4:38: error: cannot assign 'string' to 'число' of type 'int'
+    string привіт = "Світ"; int число = привіт;
+                                        ^

@@ -68,6 +68,9 @@ add_test(NAME cli_version_short COMMAND nickel -V)
 set_tests_properties(cli_version_short PROPERTIES PASS_REGULAR_EXPRESSION "^nickel ${PROJECT_VERSION}")
 add_test(NAME cli_usage_error
   COMMAND ${CMAKE_COMMAND} -DNICKEL=$<TARGET_FILE:nickel> -P ${CMAKE_SOURCE_DIR}/test/cli_usage_error.cmake)
+add_test(NAME cli_excerpts
+  COMMAND ${CMAKE_COMMAND} -DNICKEL=$<TARGET_FILE:nickel> -DSRC=${CMAKE_SOURCE_DIR}
+    -P ${CMAKE_SOURCE_DIR}/test/cli_excerpts.cmake)
 add_test(NAME cli_build_output
   COMMAND ${CMAKE_COMMAND} -DNICKEL=$<TARGET_FILE:nickel> -DSRC=${CMAKE_SOURCE_DIR} -DBIN=${CMAKE_BINARY_DIR}
     -P ${CMAKE_SOURCE_DIR}/test/cli_build_output.cmake)

@@ -3,6 +3,7 @@
 #include <iostream>
 #include <iterator>
 #include <string>
+#include <unordered_map>
 
 #include "codegen.hpp"
 #include "lexer.hpp"
@@ -13,31 +14,70 @@
 #include "sema.hpp"
 #include "toolchain.hpp"
 
-static int report(const std::string &file, const std::vector<Diagnostic> &errors)
+using Sources = std::unordered_map<std::string, std::string>;
+
+// The source line and a caret under the column, which the lexer counts in characters.
+static void printExcerpt(const std::string &source, int line, int col)
+{
+    size_t start = 0;
+    for (int i = 1; i < line && start < source.size(); ++i)
+    {
+        size_t end = source.find('\n', start);
+        start = end == std::string::npos ? source.size() : end + 1;
+    }
+    std::string text = source.substr(start, source.find('\n', start) - start);
+    if (!text.empty() && text.back() == '\r')
+        text.pop_back();
+
+    std::string shown, padding;
+    int column = 1;
+    for (unsigned char c : text)
+    {
+        bool startsCharacter = (c & 0xC0) != 0x80;
+        if (c == '\t')
+            shown += "    ";
+        else
+            shown += static_cast<char>(c);
+        if (startsCharacter && column++ < col)
+            padding += c == '\t' ? "    " : " ";
+    }
+    if (column < col)
+        padding.append(col - column, ' ');
+    std::cerr << shown << '\n' << padding << "^\n";
+}
+
+// A null sources keeps each diagnostic on one line.
+static int report(const std::string &file, const std::vector<Diagnostic> &errors, const Sources *sources)
 {
     for (const Diagnostic &d : errors)
     {
         if (d.line == 0)
+        {
             std::cerr << d.message << '\n';
-        else
-            std::cerr << (d.file.empty() ? file : d.file) << ':' << d.line << ':' << d.col << ": error: " << d.message
-                      << '\n';
+            continue;
+        }
+        const std::string &name = d.file.empty() ? file : d.file;
+        std::cerr << name << ':' << d.line << ':' << d.col << ": error: " << d.message << '\n';
+        if (!sources)
+            continue;
+        auto source = sources->find(name);
+        if (source != sources->end())
+            printExcerpt(source->second, d.line, d.col);
     }
     return 1;
 }
 
-static const char *helpText =
-    "Usage: nickel <file.nl> [option]\n"
-    "       nickel <file.nl> -o <exe>\n"
-    "       nickel <file.nl> -- <argument>...\n"
-    "\n"
-    "  (none)       build, run and delete the executable\n"
-    "  -- <args>    pass the rest of the line to the program\n"
-    "  -o <exe>     build an executable and do not run it\n"
-    "  --check      check names and types\n"
-    "  --emit-ir    print LLVM IR\n"
-    "  -h, --help   print this help\n"
-    "  -V, --version  print the version\n";
+static const char *helpText = "Usage: nickel <file.nl> [option]\n"
+                              "       nickel <file.nl> -o <exe>\n"
+                              "       nickel <file.nl> -- <argument>...\n"
+                              "\n"
+                              "  (none)       build, run and delete the executable\n"
+                              "  -- <args>    pass the rest of the line to the program\n"
+                              "  -o <exe>     build an executable and do not run it\n"
+                              "  --check      check names and types\n"
+                              "  --emit-ir    print LLVM IR\n"
+                              "  -h, --help   print this help\n"
+                              "  -V, --version  print the version\n";
 
 static int usageError(const std::string &reason)
 {
@@ -51,6 +91,7 @@ struct Options
     std::string flag;
     std::string output;
     std::vector<std::string> programArgs;
+    bool plainDiagnostics = false;
 };
 
 // Returns -1 when the options are valid and compilation should go on, otherwise the exit code.
@@ -98,6 +139,8 @@ static int parseArguments(const std::vector<std::string> &args, Options &options
                 return usageError("only one option can be used");
             options.flag = arg;
         }
+        else if (arg == "--plain-diagnostics")
+            options.plainDiagnostics = true;
         else if (arg.size() > 1 && arg[0] == '-')
             return usageError("unknown option " + arg);
         else if (!options.path.empty())
@@ -164,6 +207,8 @@ int main(int argc, char *argv[])
         }
         std::string source((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
 
+        Sources sources{{path, source}};
+        const Sources *excerpts = options.plainDiagnostics ? nullptr : &sources;
         std::vector<Token> tokens = tokenize(source);
         std::vector<Diagnostic> lexErrors;
         for (const Token &token : tokens)
@@ -174,26 +219,27 @@ int main(int argc, char *argv[])
                 lexErrors.push_back({token.line, token.col, token.text, ""});
         }
         if (!lexErrors.empty())
-            return report(path, lexErrors);
+            return report(path, lexErrors, excerpts);
         if (flag == "--dump-tokens")
             return 0;
 
         ParseResult result = parse(tokens);
         if (!result.errors.empty())
-            return report(path, result.errors);
+            return report(path, result.errors, excerpts);
         dump(result.program, std::cout);
         return 0;
     }
 
     LoadResult loaded = loadProject(path);
+    const Sources *excerpts = options.plainDiagnostics ? nullptr : &loaded.sources;
     if (!loaded.errors.empty())
-        return report(path, loaded.errors);
+        return report(path, loaded.errors, excerpts);
     std::vector<Diagnostic> semaErrors = analyze(loaded.project);
     if (!semaErrors.empty())
-        return report(path, semaErrors);
+        return report(path, semaErrors, excerpts);
     semaErrors = monomorphize(loaded.project);
     if (!semaErrors.empty())
-        return report(path, semaErrors);
+        return report(path, semaErrors, excerpts);
     if (flag == "--check")
         return 0;
 

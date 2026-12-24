@@ -43,18 +43,19 @@ class Loader
         if (!readFile(pathFromUtf8(entryPath), source))
         {
             errors_.push_back({0, 0, "Cannot open " + entryPath, entryPath});
-            return {std::move(project_), std::move(errors_)};
+            return {std::move(project_), std::move(errors_), std::move(sources_)};
         }
         for (const StdSource &lib : coreSources)
             loadModule(std::string("core:") + lib.name, std::string("<") + lib.name + ">", {}, lib.text, false);
         fs::path entry = pathFromUtf8(entryPath);
         loadModule(utf8Of(fs::weakly_canonical(entry)), entryPath, entry.parent_path(), source, true);
-        return {std::move(project_), std::move(errors_)};
+        return {std::move(project_), std::move(errors_), std::move(sources_)};
     }
 
   private:
     Project project_;
     std::vector<Diagnostic> errors_;
+    std::unordered_map<std::string, std::string> sources_;
     std::vector<std::pair<std::string, std::string>> stack_; // id and display name of the modules being loaded
     std::unordered_map<std::string, int> loaded_;
 
@@ -117,6 +118,7 @@ class Loader
         bool isCore = id.rfind("core:", 0) == 0;
         bool fromStd = isCore || id.rfind("std:", 0) == 0;
         stack_.push_back({id, display});
+        sources_[display] = source;
 
         std::vector<Token> tokens = tokenize(source);
         size_t before = errors_.size();
