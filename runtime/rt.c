@@ -570,6 +570,65 @@ int64_t nl_index_of(const char *text, const char *needle)
     return index;
 }
 
+int nl_starts_with(const char *text, const char *prefix)
+{
+    return strncmp(text, prefix, strlen(prefix)) == 0;
+}
+
+int nl_ends_with(const char *text, const char *suffix)
+{
+    size_t length = strlen(text), size = strlen(suffix);
+    return size <= length && memcmp(text + length - size, suffix, size) == 0;
+}
+
+// The White_Space property of Unicode.
+static int is_space(int32_t c)
+{
+    return (c >= 0x09 && c <= 0x0D) || c == 0x20 || c == 0x85 || c == 0xA0 || c == 0x1680 ||
+           (c >= 0x2000 && c <= 0x200A) || c == 0x2028 || c == 0x2029 || c == 0x202F || c == 0x205F || c == 0x3000;
+}
+
+char *nl_trim(const char *text)
+{
+    const char *start = NULL, *end = text;
+    int size;
+    for (const char *p = text; *p; p += size)
+        if (!is_space(decode_utf8(p, &size)))
+        {
+            if (!start)
+                start = p;
+            end = p + size;
+        }
+    size_t length = start ? (size_t)(end - start) : 0;
+    char *result = nl_alloc(length + 1);
+    if (length)
+        memcpy(result, start, length);
+    result[length] = '\0';
+    return result;
+}
+
+char *nl_replace(const char *text, const char *old, const char *replacement)
+{
+    size_t old_length = strlen(old), new_length = strlen(replacement);
+    size_t count = 0;
+    if (old_length)
+        for (const char *p = strstr(text, old); p; p = strstr(p + old_length, old))
+            ++count;
+    char *result = nl_alloc(strlen(text) - count * old_length + count * new_length + 1);
+    char *out = result;
+    for (; count; --count)
+    {
+        const char *found = strstr(text, old);
+        memcpy(out, text, (size_t)(found - text));
+        out += found - text;
+        memcpy(out, replacement, new_length);
+        out += new_length;
+        text = found + old_length;
+    }
+    strcpy(out, text);
+    return result;
+}
+
 char *nl_repeat(const char *text, int64_t times)
 {
     if (times < 0)

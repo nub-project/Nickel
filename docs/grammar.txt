@@ -89,7 +89,10 @@ Notes
     each ${expression} is converted to text, so `n = ${n}` works for any type. Escapes in templates: \` and \$.
   - \u{X} in a string, char or template literal is the character with that code point: 1 to 6 hexadecimal digits, at most
     10FFFF and not a surrogate (D800 to DFFF).
-  - Built-in string functions: substring(s, start, count), indexOf(s, needle) (-1 if absent), repeat(s, times);
+  - Built-in string functions: substring(s, start, count), indexOf(s, needle) (-1 if absent), repeat(s, times),
+  contains(s, needle), startsWith(s, prefix), endsWith(s, suffix), trim(s) (removes Unicode whitespace at both ends) and
+  replace(s, old, new) (every non-overlapping occurrence from the left; an empty old changes nothing). A declaration of
+  your own named contains, startsWith, endsWith, trim or replace shadows the built-in one;
     s.len() is the length in characters, s.byteLen() the number of bytes. Strings compare with == != < > <= >= by bytes.
   - toUpper(s) and toLower(s) map each character on its own (no context rules, so toLower("ΣΑΣ") is "σασ"). Only the
     characters U+0000 to U+024F (Basic Latin, Latin-1, Latin Extended-A and B), U+1E00 to U+1EFF (Latin Extended
