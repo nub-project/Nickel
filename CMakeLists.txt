@@ -27,6 +27,9 @@ file(WRITE ${CMAKE_BINARY_DIR}/generated/std_sources.inc "${NICKEL_STD_ENTRIES}"
 # The core library (lib/core/*.nl) is loaded before every program and its names need no import.
 file(GLOB NICKEL_CORE_FILES CONFIGURE_DEPENDS lib/core/*.nl)
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${NICKEL_CORE_FILES})
+# Sema sees only the core files loaded earlier, and the others bound their type parameters by these interfaces.
+list(FILTER NICKEL_CORE_FILES EXCLUDE REGEX "/interfaces\\.nl$")
+list(PREPEND NICKEL_CORE_FILES ${CMAKE_CURRENT_SOURCE_DIR}/lib/core/interfaces.nl)
 set(NICKEL_CORE_ENTRIES "")
 foreach(core_file ${NICKEL_CORE_FILES})
   get_filename_component(core_name ${core_file} NAME_WE)
