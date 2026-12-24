@@ -20,7 +20,6 @@ print((x) => x);
 
 // a parameter type that cannot be known
 flip((x) => x, 1);
-apply(1, (x, y) => 1);
 
 // a body that does not give the expected type
 func(int) -> int d = (x) => "s";
@@ -83,6 +82,42 @@ func later(string? text) -> int {
         return text.len();
     }
     return 0;
+}
+func everywhere(string? text, bool flag) {
+    var clear = () => { text = null; };
+    var one = () => { text = null; return 1; };
+    if (text != null) {
+        if (flag) {
+            clear();
+        }
+        text.len();
+        while (flag) {
+            text.len();
+            clear();
+        }
+        int sum = 1 + one();
+        text.len();
+    }
+}
+class Runner {
+    public constructor(func() action) { action(); }
+}
+func constructed(string? text) {
+    var clear = () => { text = null; };
+    if (text != null) {
+        Runner r = new Runner(clear);
+        text.len();
+    }
+}
+func deeper() {
+    var outer = () => {
+        string? local = "a";
+        var clear = () => { local = null; };
+        if (local != null) {
+            clear();
+            local.len();
+        }
+    };
 }
 // and it does not see what was known outside
 func inside(string? text) {

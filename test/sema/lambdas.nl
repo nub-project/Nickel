@@ -134,3 +134,29 @@ func narrowed(string? s) -> int {
     }
     return 0;
 }
+
+// a lambda's own variables are narrowed as usual, and so is a copy of a captured one
+func copies(string? text) {
+    var f = (string? given) => {
+        string? own = "a";
+        own = given;
+        given = own;
+        if (own != null && given != null) {
+            own.len();
+            given.len();
+        }
+    };
+    var clear = () => { text = null; };
+    string? copy = text;
+    if (copy != null) {
+        clear();
+        copy.len();
+    }
+}
+// the same name in another function is another variable
+func untouched(string? text) -> int {
+    if (text != null) {
+        return text.len();
+    }
+    return 0;
+}

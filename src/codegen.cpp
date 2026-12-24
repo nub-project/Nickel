@@ -956,7 +956,7 @@ class Generator
         return any;
     }
 
-    std::string val(const Lambda &, const Expr &) { throw std::logic_error("sema rejects lambdas"); }
+    std::string val(const Lambda &, const Expr &) { throw std::logic_error("lambdas are not compiled yet"); }
 
     std::string val(const SwitchExpr &n, const Expr &e)
     {

@@ -4,6 +4,7 @@
 #include <optional>
 #include <unordered_map>
 #include <unordered_set>
+#include <utility>
 
 namespace
 {
@@ -170,8 +171,8 @@ bool hasMembers(const Type &t)
     return t.kind == TypeKind::Class || t.kind == TypeKind::Struct;
 }
 
-// Every statement and expression below this one that assigns to a plain variable, by name. A name assigned inside a
-// lambda is listed a second time with a '^' in front: a call can change that variable at any later point.
+// Every statement and expression below this one that assigns to a plain variable, by name. Also lists "+name" for
+// every variable declared there and "^name" for every outer variable a lambda assigns.
 void collectAssigned(const Expr &e, std::unordered_set<std::string> &names);
 
 void collectAssigned(const Stmt &s, std::unordered_set<std::string> &names);
@@ -240,12 +241,18 @@ void collectAssigned(const Expr &e, std::unordered_set<std::string> &names)
         if (n->value)
             collectAssigned(*n->value, inside);
         collectAssigned(n->body, inside);
+        for (const Param &p : n->params)
+            inside.insert("+" + p.name);
         for (const std::string &name : inside)
-            if (name.rfind("this.", 0) != 0) // a lambda in a constructor does not set the field
+        {
+            if (name[0] == '^')
+                names.insert(name); // a nested lambda writes it, maybe a local of this one
+            else if (name[0] != '+' && name.rfind("this.", 0) != 0 && !inside.count("+" + name))
             {
-                names.insert(name);
-                names.insert(name[0] == '^' ? name : "^" + name);
+                names.insert(name); // "this." is left out: a lambda in a constructor does not set the field
+                names.insert("^" + name);
             }
+        }
     }
     else if (auto *n = std::get_if<SwitchExpr>(&e.node))
     {
@@ -262,6 +269,7 @@ void collectAssigned(const Stmt &s, std::unordered_set<std::string> &names)
 {
     if (auto *n = std::get_if<VarDecl>(&s.node))
     {
+        names.insert("+" + n->name);
         if (n->init)
             collectAssigned(*n->init, names);
     }
@@ -313,12 +321,25 @@ void collectAssigned(const Stmt &s, std::unordered_set<std::string> &names)
     {
         collectAssigned(n->body, names);
         for (const CatchClause &clause : n->handlers)
+        {
+            names.insert("+" + clause.name);
             collectAssigned(clause.body, names);
+        }
         if (n->finallyBody)
             collectAssigned(*n->finallyBody, names);
     }
     else if (auto *n = std::get_if<Block>(&s.node))
         collectAssigned(*n, names);
+}
+
+// The variables of `assigned` that a lambda can change whenever something is called: they are never narrowed.
+std::unordered_set<std::string> writtenByLambdas(const std::unordered_set<std::string> &assigned)
+{
+    std::unordered_set<std::string> result;
+    for (const std::string &name : assigned)
+        if (name[0] == '^')
+            result.insert(name.substr(1));
+    return result;
 }
 
 bool leaves(const Block &block);
@@ -465,7 +486,7 @@ class Analyzer
     int finallyDepth_ = 0;
     std::optional<Type> currentRet_;           // set while checking a function body
     std::unordered_set<std::string> narrowed_; // variables known not to be null at this point
-    std::unordered_set<std::string> lambdaWrites_; // variables some lambda of the module assigns
+    std::unordered_set<std::string> lambdaWrites_; // of the function or the top-level code being checked
     struct InferredReturn // what the `return`s of a lambda with an unknown result type give
     {
         std::optional<Type> type;
@@ -654,7 +675,8 @@ class Analyzer
     {
         const Type *type = find(name);
         const Symbol *symbol = findSymbol(name);
-        if (type && type->nullable && symbol->symbol.empty() && (!isGlobalName(name) || !inFunction_))
+        if (type && type->nullable && symbol->symbol.empty() && (!isGlobalName(name) || !inFunction_) &&
+            !lambdaWrites_.count(name))
             narrowed_.insert(name);
     }
 
@@ -961,10 +983,7 @@ class Analyzer
                     for (const FuncDecl &method : *list)
                         collectAssigned(method.body, assigned);
         }
-        lambdaWrites_.clear();
-        for (const std::string &name : assigned)
-            if (name[0] == '^')
-                lambdaWrites_.insert(name.substr(1));
+        lambdaWrites_ = writtenByLambdas(assigned);
         for (StmtPtr &item : mod.program.items)
             checkStmt(*item);
         for (StmtPtr &item : mod.program.items)
@@ -1751,10 +1770,6 @@ class Analyzer
         finallyDepth_ = savedFinally;
         inFunction_ = savedInFunction;
         inConstructor_ = savedInConstructor;
-        std::unordered_set<std::string> assigned;
-        collectAssigned(e, assigned);
-        for (const std::string &name : assigned)
-            narrowed_.erase(name);
 
         if (failed)
             return Type::Error;
@@ -2066,6 +2081,9 @@ class Analyzer
         }
         auto savedNarrowed = std::move(narrowed_);
         narrowed_.clear();
+        std::unordered_set<std::string> assigned;
+        collectAssigned(n.body, assigned);
+        auto savedWrites = std::exchange(lambdaWrites_, writtenByLambdas(assigned));
         inFunction_ = true;
         scopes_.emplace_back();
         if (self)
@@ -2076,6 +2094,7 @@ class Analyzer
             checkStmt(*stmt);
         scopes_.pop_back();
         narrowed_ = std::move(savedNarrowed);
+        lambdaWrites_ = std::move(savedWrites);
         inFunction_ = false;
         currentRet_.reset();
         typeParams_.clear();
@@ -3006,9 +3025,6 @@ class Analyzer
         Type result = inferCall(n, e);
         if (n.target || (!n.method && !builtins_.count(n.callee)))
             dropNarrowedGlobals(); // the function may have assigned any global
-        if (n.target || !builtins_.count(n.callee))
-            for (const std::string &name : lambdaWrites_) // or have run a lambda, also as a method
-                narrowed_.erase(name);
         return result;
     }
 
