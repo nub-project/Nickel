@@ -12,7 +12,7 @@ file(READ runtime/rt.c NICKEL_RUNTIME_SOURCE)
 file(WRITE ${CMAKE_BINARY_DIR}/generated/runtime_source.inc "R\"NLRT(${NICKEL_RUNTIME_SOURCE})NLRT\"")
 
 add_executable(nickel src/main.cpp src/lexer.cpp src/ast.cpp src/parser.cpp src/sema.cpp src/monomorph.cpp src/codegen.cpp
-  src/toolchain.cpp src/loader.cpp)
+  src/toolchain.cpp src/loader.cpp src/format.cpp src/editorconfig.cpp)
 # The standard library (lib/*.nl) is embedded the same way, one entry per module, imported as "std/<name>".
 file(GLOB NICKEL_STD_FILES CONFIGURE_DEPENDS lib/*.nl)
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${NICKEL_STD_FILES})
@@ -77,6 +77,9 @@ add_test(NAME cli_usage_error
 add_test(NAME cli_excerpts
   COMMAND ${CMAKE_COMMAND} -DNICKEL=$<TARGET_FILE:nickel> -DSRC=${CMAKE_SOURCE_DIR}
     -P ${CMAKE_SOURCE_DIR}/test/cli_excerpts.cmake)
+add_test(NAME cli_format
+  COMMAND ${CMAKE_COMMAND} -DNICKEL=$<TARGET_FILE:nickel> -DSRC=${CMAKE_SOURCE_DIR} -DBIN=${CMAKE_BINARY_DIR}
+    -P ${CMAKE_SOURCE_DIR}/test/cli_format.cmake)
 add_test(NAME cli_build_output
   COMMAND ${CMAKE_COMMAND} -DNICKEL=$<TARGET_FILE:nickel> -DSRC=${CMAKE_SOURCE_DIR} -DBIN=${CMAKE_BINARY_DIR}
     -P ${CMAKE_SOURCE_DIR}/test/cli_build_output.cmake)

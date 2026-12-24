@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -6,6 +7,8 @@
 #include <unordered_map>
 
 #include "codegen.hpp"
+#include "editorconfig.hpp"
+#include "format.hpp"
 #include "lexer.hpp"
 #include "loader.hpp"
 #include "monomorph.hpp"
@@ -13,6 +16,12 @@
 #include "pathutil.hpp"
 #include "sema.hpp"
 #include "toolchain.hpp"
+
+#ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
+#include <windows.h>
+#endif
 
 using Sources = std::unordered_map<std::string, std::string>;
 
@@ -70,6 +79,7 @@ static int report(const std::string &file, const std::vector<Diagnostic> &errors
 static const char *helpText = "Usage: nickel <file.nl> [option]\n"
                               "       nickel <file.nl> -o <exe>\n"
                               "       nickel <file.nl> -- <argument>...\n"
+                              "       nickel format [option] <file-or-folder>...\n"
                               "\n"
                               "  (none)       build, run and delete the executable\n"
                               "  -- <args>    pass the rest of the line to the program\n"
@@ -77,12 +87,164 @@ static const char *helpText = "Usage: nickel <file.nl> [option]\n"
                               "  --check      check names and types\n"
                               "  --emit-ir    print LLVM IR\n"
                               "  -h, --help   print this help\n"
-                              "  -V, --version  print the version\n";
+                              "  -V, --version  print the version\n"
+                              "\n"
+                              "  format <paths>  rewrite .nl files in the standard layout; folders are searched\n"
+                              "    --check    list the files that would change and exit with 1\n"
+                              "    --stdout   print the formatted file instead of rewriting it\n"
+                              "    -          format standard input to standard output\n";
 
 static int usageError(const std::string &reason)
 {
     std::cerr << "nickel: " << reason << "; try nickel --help\n";
     return 2;
+}
+
+static std::vector<Diagnostic> lexicalErrors(const std::vector<Token> &tokens)
+{
+    std::vector<Diagnostic> errors;
+    for (const Token &token : tokens)
+        if (token.kind == TokenKind::Error)
+            errors.push_back({token.line, token.col, token.text, ""});
+    return errors;
+}
+
+static bool readAll(std::istream &in, std::string &text)
+{
+    text.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+    return !in.bad();
+}
+
+struct FormatRun
+{
+    bool check = false;
+    bool toStdout = false;
+    bool plainDiagnostics = false;
+    bool wouldChange = false;
+    bool failed = false;
+
+    void file(const std::string &name, const std::filesystem::path &path, bool standardInput)
+    {
+        std::string source;
+        std::ifstream in;
+        if (!standardInput)
+            in.open(path, std::ios::binary);
+        if ((!standardInput && !in) || !readAll(standardInput ? std::cin : in, source))
+        {
+            std::cerr << "Cannot open " << name << "\n";
+            failed = true;
+            return;
+        }
+        in.close();
+
+        std::vector<Token> tokens = tokenize(source);
+        std::vector<Diagnostic> errors = lexicalErrors(tokens);
+        if (errors.empty())
+            errors = parse(tokens).errors;
+        if (!errors.empty())
+        {
+            Sources sources{{name, source}};
+            report(name, errors, plainDiagnostics ? nullptr : &sources);
+            failed = true;
+            return;
+        }
+
+        std::string result = format(source, editorConfigOptions(path));
+        if (check)
+        {
+            if (result != source)
+            {
+                std::cout << name << '\n';
+                wouldChange = true;
+            }
+        }
+        else if (toStdout)
+            std::cout << result;
+        else if (result != source)
+        {
+            std::ofstream out(path, std::ios::binary);
+            out << result;
+            out.close();
+            if (!out)
+            {
+                std::cerr << "Cannot write " << name << "\n";
+                failed = true;
+            }
+        }
+    }
+};
+
+static std::vector<std::filesystem::path> sourceFiles(const std::filesystem::path &folder)
+{
+    std::vector<std::filesystem::path> files;
+    for (const auto &entry : std::filesystem::recursive_directory_iterator(
+             folder, std::filesystem::directory_options::skip_permission_denied))
+        if (entry.is_regular_file() && entry.path().extension() == ".nl")
+            files.push_back(entry.path());
+    std::sort(files.begin(), files.end());
+    return files;
+}
+
+// `args` starts with the program name and "format".
+static int runFormat(const std::vector<std::string> &args)
+{
+    FormatRun run;
+    std::vector<std::string> paths;
+    for (size_t i = 2; i < args.size(); ++i)
+    {
+        const std::string &arg = args[i];
+        if (arg == "-h" || arg == "--help")
+        {
+            std::cout << helpText;
+            return 0;
+        }
+        if (arg == "--check")
+            run.check = true;
+        else if (arg == "--stdout")
+            run.toStdout = true;
+        else if (arg == "--plain-diagnostics")
+            run.plainDiagnostics = true;
+        else if (arg.size() > 1 && arg[0] == '-')
+            return usageError("unknown option " + arg);
+        else
+            paths.push_back(arg);
+    }
+    if (paths.empty())
+        return usageError("no input file");
+    if (run.check && run.toStdout)
+        return usageError("only one option can be used");
+
+    bool standardInput = std::find(paths.begin(), paths.end(), "-") != paths.end();
+    if (standardInput && paths.size() > 1)
+        return usageError("- cannot be used with other paths");
+    if (run.toStdout && (paths.size() > 1 || std::filesystem::is_directory(pathFromUtf8(paths[0]))))
+        return usageError("--stdout needs exactly one file");
+    for (const std::string &path : paths)
+        if (path != "-" && !std::filesystem::exists(pathFromUtf8(path)))
+            return usageError("no such file or folder " + path);
+
+#ifdef _WIN32
+    // Text mode would change the line endings that the formatter chose.
+    if (standardInput)
+        _setmode(_fileno(stdin), _O_BINARY);
+    if (standardInput || run.toStdout)
+        _setmode(_fileno(stdout), _O_BINARY);
+#endif
+    run.toStdout |= standardInput;
+
+    if (standardInput)
+        run.file("-", "stdin.nl", true); // .editorconfig applies as to a file in the current folder
+    else
+        for (const std::string &path : paths)
+        {
+            std::filesystem::path given = pathFromUtf8(path);
+            if (!std::filesystem::is_directory(given))
+                run.file(path, given, false);
+            else
+                for (const std::filesystem::path &file : sourceFiles(given))
+                    run.file(genericUtf8Of(file), file, false);
+        }
+    return run.failed || run.wouldChange ? 1 : 0;
 }
 
 struct Options
@@ -154,8 +316,6 @@ static int parseArguments(const std::vector<std::string> &args, Options &options
 }
 
 #ifdef _WIN32
-#include <windows.h>
-
 // The narrow argv is in the ANSI code page, which cannot hold Cyrillic; ask for the UTF-16 command line instead.
 static std::vector<std::string> commandLine()
 {
@@ -189,6 +349,8 @@ int main(int argc, char *argv[])
 #else
     std::vector<std::string> args = commandLine(argc, argv);
 #endif
+    if (args.size() > 1 && args[1] == "format")
+        return runFormat(args);
     Options options;
     int status = parseArguments(args, options);
     if (status >= 0)
@@ -210,14 +372,10 @@ int main(int argc, char *argv[])
         Sources sources{{path, source}};
         const Sources *excerpts = options.plainDiagnostics ? nullptr : &sources;
         std::vector<Token> tokens = tokenize(source);
-        std::vector<Diagnostic> lexErrors;
-        for (const Token &token : tokens)
-        {
-            if (flag == "--dump-tokens")
+        if (flag == "--dump-tokens")
+            for (const Token &token : tokens)
                 std::cout << token.line << ':' << token.col << ' ' << kindName(token.kind) << ' ' << token.text << '\n';
-            if (token.kind == TokenKind::Error)
-                lexErrors.push_back({token.line, token.col, token.text, ""});
-        }
+        std::vector<Diagnostic> lexErrors = lexicalErrors(tokens);
         if (!lexErrors.empty())
             return report(path, lexErrors, excerpts);
         if (flag == "--dump-tokens")
