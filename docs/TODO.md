@@ -149,7 +149,7 @@ Releases 0.9.0 to 1.0.0. Behaviour of each feature is in docs/SPEC.md, hard deci
 
 ## feat: Unicode text
 
-- [ ] feat: add unicode escapes in strings and chars and byteLen
+- [x] feat: add unicode escapes in strings and chars and byteLen
   - Do: `"\u{044F}"` and `'\u{1F600}'` in the lexer (one to six hex digits, valid scalar values only, error otherwise, also inside template literals), and the built-in `byteLen(s)` (bytes of the UTF-8 text) in the form `len` has. Tests `tokens_unicode_escapes`, `run_unicode_escapes`.
   - Done when: `"\u{41}\u{44f}".len()` is 2 and `byteLen` of it is 3.
   - Check: `cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build -R run_unicode_escapes --no-tests=error`

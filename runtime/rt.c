@@ -537,6 +537,11 @@ int64_t nl_str_len(const char *text)
     return char_count(text);
 }
 
+int64_t nl_str_byte_len(const char *text)
+{
+    return (int64_t)strlen(text);
+}
+
 char *nl_substring(const char *text, int64_t start, int64_t count)
 {
     int64_t length = char_count(text);

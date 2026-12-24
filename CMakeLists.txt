@@ -224,6 +224,8 @@ add_golden_test(run_error_objects test/run/error_objects.nl "" test/run/error_ob
 add_golden_test(check_catch test/sema/errors_catch.nl --check test/golden/sema_catch.check)
 add_golden_test(run_modules_cyrillic_paths "test/modules/кирилиця/main.nl" "" "test/modules/кирилиця/main.expected")
 add_golden_test(run_text test/run/text.nl "" test/run/text.expected)
+add_golden_test(run_unicode_escapes test/run/unicode_escapes.nl "" test/run/unicode_escapes.expected)
+add_golden_test(check_byte_len test/sema/byte_len.nl --check test/golden/check_byte_len.check)
 add_golden_test(run_gc test/run/gc.nl "" test/run/gc.expected)
 add_golden_test(run_function_values test/run/function_values.nl "" test/run/function_values.expected)
 add_golden_test(run_closures test/run/closures.nl "" test/run/closures.expected)
@@ -231,7 +233,7 @@ add_golden_test(check_closures_errors test/sema/closures_errors.nl --check test/
 add_golden_test(run_modules_function_values test/modules/function_values/main.nl "" test/modules/function_values/main.expected)
 
 # The same programs again with a collection before every allocation, which exposes any value the collector forgets.
-foreach(name gc arrays classes inheritance text error_objects try_catch nullable structs structs_inline switch_expr static_members abstract_final constructors_overload interfaces_extend wrapping primitive_methods generic_functions generic_types bounds builtin_interfaces core_library list_sort map set function_values closures list_function_methods)
+foreach(name gc arrays classes inheritance text error_objects try_catch nullable structs structs_inline switch_expr static_members abstract_final constructors_overload interfaces_extend wrapping primitive_methods generic_functions generic_types bounds builtin_interfaces core_library list_sort map set function_values closures list_function_methods unicode_escapes)
   add_golden_test(stress_${name} test/run/${name}.nl "" test/run/${name}.expected)
   set_tests_properties(stress_${name} PROPERTIES ENVIRONMENT NL_GC_STRESS=1)
 endforeach()

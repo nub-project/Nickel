@@ -32,6 +32,7 @@ declare i64 @nl_float_cmp(double, double)
 declare i64 @nl_float_hash(double)
 declare ptr @nl_str_concat(ptr, ptr)
 declare i64 @nl_str_len(ptr)
+declare i64 @nl_str_byte_len(ptr)
 declare ptr @nl_substring(ptr, i64, i64)
 declare i64 @nl_index_of(ptr, ptr)
 declare ptr @nl_repeat(ptr, i64)
@@ -1949,6 +1950,12 @@ class Generator
             return genCommonMethod(n);
         if (n.method && n.args[0]->type == Type::Int)
             return genIntMethod(n);
+        if (n.method && n.callee == "byteLen")
+        {
+            std::string receiver = genExpr(*n.args[0]);
+            auto body = [&] { return emit("call i64 @nl_str_byte_len(ptr " + receiver + ")"); };
+            return n.optional ? optionalChain(receiver, Type::Int, body) : body();
+        }
         if (n.callee == "print")
             return genPrint(n);
         if (n.callee == "toString")
