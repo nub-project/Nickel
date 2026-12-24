@@ -86,6 +86,7 @@ std::string llvmType(Type type)
     case TypeKind::Array:
     case TypeKind::List:
     case TypeKind::Class:
+    case TypeKind::Function:
     case TypeKind::Null:
         return "ptr";
     default:
@@ -176,6 +177,7 @@ std::string zeroValue(Type type, const std::string &emptyString)
     case TypeKind::String:
         return emptyString;
     case TypeKind::Class:
+    case TypeKind::Function:
     case TypeKind::Null:
         return "null";
     case TypeKind::Struct:
@@ -443,6 +445,7 @@ class Generator
     std::string functions_;
     std::unordered_map<std::string, int> zeroConstructors_;
     std::unordered_set<std::string> zeroStructs_;
+    std::unordered_set<std::string> functionValues_; // functions whose static block has been emitted
     int globalInits_ = 0;
 
     std::string temp() { return "%t" + std::to_string(fn_->temps++); }
@@ -1583,8 +1586,58 @@ class Generator
         startBlock(ok);
     }
 
+    // The value of a named function: a static block [code pointer]. The code is a thunk, because a call of a value
+    // passes the block first and a named function takes no such argument.
+    std::string functionValue(const std::string &symbol)
+    {
+        std::string block = "@nl." + symbol + "$value";
+        if (!functionValues_.insert(symbol).second)
+            return block;
+        const FuncDecl &target = *functions_by_symbol_.at(symbol);
+        std::string thunk = "@nl." + symbol + "$thunk";
+        std::string params = "ptr %self", args;
+        for (size_t i = 0; i < target.params.size(); ++i)
+        {
+            std::string param = llvmType(target.params[i].type) + " %a" + std::to_string(i);
+            params += ", " + param;
+            args += (i ? ", " : "") + param;
+        }
+        std::string ret = llvmType(target.ret);
+        std::string call =
+            "call " + ret + (target.isExtern ? " @" + target.name : " @nl." + symbol) + "(" + args + ")";
+        std::string body = target.ret == Type::Void ? "  " + call + "\n  ret void\n"
+                                                    : "  %r = " + call + "\n  ret " + ret + " %r\n";
+        functions_ += "define " + ret + " " + thunk + "(" + params + ") {\nentry:\n" + body + "}\n\n";
+        globals_ += block + " = private constant [1 x ptr] [ptr " + thunk + "]\n";
+        return block;
+    }
+
+    std::string genValueCall(const Call &n)
+    {
+        const Type &callee = n.target->type;
+        std::string block = genExpr(*n.target);
+        checkObject(block); // a field is still null when a constructor calls it before assigning it
+        std::string args = "ptr " + block;
+        for (size_t i = 0; i < n.args.size(); ++i)
+        {
+            const Type &paramType = callee.args[i];
+            args += ", " + llvmType(paramType) + " " + convert(genExpr(*n.args[i]), n.args[i]->type, paramType);
+        }
+        std::string code = emit("load ptr, ptr " + block);
+        std::string call = "call " + llvmType(*callee.elem) + " " + code + "(" + args + ")";
+        if (*callee.elem == Type::Void)
+        {
+            line(call);
+            checkError();
+            return "";
+        }
+        return emitChecked(call);
+    }
+
     std::string val(const Ident &n, const Expr &e)
     {
+        if (n.isFunction)
+            return functionValue(n.symbol);
         if (!n.symbol.empty())
         {
             checkGlobalReady("@nl." + n.symbol, n.name);
@@ -1804,6 +1857,8 @@ class Generator
 
     std::string val(const Call &n, const Expr &e)
     {
+        if (n.target)
+            return genValueCall(n);
         if (n.method && (n.args[0]->type.kind == TypeKind::Class || n.args[0]->type.kind == TypeKind::Struct))
             return genMethodCall(n, e);
         if (n.method && isCommonMethod(n.callee) && isPrimitiveLike(n.args[0]->type))
