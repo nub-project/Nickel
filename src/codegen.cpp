@@ -49,6 +49,7 @@ declare ptr @nl_to_lower(ptr)
 @nl_class_names = external global ptr
 declare void @nl_uncaught()
 @nl_stack_limit = external global i64
+declare void @nl_args_init(i32, ptr)
 declare void @nl_gc_init(ptr, ptr, i64)
 declare void @nl_gc()
 declare i64 @nl_memory_used()
@@ -412,7 +413,8 @@ class Generator
             roots += std::string(roots.empty() ? "" : ", ") + "ptr " + name;
         globals_ +=
             "@nl.roots = private constant [" + std::to_string(pointerGlobals_.size()) + " x ptr] [" + roots + "]\n";
-        globalInit_ = "  %frame = call ptr @llvm.frameaddress.p0(i32 0)\n  call void @nl_gc_init(ptr %frame, ptr "
+        globalInit_ = "  call void @nl_args_init(i32 %argc, ptr %argv)\n"
+                      "  %frame = call ptr @llvm.frameaddress.p0(i32 0)\n  call void @nl_gc_init(ptr %frame, ptr "
                       "@nl.roots, i64 " +
                       std::to_string(pointerGlobals_.size()) + ")\n" + globalInit_;
         if (mainFn.propagates)
@@ -420,7 +422,7 @@ class Generator
 
         std::ostringstream out;
         out << header << strings_ << "\n" << globals_ << "\n" << functions_ << dispatchTables();
-        out << "define i32 @main() {\nentry:\n" << mainFn.allocas << globalInit_ << mainFn.body << "}\n";
+        out << "define i32 @main(i32 %argc, ptr %argv) {\nentry:\n" << mainFn.allocas << globalInit_ << mainFn.body << "}\n";
         return out.str();
     }
 
