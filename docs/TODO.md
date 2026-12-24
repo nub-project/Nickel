@@ -143,7 +143,7 @@ Releases 0.9.0 to 1.0.0. Behaviour of each feature is in docs/SPEC.md, hard deci
 
 ## chore: release 0.10.0
 
-- [ ] chore: release 0.10.0
+- [x] chore: release 0.10.0
   - Do: Set `VERSION` to 0.10.0, update docs/ROADMAP.md and docs/grammar.txt, add a short lambda example to README.md, run the whole suite and fix what fails.
   - Done when: the full suite passes and `nickel --version` prints `nickel 0.10.0`.
 
