@@ -165,3 +165,45 @@ class Map<K extends Hashable<K>, V>
         }
     }
 }
+
+class Set<T extends Hashable<T>>
+{
+    private Map<T, bool> table;
+
+    public constructor()
+    {
+        this.table = new Map<T, bool>();
+    }
+
+    public func add(T item) -> bool
+    {
+        if (this.table.has(item)) { return false; }
+        this.table.put(item, true);
+        return true;
+    }
+
+    public func has(T item) -> bool
+    {
+        return this.table.has(item);
+    }
+
+    public func remove(T item) -> bool
+    {
+        return this.table.remove(item);
+    }
+
+    public func len() -> int
+    {
+        return this.table.len();
+    }
+
+    public func clear() -> void
+    {
+        this.table.clear();
+    }
+
+    public func items() -> T[]
+    {
+        return this.table.keys();
+    }
+}
