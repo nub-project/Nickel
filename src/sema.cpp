@@ -463,6 +463,7 @@ class Analyzer
     std::unordered_map<std::string, std::string> visibleFuncs_;       // name in this file -> program-wide name
     std::unordered_map<std::string, std::string> visibleClasses_;     // likewise
     std::unordered_map<std::string, std::string> visibleEnums_;       // likewise
+    std::unordered_set<std::string> testNames_;                       // the test blocks of the module
     std::unordered_map<std::string, std::vector<std::string>> enums_; // program-wide name -> value names
     std::vector<std::unordered_map<std::string, Export>> exports_;    // per module, by name
     std::vector<std::unordered_map<std::string, Symbol>> scopes_;
@@ -955,6 +956,7 @@ class Analyzer
         visibleFuncs_.clear();
         visibleClasses_.clear();
         visibleEnums_.clear();
+        testNames_.clear();
         visibleClasses_ = coreClasses_;
         for (const std::string &name : builtins_)
             visibleFuncs_[name[0] == '$' ? name.substr(1) : name] = name;
@@ -1507,6 +1509,12 @@ class Analyzer
 
     void declareFunction(FuncDecl &func, const Stmt &at)
     {
+        if (func.testName)
+        {
+            if (!testNames_.insert(*func.testName).second)
+                error(at, "test \"" + *func.testName + "\" is already declared");
+            return;
+        }
         if ((funcTaken(func.name) && !(inCore_ && builtins_.count(func.name))) ||
             classTaken(func.name) || scopes_[0].count(func.name))
         {

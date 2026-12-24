@@ -1,0 +1,1 @@
+test/modules/test_blocks/ordinary.nl:3:1: error: test blocks are only allowed in files named *.test.nl

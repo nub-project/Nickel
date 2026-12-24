@@ -88,6 +88,15 @@ add_test(NAME cli_build_output
     -P ${CMAKE_SOURCE_DIR}/test/cli_build_output.cmake)
 
 add_golden_test(ast_test_blocks test/modules/test_blocks/valid.test.nl --dump-ast test/modules/test_blocks/valid.ast)
+add_golden_test(check_test_blocks test/modules/test_blocks/valid.test.nl --check test/modules/test_blocks/valid.check)
+add_golden_test(check_test_blocks_plain_names test/modules/test_blocks/plain_names.nl --check test/modules/test_blocks/plain_names.check)
+add_golden_test(check_test_blocks_ordinary_file test/modules/test_blocks/ordinary.nl --check test/modules/test_blocks/ordinary_file.check)
+add_golden_test(check_test_blocks_imported_file test/modules/test_blocks/ordinary_import.nl --check test/modules/test_blocks/imported_file.check)
+add_golden_test(check_test_blocks_duplicate test/modules/test_blocks/duplicate.test.nl --check test/modules/test_blocks/duplicate.check)
+add_golden_test(check_test_blocks_name test/modules/test_blocks/name.test.nl --check test/modules/test_blocks/name.check)
+add_golden_test(check_test_blocks_body test/modules/test_blocks/body.test.nl --check test/modules/test_blocks/body.check)
+add_golden_test(check_test_blocks_import test/modules/test_blocks/import.nl --check test/modules/test_blocks/import.check)
+add_golden_test(check_test_blocks_run test/modules/test_blocks/valid.test.nl "" test/modules/test_blocks/run.check)
 
 foreach(name mainTest subTest_1 subTest_2 subTest_3 subTest_4)
   add_golden_test(tokens_${name} test/${name}.nl --dump-tokens test/golden/${name}.tokens)

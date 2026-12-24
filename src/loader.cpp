@@ -100,6 +100,11 @@ class Loader
             fail(file, at.line, at.col, "a library cannot import files by path");
             return false;
         }
+        if (isTestFile(specifier))
+        {
+            fail(file, at.line, at.col, "'" + specifier + "' is a test file and cannot be imported");
+            return false;
+        }
         fs::path path = (fromDir / pathFromUtf8(specifier)).lexically_normal();
         if (!readFile(path, out.source))
         {
@@ -139,6 +144,8 @@ class Loader
 
         for (StmtPtr &item : program.items)
         {
+            if (auto *func = std::get_if<FuncDecl>(&item->node); func && func->testName && !isTestFile(display))
+                fail(display, item->line, item->col, "test blocks are only allowed in files named *.test.nl");
             if (auto *import = std::get_if<ImportDecl>(&item->node))
                 import->module = loadImport(*import, *item, dir, fromStd, display);
             else if (!isMain && !isDeclaration(*item))

@@ -358,6 +358,8 @@ int main(int argc, char *argv[])
     const std::string &path = options.path;
     const std::string &flag = options.flag;
     bool toFile = !options.output.empty();
+    if (flag.empty() && isTestFile(path))
+        return usageError(path + " is a test file, run it with 'nickel test " + path + "'");
 
     if (flag == "--dump-tokens" || flag == "--dump-ast")
     {

@@ -1,0 +1,1 @@
+test/modules/test_blocks/import.nl:1:1: error: './valid.test.nl' is a test file and cannot be imported

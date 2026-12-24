@@ -1,0 +1,1 @@
+test/modules/test_blocks/with_block.nl:5:3: error: test blocks are only allowed in files named *.test.nl
