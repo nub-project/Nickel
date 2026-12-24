@@ -393,7 +393,7 @@ class Generator
         return structSlots[name] = total;
     }
 
-    std::string run()
+    std::string run(const TestRun *tests)
     {
         Fn mainFn;
         fn_ = &mainFn;
@@ -406,6 +406,8 @@ class Generator
             for (const StmtPtr &item : mod.program.items)
                 genStmt(*item);
         }
+        if (tests)
+            genTests(*tests);
         terminate("ret i32 0");
         std::string names;
         for (size_t t = 0; t < classesByTag_.size(); ++t)
@@ -1481,6 +1483,71 @@ class Generator
         return out;
     }
 
+    void genTests(const TestRun &tests)
+    {
+        globals_ += "declare void @nl_test_result(ptr, ptr, ptr)\n";
+        fn_->allocas += "  %test.message = alloca ptr\n";
+        std::string results = stringConstant(tests.resultsPath);
+        for (const FuncDecl *test : tests.blocks)
+        {
+            line("call void @nl." + test->name + "()");
+            std::string message = takeErrorMessage();
+            line("call void @nl_test_result(ptr " + results + ", ptr " + stringConstant(*test->testName) + ", ptr " +
+                 message + ")");
+        }
+    }
+
+    // Clears the pending error and gives its text, or null when there is none. A thrown object is described by its
+    // `message` field, else by its toString(), else by the name of its class.
+    std::string takeErrorMessage()
+    {
+        std::string error = emit("load ptr, ptr @nl_error");
+        std::string tag = emit("load i64, ptr @nl_error_tag");
+        line("store ptr null, ptr @nl_error");
+        line("store ptr " + error + ", ptr %test.message");
+        std::string isObject = emit("and i1 " + emit("icmp ne ptr " + error + ", null") + ", " +
+                                    emit("icmp sge i64 " + tag + ", 0"));
+        std::string objects = label("test.object"), done = label("test.message");
+        terminate("br i1 " + isObject + ", label %" + objects + ", label %" + done);
+
+        std::vector<std::pair<size_t, std::string>> cases;
+        for (size_t t = 0; t < classesByTag_.size(); ++t)
+        {
+            const ClassDecl &decl = *classes_.at(classesByTag_[t]).decl;
+            if (!decl.isInterface && !decl.isStruct && !decl.isAbstract)
+                cases.push_back({t, label("test.class")});
+        }
+        std::string table;
+        for (const auto &[t, name] : cases)
+            table += " i64 " + std::to_string(t) + ", label %" + name;
+        startBlock(objects);
+        terminate("switch i64 " + tag + ", label %" + done + " [" + table + " ]");
+        for (const auto &[t, name] : cases)
+        {
+            startBlock(name);
+            line("store ptr " + objectMessage(classesByTag_[t], error) + ", ptr %test.message");
+            terminate("br label %" + done);
+        }
+        startBlock(done);
+        return emit("load ptr, ptr %test.message");
+    }
+
+    std::string objectMessage(const std::string &className, const std::string &object)
+    {
+        for (const Param *field : allFields(className))
+            if (field->name == "message" && field->type == Type::String)
+                return emit("load ptr, ptr " + emit("getelementptr i8, ptr " + object + ", i64 " +
+                                                    std::to_string(fieldOffset(className, "message"))));
+        std::string uncaught = stringConstant("uncaught " + className.substr(className.rfind('.') + 1));
+        MethodRef method = findMethod(className, "toString");
+        if (!method.decl || method.decl->isStatic || !method.decl->params.empty() || method.decl->ret != Type::String)
+            return uncaught;
+        std::string text = emit("call ptr @nl." + method.owner + ".toString(ptr " + object + ")");
+        std::string raised = emit("icmp ne ptr " + emit("load ptr, ptr @nl_error") + ", null");
+        line("store ptr null, ptr @nl_error");
+        return emit("select i1 " + raised + ", ptr " + uncaught + ", ptr " + text);
+    }
+
     void checkObject(const std::string &object)
     {
         std::string isNull = emit("icmp eq ptr " + object + ", null");
@@ -2201,9 +2268,9 @@ class Generator
 
 } // namespace
 
-std::string generate(const Project &project)
+std::string generate(const Project &project, const TestRun *tests)
 {
-    std::string ir = Generator(project).run();
+    std::string ir = Generator(project).run(tests);
     // Identifiers may be Cyrillic; LLVM names allow only ASCII, so each such byte becomes _xHH.
     std::string safe;
     for (unsigned char c : ir)

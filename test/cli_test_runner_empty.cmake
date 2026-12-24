@@ -1,0 +1,16 @@
+set(dir ${BIN}/cli_test_runner_empty)
+file(REMOVE_RECURSE ${dir})
+file(MAKE_DIRECTORY ${dir}/empty)
+file(WRITE ${dir}/blocks/none.test.nl "func helper() {}\n")
+
+foreach(args "empty" "blocks" "blocks/none.test.nl" "")
+  set(where ${dir})
+  if(args STREQUAL "")
+    set(where ${dir}/empty)
+  endif()
+  execute_process(COMMAND ${NICKEL} test ${args} WORKING_DIRECTORY ${where} RESULT_VARIABLE code
+    OUTPUT_VARIABLE out ERROR_VARIABLE err)
+  if(NOT code EQUAL 0 OR NOT out MATCHES "^0 passed, 0 failed\r?\n$")
+    message(FATAL_ERROR "test ${args}: exit code ${code}: ${out}${err}")
+  endif()
+endforeach()

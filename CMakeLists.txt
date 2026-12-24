@@ -80,6 +80,13 @@ add_test(NAME cli_excerpts
 add_test(NAME cli_format
   COMMAND ${CMAKE_COMMAND} -DNICKEL=$<TARGET_FILE:nickel> -DSRC=${CMAKE_SOURCE_DIR} -DBIN=${CMAKE_BINARY_DIR}
     -P ${CMAKE_SOURCE_DIR}/test/cli_format.cmake)
+add_test(NAME cli_test_runner
+  COMMAND ${CMAKE_COMMAND} -DNICKEL=$<TARGET_FILE:nickel> -DSRC=${CMAKE_SOURCE_DIR}
+    -P ${CMAKE_SOURCE_DIR}/test/cli_test_runner.cmake)
+add_test(NAME cli_test_runner_empty
+  COMMAND ${CMAKE_COMMAND} -DNICKEL=$<TARGET_FILE:nickel> -DBIN=${CMAKE_BINARY_DIR}
+    -P ${CMAKE_SOURCE_DIR}/test/cli_test_runner_empty.cmake)
+add_golden_test(run_test_blocks_ignored test/modules/test_ignored/main.nl "" test/modules/test_ignored/run.expected)
 add_test(NAME format_roundtrip
   COMMAND ${CMAKE_COMMAND} -DNICKEL=$<TARGET_FILE:nickel> -DSRC=${CMAKE_SOURCE_DIR} -DBIN=${CMAKE_BINARY_DIR}
     -P ${CMAKE_SOURCE_DIR}/test/format_roundtrip.cmake)

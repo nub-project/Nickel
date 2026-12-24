@@ -80,6 +80,7 @@ static const char *helpText = "Usage: nickel <file.nl> [option]\n"
                               "       nickel <file.nl> -o <exe>\n"
                               "       nickel <file.nl> -- <argument>...\n"
                               "       nickel format [option] <file-or-folder>...\n"
+                              "       nickel test [option] [<file-or-folder>...]\n"
                               "\n"
                               "  (none)       build, run and delete the executable\n"
                               "  -- <args>    pass the rest of the line to the program\n"
@@ -92,7 +93,11 @@ static const char *helpText = "Usage: nickel <file.nl> [option]\n"
                               "  format <paths>  rewrite .nl files in the standard layout; folders are searched\n"
                               "    --check    list the files that would change and exit with 1\n"
                               "    --stdout   print the formatted file instead of rewriting it\n"
-                              "    -          format standard input to standard output\n";
+                              "    -          format standard input to standard output\n"
+                              "\n"
+                              "  test [<paths>]  run the tests of *.test.nl files; folders are searched,\n"
+                              "                  the current one when no path is given\n"
+                              "    --filter <text>  run only the tests whose name contains the text\n";
 
 static int usageError(const std::string &reason)
 {
@@ -247,6 +252,132 @@ static int runFormat(const std::vector<std::string> &args)
     return run.failed || run.wouldChange ? 1 : 0;
 }
 
+// Loads and checks a program. On failure the diagnostics are already printed.
+static bool compileFront(const std::string &path, bool plainDiagnostics, Project &project)
+{
+    LoadResult loaded = loadProject(path);
+    std::vector<Diagnostic> errors = std::move(loaded.errors);
+    if (errors.empty())
+        errors = analyze(loaded.project);
+    if (errors.empty())
+        errors = monomorphize(loaded.project);
+    if (!errors.empty())
+    {
+        report(path, errors, plainDiagnostics ? nullptr : &loaded.sources);
+        return false;
+    }
+    project = std::move(loaded.project);
+    return true;
+}
+
+struct TestCount
+{
+    int passed = 0;
+    int failed = 0;
+
+    void file(const std::string &path, const std::string &filter, bool plainDiagnostics)
+    {
+        Project project;
+        if (!compileFront(path, plainDiagnostics, project))
+            return fail(path, "does not compile");
+
+        TestRun run;
+        for (const Module &mod : project.modules)
+            if (mod.isMain)
+                for (const StmtPtr &item : mod.program.items)
+                    if (auto *func = std::get_if<FuncDecl>(&item->node);
+                        func && func->testName && func->testName->find(filter) != std::string::npos)
+                        run.blocks.push_back(func);
+        if (run.blocks.empty())
+            return;
+
+        std::filesystem::path exe = temporaryExecutable(utf8Of(pathFromUtf8(path).stem()));
+        std::filesystem::path results = exe;
+        results += ".results";
+        run.resultsPath = utf8Of(results);
+        std::error_code ignored;
+        std::filesystem::remove(results, ignored);
+        if (!buildExecutable(generate(project, &run), exe))
+            return fail(path, "cannot be built");
+        std::cout.flush();
+        runExecutable(exe, {});
+
+        std::string marks;
+        std::ifstream in(results, std::ios::binary);
+        if (in)
+            readAll(in, marks);
+        in.close();
+        std::filesystem::remove(exe, ignored);
+        std::filesystem::remove(results, ignored);
+        passed += static_cast<int>(std::count(marks.begin(), marks.end(), 'P'));
+        failed += static_cast<int>(std::count(marks.begin(), marks.end(), 'F'));
+        // A crash or exit() leaves the test that was running without a result.
+        if (marks.size() < run.blocks.size())
+            fail(*run.blocks[marks.size()]->testName, "the program ended before the test finished");
+    }
+
+    void fail(const std::string &name, const std::string &message)
+    {
+        std::cout << "FAIL " << name << ": " << message << '\n';
+        ++failed;
+    }
+};
+
+// `args` starts with the program name and "test".
+static int runTests(const std::vector<std::string> &args)
+{
+    std::string filter;
+    bool plainDiagnostics = false;
+    std::vector<std::string> paths;
+    for (size_t i = 2; i < args.size(); ++i)
+    {
+        const std::string &arg = args[i];
+        if (arg == "-h" || arg == "--help")
+        {
+            std::cout << helpText;
+            return 0;
+        }
+        if (arg == "--filter")
+        {
+            if (i + 1 >= args.size())
+                return usageError("--filter needs a text");
+            filter = args[++i];
+        }
+        else if (arg == "--plain-diagnostics")
+            plainDiagnostics = true;
+        else if (arg.size() > 1 && arg[0] == '-')
+            return usageError("unknown option " + arg);
+        else
+            paths.push_back(arg);
+    }
+    if (paths.empty())
+        paths.push_back(".");
+
+    std::vector<std::string> files;
+    for (const std::string &path : paths)
+    {
+        std::filesystem::path given = pathFromUtf8(path);
+        if (std::filesystem::is_directory(given))
+        {
+            for (const std::filesystem::path &file : sourceFiles(given))
+                if (isTestFile(utf8Of(file)))
+                    files.push_back(genericUtf8Of(file));
+        }
+        else if (!std::filesystem::exists(given))
+            return usageError("no such file or folder " + path);
+        else if (!isTestFile(path))
+            return usageError(path + " is not a test file (*.test.nl)");
+        else
+            files.push_back(path);
+    }
+
+    TestCount count;
+    for (const std::string &file : files)
+        count.file(file, filter, plainDiagnostics);
+    std::cout << count.passed << " passed, " << count.failed << " failed\n";
+    return count.failed ? 1 : 0;
+}
+
 struct Options
 {
     std::string path;
@@ -351,6 +482,8 @@ int main(int argc, char *argv[])
 #endif
     if (args.size() > 1 && args[1] == "format")
         return runFormat(args);
+    if (args.size() > 1 && args[1] == "test")
+        return runTests(args);
     Options options;
     int status = parseArguments(args, options);
     if (status >= 0)
@@ -390,20 +523,13 @@ int main(int argc, char *argv[])
         return 0;
     }
 
-    LoadResult loaded = loadProject(path);
-    const Sources *excerpts = options.plainDiagnostics ? nullptr : &loaded.sources;
-    if (!loaded.errors.empty())
-        return report(path, loaded.errors, excerpts);
-    std::vector<Diagnostic> semaErrors = analyze(loaded.project);
-    if (!semaErrors.empty())
-        return report(path, semaErrors, excerpts);
-    semaErrors = monomorphize(loaded.project);
-    if (!semaErrors.empty())
-        return report(path, semaErrors, excerpts);
+    Project project;
+    if (!compileFront(path, options.plainDiagnostics, project))
+        return 1;
     if (flag == "--check")
         return 0;
 
-    std::string ir = generate(loaded.project);
+    std::string ir = generate(project);
     if (flag == "--emit-ir")
     {
         std::cout << ir;

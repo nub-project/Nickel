@@ -1,0 +1,3 @@
+func unused() {
+    this.wouldFail();
+}
