@@ -220,3 +220,21 @@ var scaled = (int n) => () => n * 10;
 var four = scaled(4);
 gc();
 print(four());
+
+class Tally { public int hits; }
+
+func watch() -> func() -> string {
+    Tally tally = Tally { hits: 1 };
+    Tally first = tally;
+    var change = () => {
+        tally.hits += 5;
+        tally = Tally { hits: 100 };
+    };
+    var read = () => `${tally.hits} ${first.hits}`;
+    change();
+    return read;
+}
+
+var watched = watch();
+gc();
+print(watched());
