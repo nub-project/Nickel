@@ -131,7 +131,8 @@ Constants, classes and modules
   - print, toString and ${ } write an object through its own public func toString() -> string; without one it is an
     error. A T? prints as null when it is null.
   - An enum is a list of names; Color.Red is a value of type Color. Values can be compared with == and != and printed
-    by name, nothing else (no numbers, no <, no arrays printed). An enum variable starts as its first name.
+    by name, and have the common methods (compareTo, equals, hashCode, toString). There are no numbers and no <, and
+    arrays of them are not printed. An enum variable starts as its first name.
   - switch compares one value with the expressions of each case from the top and runs the first case that is equal; the
     value is evaluated once. It works on int, char, string, bool and enums, and a case may be any expression of that
     type. There is no fall-through: only the chosen block runs. A switch on an enum without 'default' must name every
@@ -212,15 +213,15 @@ Generics
   - Instantiations that nest more than 32 deep are an error.
 
 Core library
-  - Built into every program, with no import. A user's class, interface or function with the name of a core class or
+  - Built into every program, with no import. A user's declaration with the name of a core class or
     interface hides it. The list methods are not names of their own, so a user's func sort does not affect xs.sort().
   - interface Comparable<T> { compareTo(T other) -> int }, interface Hashable<T> { hashCode() -> int,
     equals(T other) -> bool } and interface Stringable { toString() -> string }. int, float, bool, char, string and enums
     satisfy all three; classes and structs write implements.
   - Arrays and lists: xs.contains(x) and xs.indexOf(x) (-1 if absent) use ==, so classes compare by identity. xs.sort()
     sorts in place and is stable; the elements must be Comparable.
-  - new Map<K, V>(), with K Hashable: put(key, value), get(key) -> V?, has(key), remove(key) -> bool, len(), clear(),
+  - new Map<K, V>(), with K Hashable: put(key, value), get(key) -> V?, has(key) -> bool, remove(key) -> bool, len(), clear(),
     keys() -> K[], values() -> V[], entries() -> Entry<K, V>[] (a struct with the fields key and value).
-  - new Set<T>(), with T Hashable: add(item) -> bool (false if already there), has(item), remove(item) -> bool, len(),
+  - new Set<T>(), with T Hashable: add(item) -> bool (false if already there), has(item) -> bool, remove(item) -> bool, len(),
     clear(), items() -> T[].
   - Map and Set list their contents in insertion order.
