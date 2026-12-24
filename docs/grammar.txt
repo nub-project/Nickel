@@ -292,7 +292,7 @@ Random numbers (import from "std/random")
   - shuffle(r, xs) puts a list in random order, in place. It is a function, since methods cannot be generic.
 
 Core library
-  - Built into every program, with no import. A user's declaration with the name of a core class or
+  - Built into every program, with no import. A user's declaration with the name of a core class, function or
     interface hides it. The list methods are not names of their own, so a user's func sort does not affect xs.sort().
   - interface Comparable<T> { compareTo(T other) -> int }, interface Hashable<T> { hashCode() -> int,
     equals(T other) -> bool } and interface Stringable { toString() -> string }. int, float, bool, char, string and enums
@@ -307,3 +307,7 @@ Core library
   - new Set<T>(), with T Hashable: add(item) -> bool (false if already there), has(item) -> bool, remove(item) -> bool, len(),
     clear(), items() -> T[].
   - Map and Set list their contents in insertion order.
+  - assert(condition), assertEqual(expected, actual), assertNotEqual(a, b) and fail(message) throw an AssertionError,
+    which has a message and prints as it. The comparisons use ==. assertEqual shows both values when their type is
+    Stringable and otherwise says that they differ; in a generic function, T needs the bound for them to be shown. A
+    user's declaration of one of these names hides it.
