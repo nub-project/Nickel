@@ -248,6 +248,16 @@ Generics
     the class and its subclasses, and cannot use the type parameters.
   - Instantiations that nest more than 32 deep are an error.
 
+Files (import from "std/io")
+  - readFile(path) -> string, writeFile(path, text), appendFile(path, text), exists(path) -> bool and removeFile(path).
+  - File.open(path, mode) with mode "r", "w" or "a" gives a File with readLine() -> string? (null at the end, without the
+    line break), readAll() -> string, write(text), writeLine(text) and close(). A second close does nothing.
+  - Every failure, including use of a closed file, throws an IoError with a message.
+  - Nothing closes a file for you. Open it before the try, so finally never sees a file that failed to open:
+      File file = File.open(path, "r");
+      try { print(file.readAll()); }
+      finally { file.close(); }
+
 Core library
   - Built into every program, with no import. A user's declaration with the name of a core class or
     interface hides it. The list methods are not names of their own, so a user's func sort does not affect xs.sort().
