@@ -57,7 +57,7 @@ return_stmt   : "return" [ expression ] ";"
 try_stmt      : "try" block { "catch" "(" type IDENT ")" block } [ "finally" block ]
 
 expression    : assignment
-assignment    : lambda | coalesce [ ( "=" | "+=" | "-=" | "*=" | "/=" | "&=" | "|=" | "^=" | "<<=" | ">>=" ) assignment ]
+assignment    : coalesce [ ( "=" | "+=" | "-=" | "*=" | "/=" | "&=" | "|=" | "^=" | "<<=" | ">>=" ) assignment ]
 coalesce      : logic_or [ "??" coalesce ]
 logic_or      : logic_and { "||" logic_and }
 logic_and     : equality  { "&&" equality }
@@ -69,7 +69,7 @@ bit_and       : shift { "&" shift }
 shift         : term { ( "<<" | ">>" ) term }
 term          : factor { ( "+" | "-" ) factor }
 factor        : unary { ( "*" | "/" | "%" ) unary }
-unary         : ( "-" | "!" | "~" ) unary | postfix
+unary         : ( "-" | "!" | "~" ) unary | lambda | postfix
 postfix       : primary { [ type_args ] "(" [ arguments ] ")" | "[" expression "]" | ( "." | "?." ) IDENT [ "(" [ arguments ] ")" ] | "++" | "--" }
 lambda        : "(" [ lambda_param { "," lambda_param } ] ")" "=>" ( expression | block )
 lambda_param  : [ type ] IDENT
@@ -88,7 +88,7 @@ Notes
   - Strings are UTF-8 byte sequences. + joins two strings, += appends. A template literal is always a string:
     each ${expression} is converted to text, so `n = ${n}` works for any type. Escapes in templates: \` and \$.
   - Built-in string functions: substring(s, start, count), indexOf(s, needle) (-1 if absent), repeat(s, times);
-    s.len() is the length in bytes. Strings compare with == != < > <= >= by bytes.
+    s.len() is the length in characters. Strings compare with == != < > <= >= by bytes.
   - print, input are ordinary functions provided by the runtime, not keywords.
   - int[3] is a fixed-length array, int[] a list that grows with push and shrinks with pop. The leftmost bracket is the
     outermost: int[2][] is an array of two lists. Arrays and lists are references: int[] b = a; and passing one to a
@@ -98,11 +98,11 @@ Notes
   - Methods: x.len() works on strings, arrays and lists; list.push(x) and list.pop() only on lists; arrays and lists also have the methods of the core library (see "Core library"). On int: x.wrappingAdd(y), wrappingSub(y),
     wrappingMul(y), wrappingNeg(), shiftRightUnsigned(n), rotateLeft(n), rotateRight(n) (count modulo 64) and bitCount();
     shiftRightUnsigned throws "shift count out of range" outside 0 to 63. Methods cannot be called as plain functions. Out-of-range indexes and pop
-    on an empty list stop the program with a runtime error. s[i] reads one byte of a string as a char and is read-only.
+    on an empty list stop the program with a runtime error. s[i] reads one character of a string as a char and is read-only.
     int, float, bool, char, string and enums also have x.compareTo(y) (negative, zero or positive; a NaN float orders last and equals itself), x.equals(y), x.hashCode() and x.toString().
   - & | ^ ~ << >> and their compound forms work only on int. >> keeps the sign. They bind tighter than comparisons, unlike in C:
     a & b == c is (a & b) == c. A shift count outside 0 to 63 throws "shift count out of range".
-  - The left side of an assignment, ++ and -- must be an identifier or an element a[i] (checked after parsing).
+  - The left side of an assignment, ++ and -- must be a variable, a field or an element a[i] (checked after parsing).
   - Any expression of a function type can be called: a variable, a field, an element xs[0](1) or a returned function
     make()(1). An object's method and a function field cannot share a name, and '?.' does not call a function field.
 
@@ -142,7 +142,7 @@ Constants, classes and modules
     type. There is no fall-through: only the chosen block runs. A switch on an enum without 'default' must name every
     value. A switch statement gives no value; see "switch as an expression" below.
   - Members are private by default: only the class's own methods may use them, and that includes class literals.
-    public opens a member to everyone. protected is accepted already but equals private until extends exists.
+    public opens a member to everyone. protected also opens a member to subclasses.
   - A class with a constructor is created with new Point(1, 2) and never with a literal; a class without one is created
     with a literal and never with new. The constructor has no result type and its access defaults to private like any
     member, so write public constructor.
@@ -178,8 +178,8 @@ Constants, classes and modules
     a field changed. A struct takes 8 bytes for its type tag plus 8 per field.
   - import { name as other } renames an import; the original name is not declared in the file.
   - import and export, file paths and libraries: see docs/SPEC.md. Statements may appear at the top level only in the
-    main file; other files hold imports, declarations and variable or constant declarations. Only func, class and const
-    can be exported.
+    main file; other files hold imports, declarations and variable or constant declarations. func, class, struct,
+    interface, enum, const and extern func can be exported.
   - extern func declares a C function the linker resolves; it is meant for the standard library.
 
   - func(int, string) -> bool is the type of a function; without '->' (or with -> void) it returns nothing. The result
