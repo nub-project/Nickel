@@ -106,7 +106,7 @@ Releases 0.9.0 to 1.0.0. Behaviour of each feature is in docs/SPEC.md, hard deci
 
 ## feat: function types
 
-- [ ] feat: parse function types
+- [x] feat: parse function types
   - Do: Type syntax `func(int, string) -> bool`, `func(int)` (returns nothing), `func() -> func(int) -> int` (the arrow is right-associative), and `(func(int) -> int)?` and `(func(int) -> int)[]` with parentheses, since `func() -> int?` means a function returning `int?`. Allowed wherever a type is: variables, parameters, fields, returns, type arguments. Update the AST dump and docs/grammar.txt. Tests `ast_function_types`, `ast_function_types_errors`.
   - Done when: the golden trees cover every form above and existing programs parse unchanged.
   - Check: `cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build -R ast_function_types --no-tests=error`
