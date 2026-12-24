@@ -39,6 +39,8 @@ declare i32 @nl_starts_with(ptr, ptr)
 declare i32 @nl_ends_with(ptr, ptr)
 declare ptr @nl_trim(ptr)
 declare ptr @nl_replace(ptr, ptr, ptr)
+declare ptr @nl_split(ptr, ptr)
+declare ptr @nl_join(ptr, ptr)
 declare ptr @nl_repeat(ptr, i64)
 declare ptr @nl_to_upper(ptr)
 declare ptr @nl_to_lower(ptr)
@@ -2032,6 +2034,12 @@ class Generator
             std::string s = genExpr(*n.args[0]);
             std::string from = genExpr(*n.args[1]);
             return emit("call ptr @nl_replace(ptr " + s + ", ptr " + from + ", ptr " + genExpr(*n.args[2]) + ")");
+        }
+        if (n.symbol == "$split" || n.symbol == "$join")
+        {
+            std::string first = genExpr(*n.args[0]);
+            const char *function = n.symbol == "$split" ? "@nl_split" : "@nl_join";
+            return emit(std::string("call ptr ") + function + "(ptr " + first + ", ptr " + genExpr(*n.args[1]) + ")");
         }
         if (n.callee == "repeat")
         {

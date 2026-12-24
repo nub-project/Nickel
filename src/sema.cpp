@@ -491,6 +491,8 @@ class Analyzer
         {"$endsWith", {{Type::String, Type::String}, Type::Bool}},
         {"$trim", {{Type::String}, Type::String}},
         {"$replace", {{Type::String, Type::String, Type::String}, Type::String}},
+        {"$split", {{Type::String, Type::String}, Type::list(Type::String)}},
+        {"$join", {{Type::list(Type::String), Type::String}, Type::String}},
     };
     int loopDepth_ = 0;
     int finallyDepth_ = 0;

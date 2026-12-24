@@ -776,6 +776,62 @@ void *nl_elem(NlList *list, int64_t index)
     return list->data + index * list->elem_size;
 }
 
+// An empty separator splits into characters; an empty string is always one empty element.
+NlList *nl_split(const char *text, const char *separator)
+{
+    size_t separator_length = strlen(separator);
+    int64_t count = 1;
+    if (separator_length)
+        for (const char *p = strstr(text, separator); p; p = strstr(p + separator_length, separator))
+            ++count;
+    else if (*text)
+        count = char_count(text);
+    NlList *list = nl_list_new(count, sizeof(char *), 4);
+    for (int64_t i = 0; i < count; ++i)
+    {
+        size_t length;
+        if (i == count - 1)
+            length = strlen(text);
+        else if (separator_length)
+            length = (size_t)(strstr(text, separator) - text);
+        else
+        {
+            int size;
+            decode_utf8(text, &size);
+            length = (size_t)size;
+        }
+        char *piece = nl_alloc(length + 1);
+        memcpy(piece, text, length);
+        piece[length] = '\0';
+        ((char **)list->data)[i] = piece;
+        text += length + separator_length;
+    }
+    return list;
+}
+
+char *nl_join(const NlList *list, const char *separator)
+{
+    char *const *parts = (char *const *)list->data;
+    size_t separator_length = strlen(separator), total = 0;
+    for (int64_t i = 0; i < list->length; ++i)
+        total += strlen(parts[i]) + (i ? separator_length : 0);
+    char *result = nl_alloc(total + 1);
+    char *out = result;
+    for (int64_t i = 0; i < list->length; ++i)
+    {
+        if (i)
+        {
+            memcpy(out, separator, separator_length);
+            out += separator_length;
+        }
+        size_t length = strlen(parts[i]);
+        memcpy(out, parts[i], length);
+        out += length;
+    }
+    *out = '\0';
+    return result;
+}
+
 int64_t nl_list_len(NlList *list)
 {
     return list->length;
