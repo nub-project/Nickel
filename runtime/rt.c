@@ -11,6 +11,7 @@
 
 #ifndef _WIN32
 #include <sys/resource.h>
+#include <time.h>
 #include <unistd.h>
 #endif
 
@@ -494,6 +495,63 @@ char *nl_arg(int64_t index)
 void nl_exit(int64_t code)
 {
     exit((int)code);
+}
+
+#ifdef _WIN32
+int64_t nl_time_millis(void)
+{
+    FILETIME now;
+    GetSystemTimePreciseAsFileTime(&now);
+    uint64_t ticks = (uint64_t)now.dwHighDateTime << 32 | now.dwLowDateTime;
+    // 100 ns ticks since 1601 to milliseconds since 1970.
+    return (int64_t)(ticks - 116444736000000000ULL) / 10000;
+}
+
+int64_t nl_time_monotonic_nanos(void)
+{
+    LARGE_INTEGER ticks, frequency;
+    QueryPerformanceCounter(&ticks);
+    QueryPerformanceFrequency(&frequency);
+    // Split so that ticks * 1e9 cannot overflow.
+    return ticks.QuadPart / frequency.QuadPart * 1000000000 +
+           ticks.QuadPart % frequency.QuadPart * 1000000000 / frequency.QuadPart;
+}
+
+static void sleep_once(int64_t ms)
+{
+    Sleep(ms < 1000000 ? (DWORD)ms : 1000000);
+}
+#else
+static int64_t clock_nanos(clockid_t clock)
+{
+    struct timespec now;
+    clock_gettime(clock, &now);
+    return (int64_t)now.tv_sec * 1000000000 + now.tv_nsec;
+}
+
+int64_t nl_time_millis(void)
+{
+    return clock_nanos(CLOCK_REALTIME) / 1000000;
+}
+
+int64_t nl_time_monotonic_nanos(void)
+{
+    return clock_nanos(CLOCK_MONOTONIC);
+}
+
+static void sleep_once(int64_t ms)
+{
+    struct timespec wait = {(time_t)(ms / 1000), (long)(ms % 1000) * 1000000};
+    nanosleep(&wait, NULL);
+}
+#endif
+
+// The system sleep can return early (a signal, or the Windows timer tick), so it repeats until the time has passed.
+void nl_time_sleep(int64_t ms)
+{
+    int64_t start = nl_time_monotonic_nanos();
+    for (int64_t left = ms; left > 0; left = ms - (nl_time_monotonic_nanos() - start) / 1000000)
+        sleep_once(left);
 }
 
 // Open files by handle. A closed slot stays NULL and is never reused, so a stale handle cannot reach another file.
