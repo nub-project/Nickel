@@ -86,6 +86,13 @@ add_test(NAME cli_test_runner
 add_test(NAME cli_test_runner_empty
   COMMAND ${CMAKE_COMMAND} -DNICKEL=$<TARGET_FILE:nickel> -DBIN=${CMAKE_BINARY_DIR}
     -P ${CMAKE_SOURCE_DIR}/test/cli_test_runner_empty.cmake)
+add_test(NAME run_unit_tests
+  COMMAND ${CMAKE_COMMAND} -DNICKEL=$<TARGET_FILE:nickel> -DSRC=${CMAKE_SOURCE_DIR}
+    -P ${CMAKE_SOURCE_DIR}/test/unit_tests.cmake)
+add_test(NAME stress_unit_tests
+  COMMAND ${CMAKE_COMMAND} -DNICKEL=$<TARGET_FILE:nickel> -DSRC=${CMAKE_SOURCE_DIR}
+    -P ${CMAKE_SOURCE_DIR}/test/unit_tests.cmake)
+set_tests_properties(stress_unit_tests PROPERTIES ENVIRONMENT NL_GC_STRESS=1)
 add_golden_test(run_test_blocks_ignored test/modules/test_ignored/main.nl "" test/modules/test_ignored/run.expected)
 add_test(NAME format_roundtrip
   COMMAND ${CMAKE_COMMAND} -DNICKEL=$<TARGET_FILE:nickel> -DSRC=${CMAKE_SOURCE_DIR} -DBIN=${CMAKE_BINARY_DIR}
