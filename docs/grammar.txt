@@ -20,7 +20,8 @@ access        : "public" | "protected" | "private"
 field         : [ "final" ] type IDENT ";"
 
 function_decl : "func" IDENT [ type_params ] "(" [ params ] ")" [ "->" ( type | "void" ) ] block
-type_params   : "<" IDENT { "," IDENT } ">"
+type_params   : "<" type_param { "," type_param } ">"
+type_param    : IDENT [ "extends" type_name ]
 type_name     : IDENT [ type_args ]
 params        : param { "," param }
 param         : type IDENT
@@ -71,7 +72,7 @@ unary         : ( "-" | "!" | "~" ) unary | postfix
 postfix       : primary { [ type_args ] "(" [ arguments ] ")" | "[" expression "]" | ( "." | "?." ) IDENT [ "(" [ arguments ] ")" ] | "++" | "--" }
 arguments     : expression { "," expression }
 type_args     : "<" type { "," type } ">"
-primary       : "null" | switch_expr | IDENT [ type_args ] "{" [ IDENT ":" expression { "," IDENT ":" expression } ] "}" | "this" | INT | FLOAT | STRING | CHAR | template | array_literal | "true" | "false" | IDENT | "(" expression ")"
+primary       : "null" | switch_expr | "new" IDENT [ type_args ] "(" [ arguments ] ")" | IDENT [ type_args ] "{" [ IDENT ":" expression { "," IDENT ":" expression } ] "}" | "this" | INT | FLOAT | STRING | CHAR | template | array_literal | "true" | "false" | IDENT | "(" expression ")"
 switch_expr   : "switch" "(" expression ")" "{" [ switch_arm { "," switch_arm } [ "," ] ] "}"
 switch_arm    : ( "case" expression { "," expression } | "default" ) ":" expression
 array_literal : "[" [ expression { "," expression } ] "]"
@@ -91,11 +92,13 @@ Notes
     function share the same data. == does not compare them.
   - The type of [ ... ] comes from where it is used: int[3] a = [1, 2, 3]; is an array, int[] a = [1, 2, 3]; a list, and
     float[] f = [1, 2.5]; converts each element. Without a declared type it is a list of the first element's type.
-  - Methods: x.len() works on strings, arrays and lists; list.push(x) and list.pop() only on lists. On int: x.wrappingAdd(y), wrappingSub(y),
+  - Methods: x.len() works on strings, arrays and lists; list.push(x) and list.pop() only on lists; arrays and lists also have the methods of the core library (see "Core library"). On int: x.wrappingAdd(y), wrappingSub(y),
     wrappingMul(y), wrappingNeg(), shiftRightUnsigned(n), rotateLeft(n), rotateRight(n) (count modulo 64) and bitCount();
     shiftRightUnsigned throws "shift count out of range" outside 0 to 63. Methods cannot be called as plain functions. Out-of-range indexes and pop
     on an empty list stop the program with a runtime error. s[i] reads one byte of a string as a char and is read-only.
     int, float, bool, char, string and enums also have x.compareTo(y) (negative, zero or positive; a NaN float orders last and equals itself), x.equals(y), x.hashCode() and x.toString().
+  - & | ^ ~ << >> and their compound forms work only on int. >> keeps the sign. They bind tighter than comparisons, unlike in C:
+    a & b == c is (a & b) == c. A shift count outside 0 to 63 throws "shift count out of range".
   - The left side of an assignment, ++ and -- must be an identifier or an element a[i] (checked after parsing).
   - A call target must be an identifier (checked after parsing).
 
@@ -189,7 +192,35 @@ Scopes
   - A for-loop variable lives only inside the loop.
   - A name may not be declared again while an outer declaration of it is visible (no shadowing),
     including function parameters versus file-level variables.
-- Generic functions: type parameters follow the name of a top-level or nested function (not a method). A '<' after a name starts type arguments only when the types up to a matching '>' are followed by '('; otherwise it is a comparison. So `a < b > (c)` with b a name is a call of a with type argument b. A type parameter cannot be empty, repeated, or named like a class or enum of the same file.
-- Generic classes, structs and interfaces: `class Box<T>`, `struct Pair<A, B>`, `interface Container<T>`, `extends Base<T>`, `implements Container<T>`, the types `Box<int>`, `Box<int>?` and `Box<int>[]`, `new Box<int>(1)` and `Box<int> { value: 1 }`. In a type and after `new`, a '<' after a name always starts type arguments. In an expression it does only when the types up to the matching '>' are followed by '(' (a call) or by '{' and a field list (a class literal); otherwise it is a comparison. A statement starting with `Name<types> name` is a declaration. '>>', '>=' and '>>=' that close type arguments are split, so `Box<Box<int>>` works. A type parameter of a class cannot be empty, repeated or named like a class or enum of the same file.
-- Bounds: a type parameter of a function, class, struct or interface may be followed by `extends` and one interface type, as in `<T extends Comparable<T>, U extends Box<T>>`; the bound may mention any type parameter of the same list. The members of the bound are available on a value of that type, and each type argument must implement it.
-- Static members of a generic class exist once per instantiation (`Box<int>` and `Box<string>` each have their own `made`). They are written `Box.made` and can only be used inside the class and its subclasses, where they mean the instance being compiled.
+
+Generics
+  - Functions, classes, structs and interfaces may have type parameters. Methods may not. A type parameter cannot be empty
+    or repeated, or be named like a type.
+  - In a type and after new, a '<' after a name always starts type arguments. In an expression it does only when the types
+    up to the matching '>' are followed by '(' (a call) or by '{' and a field list (a class literal); otherwise it is a
+    comparison, so a < b > (c) with b a name is a call of a with type argument b. A statement starting with
+    Name<types> name is a declaration. '>>', '>=' and '>>=' that close type arguments are split: Box<Box<int>> works.
+  - The type arguments of a function are inferred from its arguments or written: first(xs), empty<int>(). They are not
+    inferred from the type arguments of a generic class argument: write size<string, int>(m). The type arguments of a type
+    are always written: Box<int>, new Box<int>(1), Box<int> { value: 1 }. Box<int> and Box<string> are different types.
+  - A value of a type parameter can be copied, passed, returned, stored in an array, list or T?, and compared with == and
+    !=. Anything else needs a bound: <T extends Comparable<T>> gives T the members of that one interface, and each type
+    argument must implement it. A bound may mention any type parameter of its list.
+  - A generic may extend or implement a generic type (class IntBox extends Box<int>). Static members exist once per
+    instantiation (Box<int> and Box<string> each have their own made). They are written Box.made, can only be used inside
+    the class and its subclasses, and cannot use the type parameters.
+  - Instantiations that nest more than 32 deep are an error.
+
+Core library
+  - Built into every program, with no import. A user's class, interface or function with the name of a core class or
+    interface hides it. The list methods are not names of their own, so a user's func sort does not affect xs.sort().
+  - interface Comparable<T> { compareTo(T other) -> int }, interface Hashable<T> { hashCode() -> int,
+    equals(T other) -> bool } and interface Stringable { toString() -> string }. int, float, bool, char, string and enums
+    satisfy all three; classes and structs write implements.
+  - Arrays and lists: xs.contains(x) and xs.indexOf(x) (-1 if absent) use ==, so classes compare by identity. xs.sort()
+    sorts in place and is stable; the elements must be Comparable.
+  - new Map<K, V>(), with K Hashable: put(key, value), get(key) -> V?, has(key), remove(key) -> bool, len(), clear(),
+    keys() -> K[], values() -> V[], entries() -> Entry<K, V>[] (a struct with the fields key and value).
+  - new Set<T>(), with T Hashable: add(item) -> bool (false if already there), has(item), remove(item) -> bool, len(),
+    clear(), items() -> T[].
+  - Map and Set list their contents in insertion order.
