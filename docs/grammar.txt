@@ -311,3 +311,21 @@ Core library
     which has a message and prints as it. The comparisons use ==. assertEqual shows both values when their type is
     Stringable and otherwise says that they differ; in a generic function, T needs the bound for them to be shown. A
     user's declaration of one of these names hides it.
+
+Formatting (nickel format <file-or-folder>...)
+  - Rewrites .nl files in place; folders are searched recursively. Only whitespace between tokens changes, so the syntax
+    tree stays the same and comments are kept. A file that does not parse is reported and left alone.
+  - --check rewrites nothing and lists the files that would change, --stdout prints one file, and '-' formats standard
+    input to standard output. The exit code is 1 when --check lists a file or a file fails, 2 for a usage error.
+  - Options come from the .editorconfig files going up from the file (the current folder for standard input) until one
+    with root = true; the nearer file wins. Read sections: [*], [**], [*.nl] and [*.{nl,txt}]. Keys and defaults:
+    indent_style (space; or tab), indent_size (4), tab_width (the width of a tab), max_line_length (120; or off),
+    end_of_line (lf; or crlf), insert_final_newline (true), trim_trailing_whitespace (true) and nickel_brace_style
+    (same_line; or next_line).
+
+Running tests (nickel test [<file-or-folder>...])
+  - Runs the given *.test.nl files and those found recursively in the given folders (no argument: the current folder).
+    --filter text runs only the tests whose name contains the text.
+  - A test passes when its block ends without an error. The output is "PASS name" or "FAIL name: message" for each test
+    and then "N passed, M failed". The exit code is 1 when anything failed and 2 for a usage error; finding no tests is
+    not an error.
