@@ -1,0 +1,33 @@
+io_runtime.tmp exists 0
+io_runtime.tmp exists 1
+[first]
+[]
+[привіт, світ]
+[last]
+end []
+35
+replaced
+io_runtime.tmp exists 0
+тимчасовий_файл.tmp exists 0
+тимчасовий_файл.tmp exists 1
+[first]
+[]
+[привіт, світ]
+[last]
+end []
+35
+replaced
+тимчасовий_файл.tmp exists 0
+1
+true
+true
+file is not open
+file is not open
+file is not open
+invalid file mode 'rw'
+cannot open 'немає.tmp': No such file or directory
+cannot remove 'немає.tmp': No such file or directory
+true
+true
+true
+kept
