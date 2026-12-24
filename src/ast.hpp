@@ -112,6 +112,7 @@ struct Param
     std::string name;
     Access access = Access::Private; // fields only
     bool isFinal = false;            // fields only: set in the constructor or the class literal, never later
+    bool captured = false;           // parameters only, set by sema: a lambda uses it
 };
 
 struct IntLit
@@ -244,6 +245,7 @@ struct Lambda
     std::vector<Param> params; // the type is Error when it is not written
     ExprPtr value;             // the expression body; null when the body is a block
     Block body;
+    std::vector<std::string> captures = {}; // set by sema: the local variables of outer functions the body uses
 };
 
 struct Expr
@@ -264,6 +266,7 @@ struct VarDecl
     bool isConst = false;
     bool exported = false;
     bool isAuto = false; // `var x = ...`: sema fills in type from the initializer
+    bool captured = false; // set by sema: a lambda uses it
 };
 struct ExprStmt
 {
@@ -322,6 +325,7 @@ struct CatchClause
     Type type;
     std::string name;
     Block body;
+    bool captured = false; // set by sema: a lambda uses it
 };
 struct Try
 {
@@ -350,6 +354,7 @@ struct FuncDecl
     bool isFinal = false;    // cannot be overridden
     bool isStatic = false;   // belongs to the class: called as Class.name(...), has no `this`
     bool isAbstract = false; // an interface or abstract class method: a signature without a body
+    bool capturesThis = false; // set by sema: a lambda in the body uses `this`
 };
 
 struct StaticField // static int count = 0;  one variable shared by the class, read as Class.count

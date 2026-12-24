@@ -69,7 +69,7 @@ template <class N> N copyNode(const N &n)
         return out;
     }
     else if constexpr (std::is_same_v<N, Lambda>)
-        return {n.params, copyExpr(n.value), copyBlock(n.body)};
+        return {n.params, copyExpr(n.value), copyBlock(n.body), n.captures};
     else
         return n;
 }
@@ -84,7 +84,7 @@ StmtPtr copyStmt(const StmtPtr &s)
         {
             using N = std::decay_t<decltype(n)>;
             if constexpr (std::is_same_v<N, VarDecl>)
-                return VarDecl{n.type, n.name, copyExpr(n.init), n.isConst, n.exported, n.isAuto};
+                return VarDecl{n.type, n.name, copyExpr(n.init), n.isConst, n.exported, n.isAuto, n.captured};
             else if constexpr (std::is_same_v<N, ExprStmt>)
                 return ExprStmt{copyExpr(n.expr)};
             else if constexpr (std::is_same_v<N, If>)
@@ -111,7 +111,7 @@ StmtPtr copyStmt(const StmtPtr &s)
                 Try out;
                 out.body = copyBlock(n.body);
                 for (const CatchClause &c : n.handlers)
-                    out.handlers.push_back({c.type, c.name, copyBlock(c.body)});
+                    out.handlers.push_back({c.type, c.name, copyBlock(c.body), c.captured});
                 if (n.finallyBody)
                     out.finallyBody = copyBlock(*n.finallyBody);
                 return out;
@@ -155,6 +155,7 @@ FuncDecl copyFunc(const FuncDecl &f)
     out.isFinal = f.isFinal;
     out.isStatic = f.isStatic;
     out.isAbstract = f.isAbstract;
+    out.capturesThis = f.capturesThis;
     return out;
 }
 

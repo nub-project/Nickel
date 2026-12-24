@@ -14,6 +14,7 @@ struct Symbol
     Type type;
     bool isConst = false;
     std::string symbol; // program-wide global name of an imported constant, empty for the file's own variables
+    bool *captured = nullptr; // the flag of the local declaration, set when a lambda uses the variable
 };
 
 // What a file offers to the files that import it.
@@ -465,6 +466,7 @@ class Analyzer
     std::unordered_map<std::string, std::vector<std::string>> enums_; // program-wide name -> value names
     std::vector<std::unordered_map<std::string, Export>> exports_;    // per module, by name
     std::vector<std::unordered_map<std::string, Symbol>> scopes_;
+    std::vector<std::pair<size_t, Lambda *>> lambdas_; // being checked, each with the index of its first scope
     std::optional<Type> expected_; // type the enclosing context wants for the expression being checked
     std::unordered_map<std::string, ClassInfo> classes_;
     std::unordered_map<std::string, FuncSig> funcs_ = {
@@ -733,7 +735,8 @@ class Analyzer
             narrowed_.erase(name);
     }
 
-    template <class Node> void declareVar(const std::string &name, Type type, const Node &at, bool isConst = false)
+    template <class Node>
+    void declareVar(const std::string &name, Type type, const Node &at, bool isConst = false, bool *captured = nullptr)
     {
         narrowed_.erase(name);
         if (name == "this")
@@ -745,7 +748,7 @@ class Analyzer
         else if (visibleFuncs_.count(name))
             error(at, "'" + name + "' is already the name of a function");
         else
-            scopes_.back()[name] = {type, isConst, ""};
+            scopes_.back()[name] = {type, isConst, "", captured};
     }
 
     // Replaces the class names a type mentions with their program-wide names.
@@ -1562,7 +1565,7 @@ class Analyzer
                 error(*n.init, "'for' ... 'in' needs a string, an array or a list but got " + quote(init));
                 n.type = Type::Error;
             }
-            declareVar(n.name, n.type, s, n.isConst);
+            declareVar(n.name, n.type, s, n.isConst, &n.captured);
             return;
         }
         resolveType(n.type, s);
@@ -1585,7 +1588,7 @@ class Analyzer
                               ? "a field of " + typeName(n.type) + " cannot be null, add '= ...'"
                               : "its elements would start as null, write the element type "
                                 "with a '?' or add '= ...'"));
-        declareVar(n.name, n.type, s, n.isConst);
+        declareVar(n.name, n.type, s, n.isConst, &n.captured);
         if (nonNullInit)
             narrow(n.name);
     }
@@ -1720,8 +1723,9 @@ class Analyzer
         inConstructor_ = false;
         inferring_ = nullptr;
         scopes_.emplace_back();
-        for (const Param &p : n.params)
-            declareVar(p.name, p.type, e);
+        lambdas_.push_back({scopes_.size() - 1, &n});
+        for (Param &p : n.params)
+            declareVar(p.name, p.type, e, false, &p.captured);
 
         bool failed = false;
         if (n.value && ret)
@@ -1762,6 +1766,7 @@ class Analyzer
                 error(e, "this lambda might not return a value of type " + quote(*ret));
         }
 
+        lambdas_.pop_back();
         scopes_.pop_back();
         currentRet_ = savedRet;
         inferring_ = savedInferring;
@@ -1922,7 +1927,7 @@ class Analyzer
                 handled.push_back(clause.type);
             }
             scopes_.emplace_back();
-            declareVar(clause.name, clause.type, s);
+            declareVar(clause.name, clause.type, s, false, &clause.captured);
             narrowed_ = atHandlers;
             checkBlock(clause.body);
             scopes_.pop_back();
@@ -2087,9 +2092,9 @@ class Analyzer
         inFunction_ = true;
         scopes_.emplace_back();
         if (self)
-            scopes_.back()["this"] = {*self, true, ""};
-        for (const Param &p : n.params)
-            declareVar(p.name, p.type, s);
+            scopes_.back()["this"] = {*self, true, "", &n.capturesThis};
+        for (Param &p : n.params)
+            declareVar(p.name, p.type, s, false, &p.captured);
         for (StmtPtr &stmt : n.body.stmts)
             checkStmt(*stmt);
         scopes_.pop_back();
@@ -2602,7 +2607,31 @@ class Analyzer
         if (!type)
             return inferFunctionName(n, e);
         n.symbol = findSymbol(n.name)->symbol;
+        capture(n.name, e);
         return type->nullable && narrowed_.count(n.name) ? type->withNullable(false) : *type;
+    }
+
+    // Every lambda between the declaration of a local variable and this use of it captures it. Globals are not
+    // captured.
+    void capture(const std::string &name, const Expr &e)
+    {
+        size_t scope = scopes_.size() - 1;
+        while (!scopes_[scope].count(name))
+            --scope;
+        const Symbol &symbol = scopes_[scope].at(name);
+        for (const auto &[first, lambda] : lambdas_)
+        {
+            if (scope == 0 || scope >= first)
+                continue;
+            if (name == "this" && symbol.type.kind == TypeKind::Struct)
+            {
+                error(e, "a lambda cannot capture 'this' of a struct, copy what it needs into a local variable");
+                return;
+            }
+            *symbol.captured = true;
+            if (std::find(lambda->captures.begin(), lambda->captures.end(), name) == lambda->captures.end())
+                lambda->captures.push_back(name);
+        }
     }
 
     Type inferFunctionName(Ident &n, const Expr &e)

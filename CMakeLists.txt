@@ -224,6 +224,7 @@ add_golden_test(run_modules_cyrillic_paths "test/modules/кирилиця/main.n
 add_golden_test(run_text test/run/text.nl "" test/run/text.expected)
 add_golden_test(run_gc test/run/gc.nl "" test/run/gc.expected)
 add_golden_test(run_function_values test/run/function_values.nl "" test/run/function_values.expected)
+add_golden_test(check_closures_errors test/sema/closures_errors.nl --check test/golden/closures_errors.check)
 add_golden_test(run_modules_function_values test/modules/function_values/main.nl "" test/modules/function_values/main.expected)
 
 # The same programs again with a collection before every allocation, which exposes any value the collector forgets.
