@@ -16,7 +16,8 @@
 
 #ifdef _WIN32
 #include <windows.h>
-#include <shellapi.h>
+
+#include <shellapi.h> // needs windows.h first
 
 // Source files are UTF-8; without this a console on a legacy code page prints Ukrainian text as garbage.
 __attribute__((constructor)) static void use_utf8_console(void)

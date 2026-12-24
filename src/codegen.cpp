@@ -422,7 +422,8 @@ class Generator
 
         std::ostringstream out;
         out << header << strings_ << "\n" << globals_ << "\n" << functions_ << dispatchTables();
-        out << "define i32 @main(i32 %argc, ptr %argv) {\nentry:\n" << mainFn.allocas << globalInit_ << mainFn.body << "}\n";
+        out << "define i32 @main(i32 %argc, ptr %argv) {\nentry:\n"
+            << mainFn.allocas << globalInit_ << mainFn.body << "}\n";
         return out.str();
     }
 
