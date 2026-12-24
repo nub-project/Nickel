@@ -5,11 +5,11 @@ Releases 0.9.0 to 1.0.0. Behaviour of each feature is in docs/SPEC.md, hard deci
 ## feat: command line
 
 - [x] refactor: replace -t, -p and -r with --dump-tokens, --dump-ast and a default run
-  - Do: In src/main.cpp make `niklang file.nl` build in a temporary directory, run and delete the executable, exiting with the program's exit code (this is today's `-r`). Rename `-t` to `--dump-tokens` and `-p` to `--dump-ast`, and `-c` to `--check`; the old spellings stop existing. Update every `add_golden_test` in CMakeLists.txt and the run_golden script so the tests use the new spellings (a run test passes no flag). Add tests `cli_dump_tokens` and `cli_dump_ast` that run the new flags on one small file and match its output with PASS_REGULAR_EXPRESSION. Update the options table and the "Running the Project" text in README.md, and document the two development flags in AGENTS.md under Commands.
-  - Done when: all existing tests pass on the new spellings and `niklang -t file.nl` is rejected.
+  - Do: In src/main.cpp make `nickel file.nl` build in a temporary directory, run and delete the executable, exiting with the program's exit code (this is today's `-r`). Rename `-t` to `--dump-tokens` and `-p` to `--dump-ast`, and `-c` to `--check`; the old spellings stop existing. Update every `add_golden_test` in CMakeLists.txt and the run_golden script so the tests use the new spellings (a run test passes no flag). Add tests `cli_dump_tokens` and `cli_dump_ast` that run the new flags on one small file and match its output with PASS_REGULAR_EXPRESSION. Update the options table and the "Running the Project" text in README.md, and document the two development flags in AGENTS.md under Commands.
+  - Done when: all existing tests pass on the new spellings and `nickel -t file.nl` is rejected.
   - Check: `cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build -R cli_dump_ast --no-tests=error`
 - [x] feat: add --help, --version, -o and clear usage errors
-  - Do: Replace the hand-written flag handling in main.cpp with a small argument parser following SPEC "Command line": `-h` / `--help` prints usage to stdout and exits 0, `--version` and `-V` print `niklang X.Y.Z`, `-o <exe>` goes after the file (in front of it is a usage error), `--emit-ir` and `--check` keep working, no arguments or an unknown option or a missing file give one line saying what is wrong plus "try niklang --help" on stderr with exit code 2. A compile error exits 1. `--dump-tokens` and `--dump-ast` are accepted but not listed in the help. Add tests `cli_help`, `cli_version_short`, `cli_usage_error` (exit code 2, use WILL_FAIL or a cmake script) and `cli_build_output`, which is a cmake script test that builds a small program with `-o` in the build directory, runs the executable and compares its output.
+  - Do: Replace the hand-written flag handling in main.cpp with a small argument parser following SPEC "Command line": `-h` / `--help` prints usage to stdout and exits 0, `--version` and `-V` print `nickel X.Y.Z`, `-o <exe>` goes after the file (in front of it is a usage error), `--emit-ir` and `--check` keep working, no arguments or an unknown option or a missing file give one line saying what is wrong plus "try nickel --help" on stderr with exit code 2. A compile error exits 1. `--dump-tokens` and `--dump-ast` are accepted but not listed in the help. Add tests `cli_help`, `cli_version_short`, `cli_usage_error` (exit code 2, use WILL_FAIL or a cmake script) and `cli_build_output`, which is a cmake script test that builds a small program with `-o` in the build directory, runs the executable and compares its output.
   - Done when: the four tests pass and README.md describes the new command line.
   - Check: `cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build -R cli_build_output --no-tests=error`
 
@@ -24,7 +24,7 @@ Releases 0.9.0 to 1.0.0. Behaviour of each feature is in docs/SPEC.md, hard deci
   - Done when: `&&`, `||`, `??` and every existing expression parse as before and the three tests pass.
   - Check: `cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build -R run_bitwise --no-tests=error`
 - [x] feat: add wrapping arithmetic and bit methods on int
-  - Do: Methods on `int` per SPEC: `wrappingAdd`, `wrappingSub`, `wrappingMul`, `wrappingNeg` (two's complement, no error), `shiftRightUnsigned(n)`, `rotateLeft(n)`, `rotateRight(n)` (count taken modulo 64) and `bitCount()`. Emit LLVM `add`, `sub`, `mul`, `lshr`, `fshl`, `fshr` and `ctpop` directly. Test `run_wrapping` including a 64-bit FNV-1a hash of `"a"` computed in NikLang that equals 0xaf63dc4c8601ec8c (check the constant against a small C program before relying on it) and the smallest `int` negated with `wrappingNeg`.
+  - Do: Methods on `int` per SPEC: `wrappingAdd`, `wrappingSub`, `wrappingMul`, `wrappingNeg` (two's complement, no error), `shiftRightUnsigned(n)`, `rotateLeft(n)`, `rotateRight(n)` (count taken modulo 64) and `bitCount()`. Emit LLVM `add`, `sub`, `mul`, `lshr`, `fshl`, `fshr` and `ctpop` directly. Test `run_wrapping` including a 64-bit FNV-1a hash of `"a"` computed in Nickel that equals 0xaf63dc4c8601ec8c (check the constant against a small C program before relying on it) and the smallest `int` negated with `wrappingNeg`.
   - Done when: the test passes and the ordinary `+ - *` still throw `integer overflow`.
   - Check: `cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build -R run_wrapping --no-tests=error`
 
@@ -79,7 +79,7 @@ Releases 0.9.0 to 1.0.0. Behaviour of each feature is in docs/SPEC.md, hard deci
 ## feat: the core library and list methods
 
 - [x] feat: add the core library with the list methods contains and indexOf
-  - Do: Follow ADR 0004. New folder `lib/core/` with one NikLang file per area (this task adds `list.nl`; later tasks add `collections.nl`, `char.nl`, `test.nl`), embedded in the compiler like `lib/*.nl` but not as `std/` modules: they are always loaded before the user's program, their exported names are visible in every file without an import, a declaration with the same name in a user file shadows them, and they cannot be imported (`import ... from "std/list"` finds nothing). Make `xs.contains(x) -> bool` and `xs.indexOf(x) -> int` (`-1` when absent, compared with `==`) work on arrays and lists of any element type, written as ordinary generic code in the core library with the compiler resolving the method call; choose the mechanism, but add no new syntax the user can write. Only generics that are used are compiled. Measure how much time loading the core library adds to compiling an empty program and write the number in docs/PROGRESS.md; keep it small, and if it grows noticeably when more files are added, load a file only when one of its names is used. Tests `run_core_library` (the methods, a user class named like a core name, no import), `check_list_methods` (wrong argument type, unknown method), also in the `stress_*` list.
+  - Do: Follow ADR 0004. New folder `lib/core/` with one Nickel file per area (this task adds `list.nl`; later tasks add `collections.nl`, `char.nl`, `test.nl`), embedded in the compiler like `lib/*.nl` but not as `std/` modules: they are always loaded before the user's program, their exported names are visible in every file without an import, a declaration with the same name in a user file shadows them, and they cannot be imported (`import ... from "std/list"` finds nothing). Make `xs.contains(x) -> bool` and `xs.indexOf(x) -> int` (`-1` when absent, compared with `==`) work on arrays and lists of any element type, written as ordinary generic code in the core library with the compiler resolving the method call; choose the mechanism, but add no new syntax the user can write. Only generics that are used are compiled. Measure how much time loading the core library adds to compiling an empty program and write the number in docs/PROGRESS.md; keep it small, and if it grows noticeably when more files are added, load a file only when one of its names is used. Tests `run_core_library` (the methods, a user class named like a core name, no import), `check_list_methods` (wrong argument type, unknown method), also in the `stress_*` list.
   - Done when: `[1, 2, 3].contains(2)` works with no import and a program that declares its own `contains` function is unaffected.
   - Check: `cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build -R run_core_library --no-tests=error`
 - [ ] feat: add the list method sort
@@ -102,7 +102,7 @@ Releases 0.9.0 to 1.0.0. Behaviour of each feature is in docs/SPEC.md, hard deci
 
 - [ ] chore: release 0.9.0
   - Do: Set `VERSION` to 0.9.0. Move v0.9.0 to "Released" in docs/ROADMAP.md. Bring docs/grammar.txt up to date with everything added since 0.8.0 and add a short generics and `Map` example to README.md. Run the whole suite and fix what fails.
-  - Done when: the full suite passes and `niklang --version` prints `niklang 0.9.0`.
+  - Done when: the full suite passes and `nickel --version` prints `nickel 0.9.0`.
 
 ## feat: function types
 
@@ -145,7 +145,7 @@ Releases 0.9.0 to 1.0.0. Behaviour of each feature is in docs/SPEC.md, hard deci
 
 - [ ] chore: release 0.10.0
   - Do: Set `VERSION` to 0.10.0, update docs/ROADMAP.md and docs/grammar.txt, add a short lambda example to README.md, run the whole suite and fix what fails.
-  - Done when: the full suite passes and `niklang --version` prints `niklang 0.10.0`.
+  - Done when: the full suite passes and `nickel --version` prints `nickel 0.10.0`.
 
 ## feat: Unicode text
 
@@ -161,7 +161,7 @@ Releases 0.9.0 to 1.0.0. Behaviour of each feature is in docs/SPEC.md, hard deci
 ## feat: string helpers
 
 - [ ] feat: add contains, startsWith, endsWith, trim and replace for strings
-  - Do: In the same form as `indexOf` and `repeat`. `trim` removes Unicode whitespace at both ends, `replace(s, old, new)` replaces every non-overlapping occurrence from the left and does nothing for an empty `old`. Written in rt.c or in NikLang, whichever the existing helpers use. Test `run_string_helpers` with Cyrillic text, empty strings and overlapping patterns.
+  - Do: In the same form as `indexOf` and `repeat`. `trim` removes Unicode whitespace at both ends, `replace(s, old, new)` replaces every non-overlapping occurrence from the left and does nothing for an empty `old`. Written in rt.c or in Nickel, whichever the existing helpers use. Test `run_string_helpers` with Cyrillic text, empty strings and overlapping patterns.
   - Done when: all five work on ASCII and Cyrillic text.
   - Check: `cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build -R run_string_helpers --no-tests=error`
 - [ ] feat: add split and join
@@ -183,7 +183,7 @@ Releases 0.9.0 to 1.0.0. Behaviour of each feature is in docs/SPEC.md, hard deci
 ## feat: process environment
 
 - [ ] feat: add std/os with args, env and exit
-  - Do: New `lib/os.nl` per SPEC: `args()`, `env(name) -> string?`, `exit(code)` (no `finally` blocks run, buffered output is flushed). `niklang file.nl -- a b` passes `a b` to the program; a built executable gets its arguments directly. Arguments and environment values are repaired as UTF-8 like input, and on Windows read as UTF-16. Tests `run_std_os` and `cli_program_args` (a cmake script test that runs the compiler with `--` arguments and compares the output).
+  - Do: New `lib/os.nl` per SPEC: `args()`, `env(name) -> string?`, `exit(code)` (no `finally` blocks run, buffered output is flushed). `nickel file.nl -- a b` passes `a b` to the program; a built executable gets its arguments directly. Arguments and environment values are repaired as UTF-8 like input, and on Windows read as UTF-16. Tests `run_std_os` and `cli_program_args` (a cmake script test that runs the compiler with `--` arguments and compares the output).
   - Done when: both pass and an uncaught error still exits with code 1.
   - Check: `cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build -R cli_program_args --no-tests=error`
 
@@ -194,14 +194,14 @@ Releases 0.9.0 to 1.0.0. Behaviour of each feature is in docs/SPEC.md, hard deci
   - Done when: the test is stable on Windows and Linux.
   - Check: `cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build -R run_std_time --no-tests=error`
 - [ ] feat: add std/random
-  - Do: New `lib/random.nl` per SPEC. The generator is xoshiro256** seeded through splitmix64 from the `int` seed, written in NikLang with the wrapping and bit operations, its four state words held in the `Random` object; no new runtime code. `nextInt(max)` throws a catchable error for `max <= 0` and has no modulo bias, `nextRange(low, high)` includes both ends, `nextFloat()` is in [0, 1), `shuffle<T>(T[] xs)` is Fisher-Yates. Test `run_std_random` with fixed expected numbers for seed 42 (the first values of the reference algorithm, so they match on every platform).
+  - Do: New `lib/random.nl` per SPEC. The generator is xoshiro256** seeded through splitmix64 from the `int` seed, written in Nickel with the wrapping and bit operations, its four state words held in the `Random` object; no new runtime code. `nextInt(max)` throws a catchable error for `max <= 0` and has no modulo bias, `nextRange(low, high)` includes both ends, `nextFloat()` is in [0, 1), `shuffle<T>(T[] xs)` is Fisher-Yates. Test `run_std_random` with fixed expected numbers for seed 42 (the first values of the reference algorithm, so they match on every platform).
   - Done when: the same seed gives the same sequence and the test passes in normal and stress mode.
   - Check: `cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build -R run_std_random --no-tests=error`
 
 ## feat: character methods
 
 - [ ] feat: add character classification and code point conversion
-  - Do: Built-in methods on `char`: `isLetter()`, `isDigit()`, `isWhitespace()`, `isUpper()`, `isLower()`, `codePoint() -> int`, and the built-in function `charFromCodePoint(n) -> char` (catchable error for a value that is not a Unicode scalar value). No `std/text` module. Use range tables in rt.c (and a `lib/core/char.nl` only if some of it is ordinary NikLang code) covering the same blocks as the case mapping plus ASCII and Unicode decimal digits and whitespace. Test `run_char_methods` with Latin, Cyrillic, Greek, digits and an emoji.
+  - Do: Built-in methods on `char`: `isLetter()`, `isDigit()`, `isWhitespace()`, `isUpper()`, `isLower()`, `codePoint() -> int`, and the built-in function `charFromCodePoint(n) -> char` (catchable error for a value that is not a Unicode scalar value). No `std/text` module. Use range tables in rt.c (and a `lib/core/char.nl` only if some of it is ordinary Nickel code) covering the same blocks as the case mapping plus ASCII and Unicode decimal digits and whitespace. Test `run_char_methods` with Latin, Cyrillic, Greek, digits and an emoji.
   - Done when: the test passes.
   - Check: `cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build -R run_char_methods --no-tests=error`
 
@@ -209,13 +209,13 @@ Releases 0.9.0 to 1.0.0. Behaviour of each feature is in docs/SPEC.md, hard deci
 
 - [ ] chore: release 0.11.0
   - Do: Set `VERSION` to 0.11.0, update docs/ROADMAP.md and docs/grammar.txt (including the notes that say strings are bytes), run the whole suite and fix what fails.
-  - Done when: the full suite passes and `niklang --version` prints `niklang 0.11.0`.
+  - Done when: the full suite passes and `nickel --version` prints `nickel 0.11.0`.
 
 ## feat: diagnostics with source excerpts
 
 - [ ] feat: show the source line and a caret in error messages
   - Do: Print every diagnostic as `file:line:col: error: message`, then the source line (tabs shown as four spaces) and a line with `^` under the column; imported files show their own line. Count columns in characters so Cyrillic lines line up. Add the development flag `--plain-diagnostics` that keeps the one-line form and make the golden test runner pass it to every existing test, so no existing golden file changes. Excerpts are on in every other case. Test `cli_excerpts` (a cmake script test with a type error in a Cyrillic line and an error in an imported file).
-  - Done when: `niklang bad.nl` shows the excerpt and all existing tests still pass unchanged.
+  - Done when: `nickel bad.nl` shows the excerpt and all existing tests still pass unchanged.
   - Check: `cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build -R cli_excerpts --no-tests=error`
 
 ## feat: formatter
@@ -225,11 +225,11 @@ Releases 0.9.0 to 1.0.0. Behaviour of each feature is in docs/SPEC.md, hard deci
   - Done when: formatting a messy file gives the expected one, and formatting the result again changes nothing.
   - Check: `cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build -R format_core --no-tests=error`
 - [ ] feat: read formatting options from .editorconfig
-  - Do: Parse `.editorconfig` (comments with `#` and `;`, `root = true`, sections with the glob forms `*`, `*.nl`, `*.{nl,txt}` and `**`), search from the file's folder upwards, nearer files and later sections win. Map `indent_style`, `indent_size` (also `tab_width` for tabs), `max_line_length`, `end_of_line`, `insert_final_newline`, `trim_trailing_whitespace` and `niklang_brace_style` onto the formatter options; unknown keys and values are ignored. Test `format_editorconfig` with a folder tree of configs.
+  - Do: Parse `.editorconfig` (comments with `#` and `;`, `root = true`, sections with the glob forms `*`, `*.nl`, `*.{nl,txt}` and `**`), search from the file's folder upwards, nearer files and later sections win. Map `indent_style`, `indent_size` (also `tab_width` for tabs), `max_line_length`, `end_of_line`, `insert_final_newline`, `trim_trailing_whitespace` and `nickel_brace_style` onto the formatter options; unknown keys and values are ignored. Test `format_editorconfig` with a folder tree of configs.
   - Done when: the same file formats differently under two different `.editorconfig` files, as the test expects.
   - Check: `cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build -R format_editorconfig --no-tests=error`
-- [ ] feat: add the niklang format command
-  - Do: `niklang format <file-or-folder>...` rewrites `.nl` files in place (folders are searched recursively, files already formatted are not touched), `--check` prints the files that would change and exits 1, `--stdout` prints the result for one file, `-` reads standard input. A file that does not parse is reported and left alone. Add the command to `--help` and README.md. Test `cli_format`.
+- [ ] feat: add the nickel format command
+  - Do: `nickel format <file-or-folder>...` rewrites `.nl` files in place (folders are searched recursively, files already formatted are not touched), `--check` prints the files that would change and exits 1, `--stdout` prints the result for one file, `-` reads standard input. A file that does not parse is reported and left alone. Add the command to `--help` and README.md. Test `cli_format`.
   - Done when: the test passes with all four modes.
   - Check: `cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build -R cli_format --no-tests=error`
 - [ ] test: check that formatting keeps the syntax tree
@@ -240,19 +240,19 @@ Releases 0.9.0 to 1.0.0. Behaviour of each feature is in docs/SPEC.md, hard deci
 ## feat: test runner
 
 - [ ] feat: parse and check test blocks in test files
-  - Do: `test "name" { ... }` at the top level of a file named `*.test.nl`, and only there: a test block in any other file is an error that names the file rule. `test` is a contextual keyword: it starts a block only at the top level when a string literal follows, so programs using `test` as a name keep working. A test block is a function with no parameters and no result that sees the declarations of its file and its imports; the name must be a unique string literal. A `*.test.nl` file cannot be imported, and `niklang file.test.nl` refuses to run it with a message that points to `niklang test`. Update docs/grammar.txt and the AST dump. Tests `ast_test_blocks`, `check_test_blocks` (valid file, block in an ordinary file, duplicate name, non-literal name, importing a test file).
+  - Do: `test "name" { ... }` at the top level of a file named `*.test.nl`, and only there: a test block in any other file is an error that names the file rule. `test` is a contextual keyword: it starts a block only at the top level when a string literal follows, so programs using `test` as a name keep working. A test block is a function with no parameters and no result that sees the declarations of its file and its imports; the name must be a unique string literal. A `*.test.nl` file cannot be imported, and `nickel file.test.nl` refuses to run it with a message that points to `nickel test`. Update docs/grammar.txt and the AST dump. Tests `ast_test_blocks`, `check_test_blocks` (valid file, block in an ordinary file, duplicate name, non-literal name, importing a test file).
   - Done when: each rule has a passing and a failing example with a line and column message.
   - Check: `cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build -R check_test_blocks --no-tests=error`
 - [ ] feat: add the assertion built-ins
   - Do: In `lib/core/test.nl`: `class AssertionError` with a `message` that prints through `toString`, and `assert(bool condition)`, `assertEqual<T>(T expected, T actual)`, `assertNotEqual<T>(T a, T b)`, `fail(string message)`, each throwing an `AssertionError`. The message of `assertEqual` shows both values when `T` satisfies `Stringable`, otherwise it says they differ. They are ordinary functions usable anywhere; no `std/test`. Test `run_assertions` calls them inside `try` blocks.
   - Done when: each assertion passes and fails as expected.
   - Check: `cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build -R run_assertions --no-tests=error`
-- [ ] feat: add the niklang test command
-  - Do: `niklang test <file-or-folder>...` runs the given files and finds `*.test.nl` files in the given folders recursively (with no arguments, the current folder), so `niklang test tests/list.test.nl` runs just that file and `niklang test tests` runs the folder. A path that does not exist or a given file that is not a `*.test.nl` file is a usage error (exit code 2). Finding no test files, or test files without test blocks, is not an error: print `0 passed, 0 failed` and exit 0. Compiles each file together with a generated entry point that runs its test blocks in order, each in its own `try`, and prints `PASS name` or `FAIL name: message` (a runtime error counts as a failure) and a final line `N passed, M failed`. Exit code 0 when all pass, 1 otherwise. `--filter text` runs only tests whose name contains the text. Tests `cli_test_runner` (a folder with passing and failing test files, one file given alone, `--filter`) and `cli_test_runner_empty` (an empty folder and a test file with no blocks both exit 0) and `run_test_blocks_ignored` (a test file is not compiled into other programs). Add the command to `--help` and README.md.
+- [ ] feat: add the nickel test command
+  - Do: `nickel test <file-or-folder>...` runs the given files and finds `*.test.nl` files in the given folders recursively (with no arguments, the current folder), so `nickel test tests/list.test.nl` runs just that file and `nickel test tests` runs the folder. A path that does not exist or a given file that is not a `*.test.nl` file is a usage error (exit code 2). Finding no test files, or test files without test blocks, is not an error: print `0 passed, 0 failed` and exit 0. Compiles each file together with a generated entry point that runs its test blocks in order, each in its own `try`, and prints `PASS name` or `FAIL name: message` (a runtime error counts as a failure) and a final line `N passed, M failed`. Exit code 0 when all pass, 1 otherwise. `--filter text` runs only tests whose name contains the text. Tests `cli_test_runner` (a folder with passing and failing test files, one file given alone, `--filter`) and `cli_test_runner_empty` (an empty folder and a test file with no blocks both exit 0) and `run_test_blocks_ignored` (a test file is not compiled into other programs). Add the command to `--help` and README.md.
   - Done when: the tests pass and a failing test shows its message.
   - Check: `cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build -R cli_test_runner --no-tests=error`
 - [ ] test: write unit tests for the core library as test files
-  - Do: Add `test/unit/*.test.nl` with tests for the list methods, `Map`, `Set`, the string helpers, the char methods and the wrapping methods, written with `test` blocks and the assertions. Register `run_unit_tests` that runs `niklang test test/unit` and requires exit code 0 and `0 failed` in the output. Fix every defect they expose.
+  - Do: Add `test/unit/*.test.nl` with tests for the list methods, `Map`, `Set`, the string helpers, the char methods and the wrapping methods, written with `test` blocks and the assertions. Register `run_unit_tests` that runs `nickel test test/unit` and requires exit code 0 and `0 failed` in the output. Fix every defect they expose.
   - Done when: the suite passes with the unit tests included.
   - Check: `cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build -R run_unit_tests --no-tests=error`
 
@@ -260,7 +260,7 @@ Releases 0.9.0 to 1.0.0. Behaviour of each feature is in docs/SPEC.md, hard deci
 
 - [ ] chore: release 0.12.0
   - Do: Set `VERSION` to 0.12.0, update docs/ROADMAP.md and docs/grammar.txt, run the whole suite and fix what fails.
-  - Done when: the full suite passes and `niklang --version` prints `niklang 0.12.0`.
+  - Done when: the full suite passes and `nickel --version` prints `nickel 0.12.0`.
 
 ## feat: optimization
 
@@ -276,15 +276,15 @@ Releases 0.9.0 to 1.0.0. Behaviour of each feature is in docs/SPEC.md, hard deci
 ## feat: fuzzing
 
 - [ ] test: add a mutation fuzzer for the lexer, parser and checker
-  - Do: `tools/fuzz/frontend.cpp` built only with the CMake option `NIKLANG_BUILD_FUZZ` (default OFF): it takes every `.nl` file under test/ as a seed, applies deterministic mutations from a fixed seed (flip, delete, duplicate or splice bytes and lines, truncate, insert random and invalid UTF-8, swap tokens, deeply nest brackets and blocks), and runs lexer, parser, loader and sema in the same process with a time and recursion limit per input; any crash, hang, or sanitizer report fails. Register `fuzz_frontend` (a few thousand inputs, under a minute). Fix every defect it finds in the compiler, such as unbounded recursion on deep nesting, one `fix:` commit each, and keep each minimized input as a regression test.
+  - Do: `tools/fuzz/frontend.cpp` built only with the CMake option `NICKEL_BUILD_FUZZ` (default OFF): it takes every `.nl` file under test/ as a seed, applies deterministic mutations from a fixed seed (flip, delete, duplicate or splice bytes and lines, truncate, insert random and invalid UTF-8, swap tokens, deeply nest brackets and blocks), and runs lexer, parser, loader and sema in the same process with a time and recursion limit per input; any crash, hang, or sanitizer report fails. Register `fuzz_frontend` (a few thousand inputs, under a minute). Fix every defect it finds in the compiler, such as unbounded recursion on deep nesting, one `fix:` commit each, and keep each minimized input as a regression test.
   - Done when: `fuzz_frontend` passes with the fixed seed, and a run with a different seed (env or argument) for 100000 inputs finds nothing.
-  - Check: `cmake -S . -B build-fuzz -G Ninja -DNIKLANG_BUILD_FUZZ=ON && cmake --build build-fuzz && ctest --test-dir build-fuzz -R fuzz_frontend --no-tests=error`
+  - Check: `cmake -S . -B build-fuzz -G Ninja -DNICKEL_BUILD_FUZZ=ON && cmake --build build-fuzz && ctest --test-dir build-fuzz -R fuzz_frontend --no-tests=error`
 - [ ] test: fuzz compiled programs and the runtime
-  - Do: `tools/fuzz/programs.cpp` (same option) mutates the programs in test/run, builds those that pass the checker with the real toolchain, runs them with a timeout and a memory limit, and fails if one dies from a signal or sanitizer report instead of ending normally or with a NikLang runtime error. Register `fuzz_programs` with a small fixed number of inputs. Fix every defect found in codegen or rt.c, one `fix:` commit each with a regression test.
+  - Do: `tools/fuzz/programs.cpp` (same option) mutates the programs in test/run, builds those that pass the checker with the real toolchain, runs them with a timeout and a memory limit, and fails if one dies from a signal or sanitizer report instead of ending normally or with a Nickel runtime error. Register `fuzz_programs` with a small fixed number of inputs. Fix every defect found in codegen or rt.c, one `fix:` commit each with a regression test.
   - Done when: `fuzz_programs` passes and a longer run with another seed finds nothing.
-  - Check: `cmake -S . -B build-fuzz -G Ninja -DNIKLANG_BUILD_FUZZ=ON && cmake --build build-fuzz && ctest --test-dir build-fuzz -R fuzz_programs --no-tests=error`
+  - Check: `cmake -S . -B build-fuzz -G Ninja -DNICKEL_BUILD_FUZZ=ON && cmake --build build-fuzz && ctest --test-dir build-fuzz -R fuzz_programs --no-tests=error`
 - [ ] chore: run the fuzzers under AddressSanitizer
-  - Do: In .github/workflows/sanitize.yml add a job that builds with `-DNIKLANG_BUILD_FUZZ=ON` and AddressSanitizer plus UBSan (the same `NL_CFLAGS` settings as the existing job) and runs the `fuzz_` tests. It cannot be run locally on Windows; read the existing job closely and keep the YAML minimal.
+  - Do: In .github/workflows/sanitize.yml add a job that builds with `-DNICKEL_BUILD_FUZZ=ON` and AddressSanitizer plus UBSan (the same `NL_CFLAGS` settings as the existing job) and runs the `fuzz_` tests. It cannot be run locally on Windows; read the existing job closely and keep the YAML minimal.
   - Done when: the workflow file is valid YAML and mirrors the existing job.
 
 ## feat: out of memory
@@ -303,7 +303,7 @@ Releases 0.9.0 to 1.0.0. Behaviour of each feature is in docs/SPEC.md, hard deci
   - Do: Review runtime/rt.c and lib/*.nl for: size arithmetic that can overflow in allocation, list growth and string building, out-of-bounds reads in UTF-8 handling, the collector's header and root handling, the file table (stale or negative handles, use after close), environment and argument handling, `extern func` string lifetimes. Fix what can corrupt memory or leak files, and add a test for each fix.
   - Done when: each finding is fixed or recorded as accepted with a reason, and the suite passes.
 - [ ] docs: describe the security model in SECURITY.md
-  - Do: Rewrite SECURITY.md in a few short sections: what a NikLang program can do (full access to files, environment and the process, there is no sandbox), what the compiler guarantees (memory safety of the language, the `extern func` boundary), how to report a vulnerability, which versions get fixes. Keep the existing reporting contact.
+  - Do: Rewrite SECURITY.md in a few short sections: what a Nickel program can do (full access to files, environment and the process, there is no sandbox), what the compiler guarantees (memory safety of the language, the `extern func` boundary), how to report a vulnerability, which versions get fixes. Keep the existing reporting contact.
   - Done when: SECURITY.md matches what the review found.
 
 ## docs: freeze the language specification
@@ -315,11 +315,11 @@ Releases 0.9.0 to 1.0.0. Behaviour of each feature is in docs/SPEC.md, hard deci
 ## feat: documentation site
 
 - [ ] feat: create the Astro Starlight site and the GitHub Pages workflow
-  - Do: `website/` as an Astro project with the Starlight theme (use `npm create astro` style defaults with the latest stable versions, commit package-lock.json). Configure `site: "https://nikitaberezhnyj.github.io"` and `base: "/NikLang"`, the logo and favicon from assets/icon.png, a sidebar with the sections Getting started, Language, Standard library, Tools, Reference, and a splash landing page with the language in one sentence, a short example and an install link. Add `.github/workflows/docs.yml`: build the site on pushes and pull requests, deploy to GitHub Pages (`actions/upload-pages-artifact` and `actions/deploy-pages`) only on pushes to `main`. Keep .gitignore entries for `node_modules`, `dist` and `.astro`.
+  - Do: `website/` as an Astro project with the Starlight theme (use `npm create astro` style defaults with the latest stable versions, commit package-lock.json). Configure `site: "https://nikitaberezhnyj.github.io"` and `base: "/Nickel"`, the logo and favicon from assets/icon.png, a sidebar with the sections Getting started, Language, Standard library, Tools, Reference, and a splash landing page with the language in one sentence, a short example and an install link. Add `.github/workflows/docs.yml`: build the site on pushes and pull requests, deploy to GitHub Pages (`actions/upload-pages-artifact` and `actions/deploy-pages`) only on pushes to `main`. Keep .gitignore entries for `node_modules`, `dist` and `.astro`.
   - Done when: the site builds with no warnings about missing pages and the workflow is valid.
   - Check: `npm --prefix website ci && npm --prefix website run build`
 - [ ] test: check the code samples in the documentation
-  - Do: `website/scripts/check-samples.mjs` finds the compiler (`build/niklang` or `build/niklang.exe`, or the path in `NIKLANG`), extracts every fenced block tagged `nl` from `website/src/content/docs/**/*.md*` and runs `niklang --check` on it (blocks tagged `nl run` are also run, and compared with the block tagged `text` that follows them; blocks that are fragments are tagged `nl-fragment` and skipped). Add the npm script `samples`, run it in docs.yml after building the compiler, and write the rule in AGENTS.md.
+  - Do: `website/scripts/check-samples.mjs` finds the compiler (`build/nickel` or `build/nickel.exe`, or the path in `NICKEL`), extracts every fenced block tagged `nl` from `website/src/content/docs/**/*.md*` and runs `nickel --check` on it (blocks tagged `nl run` are also run, and compared with the block tagged `text` that follows them; blocks that are fragments are tagged `nl-fragment` and skipped). Add the npm script `samples`, run it in docs.yml after building the compiler, and write the rule in AGENTS.md.
   - Done when: it passes on the pages that exist and fails on a sample with a type error.
   - Check: `node website/scripts/check-samples.mjs`
 - [ ] docs: write the getting started and installation pages
@@ -335,20 +335,20 @@ Releases 0.9.0 to 1.0.0. Behaviour of each feature is in docs/SPEC.md, hard deci
   - Do: One page per module in lib/ (`std/math`, `std/io`, `std/os`, `std/time`, `std/random`) plus pages for everything built in: the built-in functions, string helpers, char methods, int methods, list methods, `Map`, `Set`, the assertions and the built-in interfaces (read `lib/core/` and the compiler's built-ins); list every exported name with its signature, behaviour, errors it throws, and a checked example. Read the sources in lib/ so nothing is missed or invented.
   - Done when: the site builds, the samples pass, and every exported name of every module appears.
 - [ ] docs: write the tools pages, the grammar and the compatibility promise
-  - Do: Pages for `niklang format` (every `.editorconfig` key with its default), `niklang test` (the test syntax, assertions, filtering, exit codes), diagnostics, the optimization levels and benchmarks, the full grammar (move docs/grammar.txt into `website/src/content/docs/reference/grammar.md`, delete the old file, update every link to it), and the compatibility promise from SPEC "v1.0.0" with a changelog page that lists every release from 0.2.0 using the git history and docs/ROADMAP.md.
+  - Do: Pages for `nickel format` (every `.editorconfig` key with its default), `nickel test` (the test syntax, assertions, filtering, exit codes), diagnostics, the optimization levels and benchmarks, the full grammar (move docs/grammar.txt into `website/src/content/docs/reference/grammar.md`, delete the old file, update every link to it), and the compatibility promise from SPEC "v1.0.0" with a changelog page that lists every release from 0.2.0 using the git history and docs/ROADMAP.md.
   - Done when: the site builds, the samples pass, and no link points to docs/grammar.txt.
 - [ ] docs: shorten the README and update the contributing guide
-  - Do: Cut README.md to about 80 lines: what NikLang is, one short example, install and first run, links to the documentation site (`https://nikitaberezhnyj.github.io/NikLang/`), license, contributing. Remove the duplicated language tour and the old flag table. Rewrite CONTRIBUTING.md around this project: build, test, golden tests, branches and Conventional Commits, how to add a language feature (grammar, lexer, parser, sema, codegen, tests, docs), the development flags. Fix the link to the roadmap and check that no document still mentions removed files.
+  - Do: Cut README.md to about 80 lines: what Nickel is, one short example, install and first run, links to the documentation site (`https://nikitaberezhnyj.github.io/Nickel/`), license, contributing. Remove the duplicated language tour and the old flag table. Rewrite CONTRIBUTING.md around this project: build, test, golden tests, branches and Conventional Commits, how to add a language feature (grammar, lexer, parser, sema, codegen, tests, docs), the development flags. Fix the link to the roadmap and check that no document still mentions removed files.
   - Done when: README.md and CONTRIBUTING.md are accurate and every link in them works.
 
 ## chore: macOS builds
 
 - [ ] chore: build and test macOS binaries without blocking the release
-  - Do: In .github/workflows/release.yml add a separate `macos` job (`macos-latest`, `continue-on-error: true`, not listed in `needs` of the release job) that installs ninja and LLVM with Homebrew, builds, runs the tests, and uploads a `niklang-vX.Y.Z-macos-arm64.tar.gz` that a later step of the release job attaches when it exists. Check that src/toolchain.cpp does not assume x86_64 or Windows where macOS needs something else (target triple, linker, `cc`). It cannot be run locally; keep the change small and say in docs/PROGRESS.md that the first run on GitHub is the verification.
+  - Do: In .github/workflows/release.yml add a separate `macos` job (`macos-latest`, `continue-on-error: true`, not listed in `needs` of the release job) that installs ninja and LLVM with Homebrew, builds, runs the tests, and uploads a `nickel-vX.Y.Z-macos-arm64.tar.gz` that a later step of the release job attaches when it exists. Check that src/toolchain.cpp does not assume x86_64 or Windows where macOS needs something else (target triple, linker, `cc`). It cannot be run locally; keep the change small and say in docs/PROGRESS.md that the first run on GitHub is the verification.
   - Done when: the workflow file is valid YAML and a failed macOS job cannot stop a release.
 
 ## chore: release 1.0.0
 
 - [ ] chore: release 1.0.0
   - Do: Set `VERSION` to 1.0.0. In docs/ROADMAP.md move v1.0.0 to "Released" and keep v1.1.0 (language server and VS Code checks) as the only planned item. Run the whole suite, the stress and optimization variants, the formatter round trip, and the site build with its samples, and fix what fails. Write a final entry in docs/PROGRESS.md saying what the user must do: enable GitHub Pages with source "GitHub Actions", merge `dev` into `main`, and check the macOS job on the first run.
-  - Done when: everything above passes and `niklang --version` prints `niklang 1.0.0`.
+  - Done when: everything above passes and `nickel --version` prints `nickel 1.0.0`.

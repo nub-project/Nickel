@@ -1,4 +1,4 @@
-# NikLang
+# Nickel
 
 A statically typed, compiled programming language with a garbage collector. The compiler is written in C++, emits LLVM IR as text and builds executables with clang and a C compiler. These are the terms the language and its documentation use.
 
@@ -63,10 +63,10 @@ One `.nl` file. Only what is marked `export` is visible to the files that import
 _Avoid_: package, unit
 
 **Standard library**:
-The modules imported as `std/<name>` for what is not part of the language: the operating system, files, time, random numbers, math. Written in NikLang and embedded in the compiler.
+The modules imported as `std/<name>` for what is not part of the language: the operating system, files, time, random numbers, math. Written in Nickel and embedded in the compiler.
 
 **Core library**:
-The part of the language written in NikLang in `lib/core/` and always loaded: `Map`, `Set`, the list methods, assertions. A declaration with the same name in the user's file shadows it. See ADR 0004.
+The part of the language written in Nickel in `lib/core/` and always loaded: `Map`, `Set`, the list methods, assertions. A declaration with the same name in the user's file shadows it. See ADR 0004.
 _Avoid_: prelude, builtins module
 
 **Built-in**:
@@ -84,10 +84,10 @@ The garbage collector in the runtime that reclaims blocks nothing can reach. See
 ## Compiler development
 
 **Test file**:
-A file named `*.test.nl` holding `test "name" { }` blocks; the only place such blocks may appear and the only kind of file `niklang test` runs.
+A file named `*.test.nl` holding `test "name" { }` blocks; the only place such blocks may appear and the only kind of file `nickel test` runs.
 
 **Golden test**:
-A CTest test that runs `niklang` on a file from `test/` and compares its whole output with a stored expectation.
+A CTest test that runs `nickel` on a file from `test/` and compares its whole output with a stored expectation.
 
 **Development flag**:
 A compiler option for testing the compiler itself (`--dump-tokens`, `--dump-ast`, `--plain-diagnostics`). Not part of the stable command line.

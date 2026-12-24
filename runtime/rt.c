@@ -24,7 +24,7 @@ __attribute__((constructor)) static void use_utf8_console(void)
 }
 #endif
 
-// The pending NikLang error, or NULL. Compiled code checks it after every call that can fail.
+// The pending Nickel error, or NULL. Compiled code checks it after every call that can fail.
 char *nl_error;
 // -1 when the pending error is a string message, otherwise the class number of the thrown object.
 int64_t nl_error_tag;

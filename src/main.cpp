@@ -27,8 +27,8 @@ static int report(const std::string &file, const std::vector<Diagnostic> &errors
 }
 
 static const char *helpText =
-    "Usage: niklang <file.nl> [option]\n"
-    "       niklang <file.nl> -o <exe>\n"
+    "Usage: nickel <file.nl> [option]\n"
+    "       nickel <file.nl> -o <exe>\n"
     "\n"
     "  (none)       build, run and delete the executable\n"
     "  -o <exe>     build an executable and do not run it\n"
@@ -39,7 +39,7 @@ static const char *helpText =
 
 static int usageError(const std::string &reason)
 {
-    std::cerr << "niklang: " << reason << "; try niklang --help\n";
+    std::cerr << "nickel: " << reason << "; try nickel --help\n";
     return 2;
 }
 
@@ -65,7 +65,7 @@ static int parseArguments(const std::vector<std::string> &args, Options &options
         }
         if (arg == "--version" || arg == "-V")
         {
-            std::cout << "niklang " NIKLANG_VERSION "\n";
+            std::cout << "nickel " NICKEL_VERSION "\n";
             return 0;
         }
         if (arg == "-o")

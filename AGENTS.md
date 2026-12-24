@@ -1,4 +1,4 @@
-# NikLang
+# Nickel
 
 A statically typed, compiled language: a C++20 compiler that emits LLVM IR text, builds executables with clang plus a C compiler, and links a C runtime (`runtime/rt.c`) with a garbage collector. Product details are in docs/SPEC.md, the plan in docs/TODO.md, discoveries in docs/PROGRESS.md, terms in docs/GLOSSARY.md, hard-to-reverse decisions in docs/adr/.
 
@@ -7,14 +7,14 @@ A statically typed, compiled language: a C++20 compiler that emits LLVM IR text,
 - Build: `cmake --build build`
 - Test all: `ctest --test-dir build --output-on-failure` (parallel: add `-j8`)
 - Test one: `ctest --test-dir build -R run_structs --output-on-failure`
-- Run a program: `build/niklang file.nl` (`build\niklang.exe` on Windows)
-- Development flags: `build/niklang file.nl --dump-tokens` prints the tokens, `--dump-ast` prints the syntax tree
+- Run a program: `build/nickel file.nl` (`build\nickel.exe` on Windows)
+- Development flags: `build/nickel file.nl --dump-tokens` prints the tokens, `--dump-ast` prints the syntax tree
 - Documentation site (from v1.0.0 work): `npm --prefix website ci`, then `npm --prefix website run build`
 
 ## Layout
 - `src/` — the compiler: `lexer`, `parser`, `ast`, `sema`, `codegen`, `loader` (imports), `toolchain` (clang and the C compiler), `main` (command line)
 - `runtime/rt.c` — the C runtime: allocation, collector, strings, errors, I/O
-- `lib/*.nl` — the standard library in NikLang, embedded as `std/<name>`; `lib/core/*.nl` is the always-loaded core library, one file per area
+- `lib/*.nl` — the standard library in Nickel, embedded as `std/<name>`; `lib/core/*.nl` is the always-loaded core library, one file per area
 - `test/` — `.nl` inputs; `test/golden/` expected tokens, trees and check output; `test/run/*.expected` expected program output; `test/modules/<case>/` multi-file cases
 - `docs/grammar.txt` — the grammar and language notes
 - `website/` — the documentation site (created in v1.0.0)
@@ -29,7 +29,7 @@ A statically typed, compiled language: a C++20 compiler that emits LLVM IR text,
 - Syntax changes update docs/grammar.txt in the same task. Do not add top-level documents; docs live in `docs/` or `website/`.
 - Every heap allocation in generated code and the runtime goes through `nl_alloc`. Anything the collector must see is reachable from globals, the stack or the pending error. See docs/adr/0001-garbage-collector.md.
 - Language or library (ADR 0004): what Rust, Go, C#, Python and JavaScript build in is built in here too, written in `lib/core/` when it is ordinary code, and not a `std/` module. `std/` is for the operating system, files, time, random numbers and math. User declarations shadow core library names.
-- Tests of NikLang code written in NikLang go in `*.test.nl` files and run with `niklang test`; compiler tests stay golden tests.
+- Tests of Nickel code written in Nickel go in `*.test.nl` files and run with `nickel test`; compiler tests stay golden tests.
 - `extern func` takes and returns only `int`, `float` and `string`.
 - Format C++ with `.clang-format`. Write English everywhere in the repository.
 - The compiler needs `clang` and a C compiler. On Windows `clang` may not be in `PATH`; the driver falls back to `C:\Program Files\LLVM\bin`. AddressSanitizer runs only in the Linux CI job.
