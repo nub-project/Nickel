@@ -24,3 +24,7 @@ Facts for later sessions that the code does not show.
 - `test/modules/test_blocks/` holds `*.test.nl` fixtures that are broken on purpose, so `nickel test test` or `nickel test` from the repository root fails on them; point the runner at `test/unit` or its own fixtures.
 - Core functions that are a name in user files (not only a list method) are the `export func`s of `lib/core/` whose first parameter is not a list; sema keeps them in `coreFuncs_`. A call of `assertEqual` with a `Stringable` type is redirected in sema (`showValues`) to `assertEqualShown`.
 - `test/runner/` and `test/modules/test_ignored/` are also fixtures of `nickel test` that fail on purpose.
+- Optimization and the collector: heap words must be read through a `may_alias` type, and `collect` spills registers with `__builtin_unwind_init` because glibc's `setjmp` mangles the frame pointer register. The Windows tests cannot show the second problem, so the Linux CI job is its first check.
+- Every generated function that checks the stack needs `"disable-tail-calls"="true"`, or endless recursion becomes a loop at `-O2`.
+- To look for premature frees, temporarily `memset` blocks before `free` in the sweep; otherwise freed data usually survives and stress tests still pass.
+- With the `opt_` copies the suite has 396 tests and `ctest -j8` takes about 85 seconds on Windows. A new run test added to `stress_tests` gets its copies automatically.
