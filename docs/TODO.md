@@ -121,7 +121,7 @@ Releases 0.9.0 to 1.0.0. Behaviour of each feature is in docs/SPEC.md, hard deci
 
 ## feat: lambdas and closures
 
-- [ ] feat: parse lambdas
+- [x] feat: parse lambdas
   - Do: `(x) => x * 2`, `(int a, int b) => a + b`, `() => { print("hi"); }` as expressions; a lambda is told from a parenthesized expression by looking for `)` followed by `=>`. Expression body or block body. AST nodes, dump output, docs/grammar.txt. Tests `ast_lambdas`, `ast_lambdas_errors`.
   - Done when: `(a) + b` and `(a)` as grouped expressions still parse as before.
   - Check: `cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build -R ast_lambdas --no-tests=error`
