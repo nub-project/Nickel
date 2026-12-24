@@ -1,0 +1,42 @@
+test/sema/function_types_errors.nl:21:9: error: cannot assign 'func(int) -> int' to 'n' of type 'int'
+test/sema/function_types_errors.nl:22:9: error: 'print' is built in and cannot be used as a value
+test/sema/function_types_errors.nl:23:9: error: 'first' is generic and cannot be used as a value
+test/sema/function_types_errors.nl:24:9: error: undeclared variable 'missing'
+test/sema/function_types_errors.nl:25:1: error: cannot assign to the function 'double'
+test/sema/function_types_errors.nl:28:24: error: cannot assign 'func(int) -> int' to 'a' of type 'func(int) -> float'
+test/sema/function_types_errors.nl:29:24: error: cannot assign 'func(int) -> int' to 'b' of type 'func(float) -> int'
+test/sema/function_types_errors.nl:30:22: error: cannot assign 'func(float) -> int' to 'c' of type 'func(int) -> int'
+test/sema/function_types_errors.nl:31:20: error: cannot assign 'func() -> Child' to 'd' of type 'func() -> Base'
+test/sema/function_types_errors.nl:32:15: error: cannot assign 'func(int) -> int' to 'f' of type 'func(int)'
+test/sema/function_types_errors.nl:36:3: error: argument 1 of 'g' must be 'int' but is 'string'
+test/sema/function_types_errors.nl:37:1: error: 'g' expects 1 argument(s) but got 2
+test/sema/function_types_errors.nl:38:12: error: cannot assign 'int' to 's' of type 'string'
+test/sema/function_types_errors.nl:39:1: error: 'g' is not generic and takes no type arguments
+test/sema/function_types_errors.nl:40:1: error: 'n' is a variable, not a function
+test/sema/function_types_errors.nl:41:1: error: cannot call a value of type 'int'
+test/sema/function_types_errors.nl:43:10: error: argument 1 of the function must be 'int' but is 'string'
+test/sema/function_types_errors.nl:45:1: error: the function expects 1 argument(s) but got 0
+test/sema/function_types_errors.nl:46:35: error: argument 1 of 'h' must be 'int' but is 'bool'
+test/sema/function_types_errors.nl:48:12: error: argument 1 of 'run' must be 'int' but is 'string'
+test/sema/function_types_errors.nl:49:1: error: class 'Holder' has no method 'count'
+test/sema/function_types_errors.nl:50:1: error: class 'Holder' has no method 'nothing'
+test/sema/function_types_errors.nl:51:1: error: the field 'hidden' of 'Holder' is private
+test/sema/function_types_errors.nl:51:1: error: cannot call a value of '(func(int) -> int)?', it may be null: check it with '!= null' first
+test/sema/function_types_errors.nl:52:15: error: argument 1 of 'shared' must be 'int' but is 'string'
+test/sema/function_types_errors.nl:54:1: error: cannot call 'run' of 'Holder?', it may be null: use '?.', '??' or check it with '!= null' first
+test/sema/function_types_errors.nl:55:1: error: '?.' cannot call the function in the field 'run', check for null and use '.'
+test/sema/function_types_errors.nl:56:9: error: expression has no value
+test/sema/function_types_errors.nl:59:15: error: function values cannot be compared
+test/sema/function_types_errors.nl:60:16: error: function values cannot be compared
+test/sema/function_types_errors.nl:63:22: error: cannot assign 'null' to 'e' of type 'func(int) -> int'
+test/sema/function_types_errors.nl:64:1: error: 'noValue' must be given a value: func(int) -> int cannot be null, write (func(int) -> int)? or add '= ...'
+test/sema/function_types_errors.nl:65:16: error: the field 'run' needs a value: func(int) -> int cannot be null, or declare it as (func(int) -> int)?
+test/sema/function_types_errors.nl:66:16: error: this value can never be null, it is 'func(int) -> int'
+test/sema/function_types_errors.nl:68:1: error: cannot call a value of '(func(int) -> int)?', it may be null: check it with '!= null' first
+test/sema/function_types_errors.nl:69:1: error: cannot call a value of '(func(int) -> int)?', it may be null: check it with '!= null' first
+test/sema/function_types_errors.nl:70:3: error: cannot assign '(func(int) -> int)?' to 'g' of type 'func(int) -> int'
+test/sema/function_types_errors.nl:73:7: error: cannot print a value of type 'func(int) -> int'
+test/sema/function_types_errors.nl:77:12: error: type parameter 'T' of 'apply' is 'string' from an earlier argument, but argument 2 gives 'int'
+test/sema/function_types_errors.nl:78:9: error: cannot assign 'float' to 'w' of type 'int'
+test/sema/function_types_errors.nl:79:10: error: type parameter 'T' of 'apply' is 'int' from an earlier argument, but argument 2 gives 'string'
+test/sema/function_types_errors.nl:80:1: error: cannot infer type parameter 'R' of 'apply'; write the type arguments, as in apply<...>(...)

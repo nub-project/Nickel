@@ -341,6 +341,9 @@ class Monomorphizer
             rewrite(inner);
             t.elem = std::make_shared<const Type>(std::move(inner));
         }
+        if (t.kind == TypeKind::Function)
+            for (Type &a : t.args)
+                rewrite(a);
         if ((t.kind == TypeKind::Class || t.kind == TypeKind::Struct) && !t.args.empty())
         {
             for (Type &a : t.args)

@@ -123,7 +123,8 @@ struct BoolLit
 struct Ident
 {
     std::string name;
-    std::string symbol; // set by sema for an imported constant: the program-wide name of its global
+    std::string symbol;      // set by sema for an imported constant or a function: its program-wide name
+    bool isFunction = false; // set by sema: names a top-level function used as a value
 };
 struct Unary
 {
