@@ -280,7 +280,8 @@ add_golden_test(check_closures_errors test/sema/closures_errors.nl --check test/
 add_golden_test(run_modules_function_values test/modules/function_values/main.nl "" test/modules/function_values/main.expected)
 
 # The same programs again with a collection before every allocation, which exposes any value the collector forgets.
-foreach(name gc arrays classes inheritance text error_objects try_catch nullable structs structs_inline switch_expr static_members abstract_final constructors_overload interfaces_extend wrapping primitive_methods generic_functions generic_types bounds builtin_interfaces core_library list_sort map set function_values closures list_function_methods unicode_escapes case_mapping char_methods string_helpers string_split_join io_runtime std_io std_io_errors std_os std_random assertions)
+set(stress_tests gc arrays classes inheritance text error_objects try_catch nullable structs structs_inline switch_expr static_members abstract_final constructors_overload interfaces_extend wrapping primitive_methods generic_functions generic_types bounds builtin_interfaces core_library list_sort map set function_values closures list_function_methods unicode_escapes case_mapping char_methods string_helpers string_split_join io_runtime std_io std_io_errors std_os std_random assertions)
+foreach(name ${stress_tests})
   add_golden_test(stress_${name} test/run/${name}.nl "" test/run/${name}.expected)
   set_tests_properties(stress_${name} PROPERTIES ENVIRONMENT NL_GC_STRESS=1)
 endforeach()
@@ -341,3 +342,37 @@ foreach(case spaces tabs tabs/nearer tabs/isolated comments)
       -DEXPECTED=${folder}/output.expected -DOUTPUT=${CMAKE_BINARY_DIR}/format_editorconfig_${name}.out
       -DFLAGS=--config-for=${folder}/input.nl -P ${CMAKE_SOURCE_DIR}/test/run_format.cmake)
 endforeach()
+
+# Copies of run tests at other optimization levels; the default level is -O2.
+function(add_optimization_test prefix original input expected)
+  set(name ${prefix}_${original})
+  add_golden_test(${name} ${input} ${ARGN} ${expected})
+  # These tests use temporary files or environment variables of their own.
+  if(original MATCHES "^(io_runtime|std_io|std_io_errors)$")
+    set_tests_properties(${name} PROPERTIES RESOURCE_LOCK ${original}_files)
+  elseif(original STREQUAL "std_os")
+    set_property(TEST ${name} APPEND PROPERTY ENVIRONMENT "NL_OS_TEST=значення = value")
+  endif()
+endfunction()
+
+foreach(level O0 O3)
+  foreach(name ${stress_tests} stack_overflow tail_recursion overflow)
+    add_optimization_test(opt_${level} ${name} test/run/${name}.nl test/run/${name}.expected -${level})
+  endforeach()
+  add_optimization_test(opt_${level} modules_generic_types test/modules/generic_types/main.nl
+    test/modules/generic_types/main.expected -${level})
+  add_test(NAME opt_${level}_unit_tests
+    COMMAND ${CMAKE_COMMAND} -DNICKEL=$<TARGET_FILE:nickel> -DSRC=${CMAKE_SOURCE_DIR} -DLEVEL=-${level}
+      -P ${CMAKE_SOURCE_DIR}/test/unit_tests.cmake)
+endforeach()
+
+foreach(name ${stress_tests})
+  add_optimization_test(opt_O2_stress ${name} test/run/${name}.nl test/run/${name}.expected -O2)
+  set_property(TEST opt_O2_stress_${name} APPEND PROPERTY ENVIRONMENT NL_GC_STRESS=1)
+endforeach()
+add_optimization_test(opt_O2_stress modules_generic_types test/modules/generic_types/main.nl
+  test/modules/generic_types/main.expected -O2)
+add_test(NAME opt_O2_stress_unit_tests
+  COMMAND ${CMAKE_COMMAND} -DNICKEL=$<TARGET_FILE:nickel> -DSRC=${CMAKE_SOURCE_DIR} -DLEVEL=-O2
+    -P ${CMAKE_SOURCE_DIR}/test/unit_tests.cmake)
+set_tests_properties(opt_O2_stress_unit_tests PROPERTIES ENVIRONMENT NL_GC_STRESS=1)
