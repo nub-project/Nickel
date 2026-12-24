@@ -189,7 +189,7 @@ Releases 0.9.0 to 1.0.0. Behaviour of each feature is in docs/SPEC.md, hard deci
 
 ## feat: time and random
 
-- [ ] feat: add std/time
+- [x] feat: add std/time
   - Do: New `lib/time.nl`: `nowMillis() -> int` (Unix time), `monotonicNanos() -> int`, `sleep(ms)`. Test `run_std_time` checks that the monotonic clock never goes back and that `sleep(50)` takes at least 40 ms.
   - Done when: the test is stable on Windows and Linux.
   - Check: `cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build -R run_std_time --no-tests=error`

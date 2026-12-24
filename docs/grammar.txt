@@ -265,6 +265,11 @@ Process (import from "std/os")
   - exit(code) ends the program at once: printed output is flushed and no finally block runs.
   - Arguments and environment values that are not valid UTF-8 are repaired like input.
 
+Time (import from "std/time")
+  - nowMillis() -> int is Unix time in milliseconds. It follows the system clock, which can be set back.
+  - monotonicNanos() -> int never goes back. Its origin is arbitrary, so only differences mean anything.
+  - sleep(ms) waits at least that many milliseconds; zero or less returns at once.
+
 Core library
   - Built into every program, with no import. A user's declaration with the name of a core class or
     interface hides it. The list methods are not names of their own, so a user's func sort does not affect xs.sort().
