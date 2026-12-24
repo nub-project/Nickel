@@ -1,0 +1,28 @@
+var auto double = (lambda (x) (* x 2))
+var auto add = (lambda (int a, int b) (+ a b))
+var auto hello = (lambda () {
+  expr (call print "hi")
+})
+var auto empty = (lambda () {
+})
+var auto mixed = (lambda (int a, b) a)
+var auto compound = (lambda (Box<int> box, int[] xs, (func(int) -> int)? f, func() g) box)
+var auto nested = (lambda (x) (lambda (y) (+ x y)))
+var auto called = (invoke (lambda (x) x) 5)
+expr (call apply 3 (lambda (x) (+ x 1)) (lambda () 0))
+expr (= f (lambda (x) (+= total x)))
+var auto chosen = (?? f (lambda (x) x))
+var auto block = (lambda (int n) {
+  if (> n 0)
+    expr (call each (lambda (x) {
+      expr (call print (+ x n))
+    }))
+  return n
+})
+func make() -> func(int) -> int
+  return (lambda (x) x)
+expr a
+expr (+ a b)
+expr a
+expr (call a b)
+expr (* (+ a b) c)

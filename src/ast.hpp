@@ -99,6 +99,20 @@ const char *accessName(Access access);
 
 struct Expr;
 using ExprPtr = std::unique_ptr<Expr>;
+struct Stmt;
+using StmtPtr = std::unique_ptr<Stmt>;
+
+struct Block
+{
+    std::vector<StmtPtr> stmts;
+};
+struct Param
+{
+    Type type;
+    std::string name;
+    Access access = Access::Private; // fields only
+    bool isFinal = false;            // fields only: set in the constructor or the class literal, never later
+};
 
 struct IntLit
 {
@@ -224,23 +238,24 @@ struct SwitchExpr
     std::vector<SwitchValueArm> arms;
 };
 
+// (x) => x * 2, (int a) => { ... }
+struct Lambda
+{
+    std::vector<Param> params; // the type is Error when it is not written
+    ExprPtr value;             // the expression body; null when the body is a block
+    Block body;
+};
+
 struct Expr
 {
     std::variant<IntLit, FloatLit, StringLit, CharLit, BoolLit, Ident, Unary, Binary, Assign, IncDec, Template,
-                 ArrayLit, Index, NullLit, Member, ClassLit, New, SuperCall, Call, SwitchExpr>
+                 ArrayLit, Index, NullLit, Member, ClassLit, New, SuperCall, Call, SwitchExpr, Lambda>
         node;
     int line;
     int col;
     Type type = Type::Error; // filled in by sema
 };
 
-struct Stmt;
-using StmtPtr = std::unique_ptr<Stmt>;
-
-struct Block
-{
-    std::vector<StmtPtr> stmts;
-};
 struct VarDecl
 {
     Type type;
@@ -313,13 +328,6 @@ struct Try
     Block body;
     std::vector<CatchClause> handlers; // tried in order, the first whose type fits takes the error
     std::optional<Block> finallyBody;
-};
-struct Param
-{
-    Type type;
-    std::string name;
-    Access access = Access::Private; // fields only
-    bool isFinal = false;            // fields only: set in the constructor or the class literal, never later
 };
 struct TypeParam
 {

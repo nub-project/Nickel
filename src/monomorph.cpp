@@ -11,6 +11,7 @@ namespace
 constexpr int maxDepth = 32;
 
 template <class N> N copyNode(const N &n);
+Block copyBlock(const Block &b);
 
 ExprPtr copyExpr(const ExprPtr &e)
 {
@@ -67,11 +68,11 @@ template <class N> N copyNode(const N &n)
             out.arms.push_back({copyExprs(arm.patterns), arm.isElse, copyExpr(arm.value)});
         return out;
     }
+    else if constexpr (std::is_same_v<N, Lambda>)
+        return {n.params, copyExpr(n.value), copyBlock(n.body)};
     else
         return n;
 }
-
-Block copyBlock(const Block &b);
 
 StmtPtr copyStmt(const StmtPtr &s)
 {

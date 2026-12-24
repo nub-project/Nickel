@@ -1602,6 +1602,12 @@ class Analyzer
         return missing.empty();
     }
 
+    Type infer(Lambda &, const Expr &e)
+    {
+        error(e, "lambdas are not supported yet");
+        return Type::Error;
+    }
+
     Type infer(SwitchExpr &n, const Expr &e)
     {
         std::optional<Type> expected = expected_;
