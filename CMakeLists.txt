@@ -237,7 +237,7 @@ add_golden_test(check_closures_errors test/sema/closures_errors.nl --check test/
 add_golden_test(run_modules_function_values test/modules/function_values/main.nl "" test/modules/function_values/main.expected)
 
 # The same programs again with a collection before every allocation, which exposes any value the collector forgets.
-foreach(name gc arrays classes inheritance text error_objects try_catch nullable structs structs_inline switch_expr static_members abstract_final constructors_overload interfaces_extend wrapping primitive_methods generic_functions generic_types bounds builtin_interfaces core_library list_sort map set function_values closures list_function_methods unicode_escapes case_mapping string_helpers string_split_join io_runtime std_io std_io_errors std_os)
+foreach(name gc arrays classes inheritance text error_objects try_catch nullable structs structs_inline switch_expr static_members abstract_final constructors_overload interfaces_extend wrapping primitive_methods generic_functions generic_types bounds builtin_interfaces core_library list_sort map set function_values closures list_function_methods unicode_escapes case_mapping string_helpers string_split_join io_runtime std_io std_io_errors std_os std_random)
   add_golden_test(stress_${name} test/run/${name}.nl "" test/run/${name}.expected)
   set_tests_properties(stress_${name} PROPERTIES ENVIRONMENT NL_GC_STRESS=1)
 endforeach()
@@ -251,6 +251,7 @@ set_tests_properties(run_std_io_errors stress_std_io_errors PROPERTIES RESOURCE_
 add_golden_test(run_std_os test/run/std_os.nl "" test/run/std_os.expected)
 set_property(TEST run_std_os stress_std_os APPEND PROPERTY ENVIRONMENT "NL_OS_TEST=значення = value")
 add_golden_test(run_std_time test/run/std_time.nl "" test/run/std_time.expected)
+add_golden_test(run_std_random test/run/std_random.nl "" test/run/std_random.expected)
 add_test(NAME cli_program_args
   COMMAND ${CMAKE_COMMAND} -DNICKEL=$<TARGET_FILE:nickel> -DSRC=${CMAKE_SOURCE_DIR} -DBIN=${CMAKE_BINARY_DIR}
     -P ${CMAKE_SOURCE_DIR}/test/cli_program_args.cmake)
