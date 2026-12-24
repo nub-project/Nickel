@@ -171,7 +171,7 @@ Releases 0.9.0 to 1.0.0. Behaviour of each feature is in docs/SPEC.md, hard deci
 
 ## feat: files
 
-- [ ] feat: add a file API to the runtime
+- [x] feat: add a file API to the runtime
   - Do: In rt.c a table of open files addressed by `int` handles, with open (modes read, write, append), read a line, read everything, write, flush, close, exists and remove. Paths are UTF-8; on Windows convert to UTF-16 and use the wide functions so Cyrillic paths work. Failures set the catchable error string used by the other runtime errors. Reading validates the bytes as UTF-8 the way `input()` does. Bind them with `extern func` declarations inside the test file for now. Test `run_io_runtime` writes, appends and reads back a temporary file in the working directory and removes it.
   - Done when: the test passes, including a file whose name is Cyrillic.
   - Check: `cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build -R run_io_runtime --no-tests=error`
