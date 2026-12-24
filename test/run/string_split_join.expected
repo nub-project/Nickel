@@ -1,0 +1,15 @@
+3 [a][b][c] true
+1 [] true
+2 [][] true
+3 [a][][b] true
+3 [][a][] true
+1 [abc] true
+3 [Київ][Львів][Одеса] true
+3 [раз][два][три] true
+2 [][a] true
+1 [ab] true
+7 [Ї][ж][а][к][ ][𝄞][!] true
+1 [] true
+[][solo]
+one+two+three
+21 true

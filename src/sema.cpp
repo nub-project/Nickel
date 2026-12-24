@@ -485,6 +485,14 @@ class Analyzer
         {"repeat", {{Type::String, Type::Int}, Type::String}},
         {"toUpper", {{Type::String}, Type::String}},
         {"toLower", {{Type::String}, Type::String}},
+        // Keyed with '$', which no source name has, so that a user declaration of the plain name shadows them.
+        {"$contains", {{Type::String, Type::String}, Type::Bool}},
+        {"$startsWith", {{Type::String, Type::String}, Type::Bool}},
+        {"$endsWith", {{Type::String, Type::String}, Type::Bool}},
+        {"$trim", {{Type::String}, Type::String}},
+        {"$replace", {{Type::String, Type::String, Type::String}, Type::String}},
+        {"$split", {{Type::String, Type::String}, Type::list(Type::String)}},
+        {"$join", {{Type::list(Type::String), Type::String}, Type::String}},
     };
     int loopDepth_ = 0;
     int finallyDepth_ = 0;
@@ -747,7 +755,7 @@ class Analyzer
             error(at, "'" + name + "' is already declared");
         else if (visibleClasses_.count(name))
             error(at, "'" + name + "' is already the name of a class");
-        else if (visibleFuncs_.count(name))
+        else if (funcTaken(name))
             error(at, "'" + name + "' is already the name of a function");
         else
             scopes_.back()[name] = {type, isConst, "", captured};
@@ -948,7 +956,7 @@ class Analyzer
         visibleEnums_.clear();
         visibleClasses_ = coreClasses_;
         for (const std::string &name : builtins_)
-            visibleFuncs_[name] = name;
+            visibleFuncs_[name[0] == '$' ? name.substr(1) : name] = name;
         scopes_.clear();
         scopes_.emplace_back();
 
@@ -1123,7 +1131,7 @@ class Analyzer
                 error(at, "'" + import.from + "' does not export '" + exportedName + "'");
                 continue;
             }
-            if (visibleFuncs_.count(name) || visibleClasses_.count(name) || visibleEnums_.count(name) ||
+            if (funcTaken(name) || visibleClasses_.count(name) || visibleEnums_.count(name) ||
                 scopes_[0].count(name))
             {
                 error(at, "'" + name + "' is already declared");
@@ -1143,7 +1151,7 @@ class Analyzer
 
     void declareEnum(const EnumDecl &en, const Stmt &at)
     {
-        if (classTaken(en.name) || visibleEnums_.count(en.name) || visibleFuncs_.count(en.name) ||
+        if (classTaken(en.name) || visibleEnums_.count(en.name) || funcTaken(en.name) ||
             scopes_[0].count(en.name))
         {
             error(at, "'" + en.name + "' is already declared");
@@ -1162,6 +1170,12 @@ class Analyzer
     }
 
     // A core library class does not count: a declaration of the same name in a user file shadows it.
+    bool funcTaken(const std::string &name) const
+    {
+        auto it = visibleFuncs_.find(name);
+        return it != visibleFuncs_.end() && it->second[0] != '$';
+    }
+
     bool classTaken(const std::string &name) const
     {
         auto it = visibleClasses_.find(name);
@@ -1173,7 +1187,7 @@ class Analyzer
 
     void declareClass(const ClassDecl &cls, const Stmt &at)
     {
-        if (classTaken(cls.name) || visibleEnums_.count(cls.name) || visibleFuncs_.count(cls.name) ||
+        if (classTaken(cls.name) || visibleEnums_.count(cls.name) || funcTaken(cls.name) ||
             scopes_[0].count(cls.name))
         {
             error(at, "'" + cls.name + "' is already declared");
@@ -1492,7 +1506,7 @@ class Analyzer
 
     void declareFunction(FuncDecl &func, const Stmt &at)
     {
-        if ((visibleFuncs_.count(func.name) && !(inCore_ && builtins_.count(func.name))) ||
+        if ((funcTaken(func.name) && !(inCore_ && builtins_.count(func.name))) ||
             classTaken(func.name) || scopes_[0].count(func.name))
         {
             error(at, "function '" + func.name + "' is already declared");
@@ -2645,7 +2659,7 @@ class Analyzer
             return Type::Error;
         }
         const FuncSig &sig = funcs_.at(visible->second);
-        bool builtin = builtins_.count(n.name) && visible->second == n.name;
+        bool builtin = builtins_.count(visible->second);
         if (builtin || !sig.typeParams.empty())
         {
             error(e, "'" + n.name + "' is " + (builtin ? "built in" : "generic") + " and cannot be used as a value");
@@ -3054,7 +3068,7 @@ class Analyzer
     Type infer(Call &n, const Expr &e)
     {
         Type result = inferCall(n, e);
-        if (n.target || (!n.method && !builtins_.count(n.callee)))
+        if (n.target || (!n.method && !builtins_.count(n.callee) && !builtins_.count(n.symbol)))
             dropNarrowedGlobals(); // the function may have assigned any global
         return result;
     }

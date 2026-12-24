@@ -570,6 +570,65 @@ int64_t nl_index_of(const char *text, const char *needle)
     return index;
 }
 
+int nl_starts_with(const char *text, const char *prefix)
+{
+    return strncmp(text, prefix, strlen(prefix)) == 0;
+}
+
+int nl_ends_with(const char *text, const char *suffix)
+{
+    size_t length = strlen(text), size = strlen(suffix);
+    return size <= length && memcmp(text + length - size, suffix, size) == 0;
+}
+
+// The White_Space property of Unicode.
+static int is_space(int32_t c)
+{
+    return (c >= 0x09 && c <= 0x0D) || c == 0x20 || c == 0x85 || c == 0xA0 || c == 0x1680 ||
+           (c >= 0x2000 && c <= 0x200A) || c == 0x2028 || c == 0x2029 || c == 0x202F || c == 0x205F || c == 0x3000;
+}
+
+char *nl_trim(const char *text)
+{
+    const char *start = NULL, *end = text;
+    int size;
+    for (const char *p = text; *p; p += size)
+        if (!is_space(decode_utf8(p, &size)))
+        {
+            if (!start)
+                start = p;
+            end = p + size;
+        }
+    size_t length = start ? (size_t)(end - start) : 0;
+    char *result = nl_alloc(length + 1);
+    if (length)
+        memcpy(result, start, length);
+    result[length] = '\0';
+    return result;
+}
+
+char *nl_replace(const char *text, const char *old, const char *replacement)
+{
+    size_t old_length = strlen(old), new_length = strlen(replacement);
+    size_t count = 0;
+    if (old_length)
+        for (const char *p = strstr(text, old); p; p = strstr(p + old_length, old))
+            ++count;
+    char *result = nl_alloc(strlen(text) - count * old_length + count * new_length + 1);
+    char *out = result;
+    for (; count; --count)
+    {
+        const char *found = strstr(text, old);
+        memcpy(out, text, (size_t)(found - text));
+        out += found - text;
+        memcpy(out, replacement, new_length);
+        out += new_length;
+        text = found + old_length;
+    }
+    strcpy(out, text);
+    return result;
+}
+
 char *nl_repeat(const char *text, int64_t times)
 {
     if (times < 0)
@@ -715,6 +774,62 @@ void *nl_elem(NlList *list, int64_t index)
         return dummy_slot;
     }
     return list->data + index * list->elem_size;
+}
+
+// An empty separator splits into characters; an empty string is always one empty element.
+NlList *nl_split(const char *text, const char *separator)
+{
+    size_t separator_length = strlen(separator);
+    int64_t count = 1;
+    if (separator_length)
+        for (const char *p = strstr(text, separator); p; p = strstr(p + separator_length, separator))
+            ++count;
+    else if (*text)
+        count = char_count(text);
+    NlList *list = nl_list_new(count, sizeof(char *), 4);
+    for (int64_t i = 0; i < count; ++i)
+    {
+        size_t length;
+        if (i == count - 1)
+            length = strlen(text);
+        else if (separator_length)
+            length = (size_t)(strstr(text, separator) - text);
+        else
+        {
+            int size;
+            decode_utf8(text, &size);
+            length = (size_t)size;
+        }
+        char *piece = nl_alloc(length + 1);
+        memcpy(piece, text, length);
+        piece[length] = '\0';
+        ((char **)list->data)[i] = piece;
+        text += length + separator_length;
+    }
+    return list;
+}
+
+char *nl_join(const NlList *list, const char *separator)
+{
+    char *const *parts = (char *const *)list->data;
+    size_t separator_length = strlen(separator), total = 0;
+    for (int64_t i = 0; i < list->length; ++i)
+        total += strlen(parts[i]) + (i ? separator_length : 0);
+    char *result = nl_alloc(total + 1);
+    char *out = result;
+    for (int64_t i = 0; i < list->length; ++i)
+    {
+        if (i)
+        {
+            memcpy(out, separator, separator_length);
+            out += separator_length;
+        }
+        size_t length = strlen(parts[i]);
+        memcpy(out, parts[i], length);
+        out += length;
+    }
+    *out = '\0';
+    return result;
 }
 
 int64_t nl_list_len(NlList *list)

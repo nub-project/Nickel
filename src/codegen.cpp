@@ -35,6 +35,12 @@ declare i64 @nl_str_len(ptr)
 declare i64 @nl_str_byte_len(ptr)
 declare ptr @nl_substring(ptr, i64, i64)
 declare i64 @nl_index_of(ptr, ptr)
+declare i32 @nl_starts_with(ptr, ptr)
+declare i32 @nl_ends_with(ptr, ptr)
+declare ptr @nl_trim(ptr)
+declare ptr @nl_replace(ptr, ptr, ptr)
+declare ptr @nl_split(ptr, ptr)
+declare ptr @nl_join(ptr, ptr)
 declare ptr @nl_repeat(ptr, i64)
 declare ptr @nl_to_upper(ptr)
 declare ptr @nl_to_lower(ptr)
@@ -2011,6 +2017,29 @@ class Generator
         {
             std::string s = genExpr(*n.args[0]);
             return emit("call i64 @nl_index_of(ptr " + s + ", ptr " + genExpr(*n.args[1]) + ")");
+        }
+        if (n.symbol == "$contains" || n.symbol == "$startsWith" || n.symbol == "$endsWith")
+        {
+            std::string s = genExpr(*n.args[0]);
+            std::string args = "(ptr " + s + ", ptr " + genExpr(*n.args[1]) + ")";
+            if (n.symbol == "$contains")
+                return emit("icmp sge i64 " + emit("call i64 @nl_index_of" + args) + ", 0");
+            const char *function = n.symbol == "$startsWith" ? "@nl_starts_with" : "@nl_ends_with";
+            return emit("icmp ne i32 " + emit(std::string("call i32 ") + function + args) + ", 0");
+        }
+        if (n.symbol == "$trim")
+            return emit("call ptr @nl_trim(ptr " + genExpr(*n.args[0]) + ")");
+        if (n.symbol == "$replace")
+        {
+            std::string s = genExpr(*n.args[0]);
+            std::string from = genExpr(*n.args[1]);
+            return emit("call ptr @nl_replace(ptr " + s + ", ptr " + from + ", ptr " + genExpr(*n.args[2]) + ")");
+        }
+        if (n.symbol == "$split" || n.symbol == "$join")
+        {
+            std::string first = genExpr(*n.args[0]);
+            const char *function = n.symbol == "$split" ? "@nl_split" : "@nl_join";
+            return emit(std::string("call ptr ") + function + "(ptr " + first + ", ptr " + genExpr(*n.args[1]) + ")");
         }
         if (n.callee == "repeat")
         {

@@ -160,11 +160,11 @@ Releases 0.9.0 to 1.0.0. Behaviour of each feature is in docs/SPEC.md, hard deci
 
 ## feat: string helpers
 
-- [ ] feat: add contains, startsWith, endsWith, trim and replace for strings
+- [x] feat: add contains, startsWith, endsWith, trim and replace for strings
   - Do: In the same form as `indexOf` and `repeat`. `trim` removes Unicode whitespace at both ends, `replace(s, old, new)` replaces every non-overlapping occurrence from the left and does nothing for an empty `old`. Written in rt.c or in Nickel, whichever the existing helpers use. Test `run_string_helpers` with Cyrillic text, empty strings and overlapping patterns.
   - Done when: all five work on ASCII and Cyrillic text.
   - Check: `cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build -R run_string_helpers --no-tests=error`
-- [ ] feat: add split and join
+- [x] feat: add split and join
   - Do: `split(s, separator) -> string[]` (an empty separator splits into characters, an empty string gives one empty element, adjacent separators give empty elements) and `join(parts, separator) -> string`, in the same form as the other string helpers. Test `run_string_split_join`, also in the `stress_*` list.
   - Done when: `join(split(s, ","), ",") == s` for the test strings.
   - Check: `cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build -R run_string_split_join --no-tests=error`
