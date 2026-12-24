@@ -246,6 +246,18 @@ Usage: `nickel <file.nl> [option]`
 
 Options come after the file; `-o` in front of it is a usage error. No arguments, an unknown option or a missing file print one line and a hint to use `--help` on stderr and exit with code 2. A compile error exits with code 1.
 
+### Formatting
+
+`nickel format <file-or-folder>...` rewrites `.nl` files in place. Folders are searched recursively, and a file that is already formatted is not touched. A file that does not parse is reported and left alone, and the exit code is 1.
+
+| Option     | Description                                                             |
+| ---------- | ----------------------------------------------------------------------- |
+| `--check`  | Rewrite nothing, list the files that would change and exit with 1.      |
+| `--stdout` | Print the formatted version of one file.                                |
+| `-`        | Given instead of a path: format standard input to standard output.      |
+
+The layout follows the `.editorconfig` files above each file (for standard input, above the current folder): `indent_style`, `indent_size`, `tab_width`, `max_line_length`, `end_of_line`, `insert_final_newline`, `trim_trailing_whitespace` and `nickel_brace_style` (`same_line` or `next_line`).
+
 ### Project Structure
 
 ```

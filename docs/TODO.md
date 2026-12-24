@@ -228,7 +228,7 @@ Releases 0.9.0 to 1.0.0. Behaviour of each feature is in docs/SPEC.md, hard deci
   - Do: Parse `.editorconfig` (comments with `#` and `;`, `root = true`, sections with the glob forms `*`, `*.nl`, `*.{nl,txt}` and `**`), search from the file's folder upwards, nearer files and later sections win. Map `indent_style`, `indent_size` (also `tab_width` for tabs), `max_line_length`, `end_of_line`, `insert_final_newline`, `trim_trailing_whitespace` and `nickel_brace_style` onto the formatter options; unknown keys and values are ignored. Test `format_editorconfig` with a folder tree of configs.
   - Done when: the same file formats differently under two different `.editorconfig` files, as the test expects.
   - Check: `cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build -R format_editorconfig --no-tests=error`
-- [ ] feat: add the nickel format command
+- [x] feat: add the nickel format command
   - Do: `nickel format <file-or-folder>...` rewrites `.nl` files in place (folders are searched recursively, files already formatted are not touched), `--check` prints the files that would change and exits 1, `--stdout` prints the result for one file, `-` reads standard input. A file that does not parse is reported and left alone. Add the command to `--help` and README.md. Test `cli_format`.
   - Done when: the test passes with all four modes.
   - Check: `cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build -R cli_format --no-tests=error`
