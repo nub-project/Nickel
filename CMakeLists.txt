@@ -108,6 +108,7 @@ add_golden_test(run_badint test/run/badint.nl "" test/run/badint.expected)
 
 add_golden_test(ast_loops test/run/loops.nl --dump-ast test/golden/loops.ast)
 add_golden_test(run_loops test/run/loops.nl "" test/run/loops.expected)
+add_golden_test(tokens_unicode_escapes test/lexer/unicode_escapes.nl --dump-tokens test/golden/unicode_escapes.tokens)
 add_golden_test(tokens_template test/lexer/template.nl --dump-tokens test/golden/template.tokens)
 add_golden_test(tokens_template_errors test/lexer/template_errors.nl --dump-tokens test/golden/template_errors.tokens)
 add_golden_test(ast_template test/parser/template.nl --dump-ast test/golden/template.ast)

@@ -1,0 +1,85 @@
+1:1 TypeString string
+1:8 Identifier a
+1:10 Assign =
+1:12 StringLiteral Aяя􏿿A
+1:55 Semicolon ;
+2:1 TypeChar char
+2:6 Identifier b
+2:8 Assign =
+2:10 CharLiteral 😀
+2:21 Semicolon ;
+3:1 TypeString string
+3:8 Identifier c
+3:10 Assign =
+3:12 TemplateStart `
+3:13 TemplateText xяy
+3:22 TemplateExprStart ${
+3:24 StringLiteral A
+3:32 TemplateExprEnd }
+3:33 TemplateText B
+3:39 TemplateEnd `
+3:40 Semicolon ;
+4:1 TypeString string
+4:8 Identifier d
+4:10 Assign =
+4:12 Error a unicode escape is \u{X} with 1 to 6 hexadecimal digits
+4:18 Semicolon ;
+5:1 TypeString string
+5:8 Identifier e
+5:10 Assign =
+5:12 Error a unicode escape is \u{X} with 1 to 6 hexadecimal digits
+5:18 Semicolon ;
+6:1 TypeString string
+6:8 Identifier f
+6:10 Assign =
+6:12 Error a unicode escape is \u{X} with 1 to 6 hexadecimal digits
+6:25 Semicolon ;
+7:1 TypeString string
+7:8 Identifier g
+7:10 Assign =
+7:12 Error a unicode escape is \u{X} with 1 to 6 hexadecimal digits
+7:20 Semicolon ;
+8:1 TypeString string
+8:8 Identifier h
+8:10 Assign =
+8:12 Error a unicode escape is \u{X} with 1 to 6 hexadecimal digits
+8:19 Semicolon ;
+9:1 TypeString string
+9:8 Identifier i
+9:10 Assign =
+9:12 Error a unicode escape must be a code point up to 10FFFF, not a surrogate
+9:22 Semicolon ;
+10:1 TypeChar char
+10:6 Identifier j
+10:8 Assign =
+10:10 Error a unicode escape must be a code point up to 10FFFF, not a surrogate
+10:22 Semicolon ;
+11:1 TypeString string
+11:8 Identifier k
+11:10 Assign =
+11:12 TemplateStart `
+11:13 Error a unicode escape must be a code point up to 10FFFF, not a surrogate
+11:21 TemplateEnd `
+11:22 Semicolon ;
+12:1 TypeString string
+12:8 Identifier l
+12:10 Assign =
+12:12 TemplateStart `
+12:13 Error a unicode escape is \u{X} with 1 to 6 hexadecimal digits
+12:16 TemplateEnd `
+12:17 Semicolon ;
+13:1 TypeString string
+13:8 Identifier ok
+13:11 Assign =
+13:13 StringLiteral ퟿
+13:31 Semicolon ;
+14:1 Eof 
+test/lexer/unicode_escapes.nl:4:12: error: a unicode escape is \u{X} with 1 to 6 hexadecimal digits
+test/lexer/unicode_escapes.nl:5:12: error: a unicode escape is \u{X} with 1 to 6 hexadecimal digits
+test/lexer/unicode_escapes.nl:6:12: error: a unicode escape is \u{X} with 1 to 6 hexadecimal digits
+test/lexer/unicode_escapes.nl:7:12: error: a unicode escape is \u{X} with 1 to 6 hexadecimal digits
+test/lexer/unicode_escapes.nl:8:12: error: a unicode escape is \u{X} with 1 to 6 hexadecimal digits
+test/lexer/unicode_escapes.nl:9:12: error: a unicode escape must be a code point up to 10FFFF, not a surrogate
+test/lexer/unicode_escapes.nl:10:10: error: a unicode escape must be a code point up to 10FFFF, not a surrogate
+test/lexer/unicode_escapes.nl:11:13: error: a unicode escape must be a code point up to 10FFFF, not a surrogate
+test/lexer/unicode_escapes.nl:12:13: error: a unicode escape is \u{X} with 1 to 6 hexadecimal digits
