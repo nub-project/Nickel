@@ -270,6 +270,13 @@ Time (import from "std/time")
   - monotonicNanos() -> int never goes back. Its origin is arbitrary, so only differences mean anything.
   - sleep(ms) waits at least that many milliseconds; zero or less returns at once.
 
+Random numbers (import from "std/random")
+  - new Random(seed) gives the same sequence for the same int seed on every platform (xoshiro256** seeded through
+    splitmix64). Random.create() is seeded from the clock. Not for secrets: the sequence is predictable.
+  - r.nextInt(max) is in [0, max) and throws for max <= 0. r.nextRange(low, high) includes both ends and throws when
+    low > high. r.nextFloat() is in [0, 1). r.nextBool().
+  - shuffle(r, xs) puts a list in random order, in place. It is a function, since methods cannot be generic.
+
 Core library
   - Built into every program, with no import. A user's declaration with the name of a core class or
     interface hides it. The list methods are not names of their own, so a user's func sort does not affect xs.sort().

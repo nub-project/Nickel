@@ -193,7 +193,7 @@ Releases 0.9.0 to 1.0.0. Behaviour of each feature is in docs/SPEC.md, hard deci
   - Do: New `lib/time.nl`: `nowMillis() -> int` (Unix time), `monotonicNanos() -> int`, `sleep(ms)`. Test `run_std_time` checks that the monotonic clock never goes back and that `sleep(50)` takes at least 40 ms.
   - Done when: the test is stable on Windows and Linux.
   - Check: `cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build -R run_std_time --no-tests=error`
-- [ ] feat: add std/random
+- [x] feat: add std/random
   - Do: New `lib/random.nl` per SPEC. The generator is xoshiro256** seeded through splitmix64 from the `int` seed, written in Nickel with the wrapping and bit operations, its four state words held in the `Random` object; no new runtime code. `nextInt(max)` throws a catchable error for `max <= 0` and has no modulo bias, `nextRange(low, high)` includes both ends, `nextFloat()` is in [0, 1), `shuffle<T>(T[] xs)` is Fisher-Yates. Test `run_std_random` with fixed expected numbers for seed 42 (the first values of the reference algorithm, so they match on every platform).
   - Done when: the same seed gives the same sequence and the test passes in normal and stress mode.
   - Check: `cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build -R run_std_random --no-tests=error`
