@@ -154,6 +154,24 @@ for (var entry in counts.entries()) {
 print(largest(counts.keys())); // to
 ```
 
+Lambdas and closures:
+
+```
+func makeCounter() -> func() -> int {
+    int count = 0;
+    return () => { count++; return count; };
+}
+
+func() -> int next = makeCounter();
+next();
+print(next()); // 2
+
+int[] numbers = [5, 2, 8, 1];
+var big = numbers.filter((x) => x > 1);
+big.sortBy((a, b) => b - a);
+print(big.map((x) => x * 10)); // [80, 50, 20]
+```
+
 A value is never `null` unless its type says so: `Node?`, `int?`, `string?`. A nullable value is read with `?.`, `??` or after a check (`if (n != null) { n.value }`), and integer overflow, runaway recursion and reading a global too early are catchable errors.
 
 Text is Unicode: a string is UTF-8, `len`, `s[i]` and `substring` count characters (`"Привіт".len()` is 6), `char` holds one code point and identifiers may be written in any language. Memory is managed by a garbage collector, so there is nothing to free.
