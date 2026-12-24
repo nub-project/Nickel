@@ -207,6 +207,7 @@ struct Call
     std::string symbol;    // set by sema for a user function: its program-wide name; for super calls, the class
     bool optional = false; // receiver?.name(...): null when the receiver is null
     std::vector<Type> typeArgs = {}; // name<int>(x): the explicit type arguments of a function call
+    ExprPtr target = nullptr; // the function value being called; then callee is empty. Sema sets it for names too
 };
 
 struct SwitchValueArm

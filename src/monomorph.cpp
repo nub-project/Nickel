@@ -59,7 +59,7 @@ template <class N> N copyNode(const N &n)
     else if constexpr (std::is_same_v<N, New>)
         return {n.name, copyExprs(n.args), n.ctor, n.typeArgs};
     else if constexpr (std::is_same_v<N, Call>)
-        return {n.callee, copyExprs(n.args), n.method, n.isSuper, n.symbol, n.optional, n.typeArgs};
+        return {n.callee, copyExprs(n.args), n.method, n.isSuper, n.symbol, n.optional, n.typeArgs, copyExpr(n.target)};
     else if constexpr (std::is_same_v<N, SwitchExpr>)
     {
         SwitchExpr out{copyExpr(n.subject), {}};
@@ -625,6 +625,7 @@ class Monomorphizer
                 }
                 else if constexpr (std::is_same_v<N, Call>)
                 {
+                    visitExpr(n.target);
                     visitExprs(n.args);
                     if (n.isSuper)
                         n.symbol = reach(n.symbol);

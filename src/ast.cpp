@@ -254,6 +254,13 @@ std::string str(const SwitchExpr &n)
 }
 std::string str(const Call &n)
 {
+    if (n.target)
+    {
+        std::string s = "(invoke " + str(*n.target);
+        for (const ExprPtr &arg : n.args)
+            s += " " + str(*arg);
+        return s + ")";
+    }
     std::string s = (n.isSuper    ? "(super-method "
                      : n.optional ? "(optional-method "
                      : n.method   ? "(method "

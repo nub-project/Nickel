@@ -1140,10 +1140,11 @@ class Parser
             if (token.kind == TokenKind::LParen)
             {
                 auto *callee = std::get_if<Ident>(&expr->node);
-                if (!callee)
-                    fail(token, "only a function name can be called");
                 advance();
-                Call call{callee->name, {}, false, false, ""};
+                int line = expr->line, col = expr->col;
+                Call call{callee ? callee->name : "", {}, false, false, ""};
+                if (!callee)
+                    call.target = std::move(expr);
                 call.typeArgs = std::move(typeArgs);
                 if (!check(TokenKind::RParen))
                 {
@@ -1153,7 +1154,7 @@ class Parser
                     } while (match(TokenKind::Comma));
                 }
                 expect(TokenKind::RParen, "')'");
-                expr = makeExpr(expr->line, expr->col, std::move(call));
+                expr = makeExpr(line, col, std::move(call));
             }
             else if (token.kind == TokenKind::Dot || token.kind == TokenKind::QuestionDot)
             {
