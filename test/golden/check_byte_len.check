@@ -1,0 +1,4 @@
+test/sema/byte_len.nl:2:1: error: 'byteLen' is not a method
+test/sema/byte_len.nl:3:1: error: undeclared function 'byteLen'
+test/sema/byte_len.nl:4:1: error: method 'byteLen' expects 0 argument(s) but got 1
+test/sema/byte_len.nl:6:1: error: cannot use 'byteLen' on a value of 'string?', it may be null: use '?.', '??' or check it with '!= null' first

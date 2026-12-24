@@ -32,9 +32,12 @@ declare i64 @nl_float_cmp(double, double)
 declare i64 @nl_float_hash(double)
 declare ptr @nl_str_concat(ptr, ptr)
 declare i64 @nl_str_len(ptr)
+declare i64 @nl_str_byte_len(ptr)
 declare ptr @nl_substring(ptr, i64, i64)
 declare i64 @nl_index_of(ptr, ptr)
 declare ptr @nl_repeat(ptr, i64)
+declare ptr @nl_to_upper(ptr)
+declare ptr @nl_to_lower(ptr)
 @nl_error = external global ptr
 @nl_error_tag = external global i64
 @nl_class_names = external global ptr
@@ -1949,6 +1952,12 @@ class Generator
             return genCommonMethod(n);
         if (n.method && n.args[0]->type == Type::Int)
             return genIntMethod(n);
+        if (n.method && n.callee == "byteLen")
+        {
+            std::string receiver = genExpr(*n.args[0]);
+            auto body = [&] { return emit("call i64 @nl_str_byte_len(ptr " + receiver + ")"); };
+            return n.optional ? optionalChain(receiver, Type::Int, body) : body();
+        }
         if (n.callee == "print")
             return genPrint(n);
         if (n.callee == "toString")
@@ -2008,6 +2017,10 @@ class Generator
             std::string s = genExpr(*n.args[0]);
             return emitChecked("call ptr @nl_repeat(ptr " + s + ", i64 " + genExpr(*n.args[1]) + ")");
         }
+        if (n.callee == "toUpper")
+            return emit("call ptr @nl_to_upper(ptr " + genExpr(*n.args[0]) + ")");
+        if (n.callee == "toLower")
+            return emit("call ptr @nl_to_lower(ptr " + genExpr(*n.args[0]) + ")");
         if (n.callee == "toFloat")
             return emitChecked("call double @nl_to_float(ptr " + genExpr(*n.args[0]) + ")");
         return genUserCall(n, e);

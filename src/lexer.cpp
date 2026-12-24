@@ -331,6 +331,33 @@ class Lexer
             emit(TokenKind::Error, error, line, col);
     }
 
+    // Reads the {XXXX} after \u. Consumes only what belongs to the escape, so a broken one leaves the closing quote.
+    void scanUnicodeEscape(std::string &out, std::string &error)
+    {
+        int32_t point = 0;
+        int digits = 0;
+        bool closed = false;
+        if (peek() == '{')
+        {
+            advance();
+            for (; std::isxdigit(static_cast<unsigned char>(peek())); ++digits)
+            {
+                char c = advance();
+                if (digits < 6)
+                    point = point * 16 + (isDigit(c) ? c - '0' : (c | 0x20) - 'a' + 10);
+            }
+            closed = peek() == '}';
+            if (closed)
+                advance();
+        }
+        if (!closed || digits < 1 || digits > 6)
+            error = "a unicode escape is \\u{X} with 1 to 6 hexadecimal digits";
+        else if (point > 0x10FFFF || (point >= 0xD800 && point <= 0xDFFF))
+            error = "a unicode escape must be a code point up to 10FFFF, not a surrogate";
+        else
+            appendUtf8(out, point);
+    }
+
     // Reads template text up to the closing backtick or the next ${, then emits that delimiter.
     void scanTemplateText()
     {
@@ -372,6 +399,9 @@ class Lexer
             case '`':
             case '$':
                 text += e;
+                break;
+            case 'u':
+                scanUnicodeEscape(text, error);
                 break;
             default:
                 error = std::string("unknown escape '\\") + e + "'";
@@ -434,6 +464,9 @@ class Lexer
             case '"':
             case '\'':
                 value += e;
+                break;
+            case 'u':
+                scanUnicodeEscape(value, error);
                 break;
             default:
                 error = std::string("unknown escape '\\") + e + "'";

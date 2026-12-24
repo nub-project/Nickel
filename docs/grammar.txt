@@ -87,8 +87,14 @@ Notes
     0x8000000000000000 is the smallest int. A missing digit, a digit of another base and too many digits are errors.
   - Strings are UTF-8 byte sequences. + joins two strings, += appends. A template literal is always a string:
     each ${expression} is converted to text, so `n = ${n}` works for any type. Escapes in templates: \` and \$.
+  - \u{X} in a string, char or template literal is the character with that code point: 1 to 6 hexadecimal digits, at most
+    10FFFF and not a surrogate (D800 to DFFF).
   - Built-in string functions: substring(s, start, count), indexOf(s, needle) (-1 if absent), repeat(s, times);
-    s.len() is the length in characters. Strings compare with == != < > <= >= by bytes.
+    s.len() is the length in characters, s.byteLen() the number of bytes. Strings compare with == != < > <= >= by bytes.
+  - toUpper(s) and toLower(s) map each character on its own (no context rules, so toLower("ΣΑΣ") is "σασ"). Only the
+    characters U+0000 to U+024F (Basic Latin, Latin-1, Latin Extended-A and B), U+1E00 to U+1EFF (Latin Extended
+    Additional), U+0370 to U+03FF (Greek), U+0400 to U+04FF (Cyrillic) and U+0530 to U+058F (Armenian) change. Other
+    characters, and those whose mapping is more than one character (such as ß in toUpper), stay as they are.
   - print, input are ordinary functions provided by the runtime, not keywords.
   - int[3] is a fixed-length array, int[] a list that grows with push and shrinks with pop. The leftmost bracket is the
     outermost: int[2][] is an array of two lists. Arrays and lists are references: int[] b = a; and passing one to a

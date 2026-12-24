@@ -483,6 +483,8 @@ class Analyzer
         {"substring", {{Type::String, Type::Int, Type::Int}, Type::String}},
         {"indexOf", {{Type::String, Type::String}, Type::Int}},
         {"repeat", {{Type::String, Type::Int}, Type::String}},
+        {"toUpper", {{Type::String}, Type::String}},
+        {"toLower", {{Type::String}, Type::String}},
     };
     int loopDepth_ = 0;
     int finallyDepth_ = 0;
@@ -3149,6 +3151,9 @@ class Analyzer
                                   receiver->kind == TypeKind::List;
                 if (n.callee == "len" && receiver->nullable && textOrList && n.args.size() == 1)
                     return Type::Int.withNullable(true);
+                if (n.callee == "byteLen" && receiver->nullable && receiver->kind == TypeKind::String &&
+                    n.args.size() == 1)
+                    return Type::Int.withNullable(true);
                 error(e, "'?.' works on objects, and on len() of a nullable string or list");
                 return Type::Error;
             }
@@ -3173,6 +3178,16 @@ class Analyzer
             return n.callee == "compareTo" || n.callee == "hashCode" ? Type::Int
                    : n.callee == "equals"                            ? Type::Bool
                                                                      : Type::String;
+        }
+        if (receiver && receiver->kind == TypeKind::String && n.callee == "byteLen")
+        {
+            for (size_t i = 1; i < n.args.size(); ++i)
+                checkExpr(*n.args[i]);
+            if (receiver->nullable)
+                error(*n.args[0], mayBeNull(*receiver, "use 'byteLen' on a value"));
+            else if (n.args.size() != 1)
+                error(e, "method 'byteLen' expects 0 argument(s) but got " + std::to_string(n.args.size() - 1));
+            return Type::Int;
         }
         static const std::unordered_map<std::string, size_t> intMethods = {
             {"wrappingAdd", 1}, {"wrappingSub", 1},    {"wrappingMul", 1},  {"wrappingNeg", 0},
