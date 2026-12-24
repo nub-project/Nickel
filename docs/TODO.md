@@ -100,7 +100,7 @@ Releases 0.9.0 to 1.0.0. Behaviour of each feature is in docs/SPEC.md, hard deci
 
 ## chore: release 0.9.0
 
-- [ ] chore: release 0.9.0
+- [x] chore: release 0.9.0
   - Do: Set `VERSION` to 0.9.0. Move v0.9.0 to "Released" in docs/ROADMAP.md. Bring docs/grammar.txt up to date with everything added since 0.8.0 and add a short generics and `Map` example to README.md. Run the whole suite and fix what fails.
   - Done when: the full suite passes and `nickel --version` prints `nickel 0.9.0`.
 

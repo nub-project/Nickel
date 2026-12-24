@@ -10,10 +10,10 @@ Details of each release are in [SPEC.md](SPEC.md), the task list in [TODO.md](TO
 - **v0.6.0**: Unicode text and a garbage collector.
 - **v0.7.0**: nullable types, catchable overflow and stack overflow, `toString`.
 - **v0.8.0**: structs, `switch` expressions, `static`, abstract and `final`, several constructors, import renaming.
+- **v0.9.0**: new command line, bitwise operators and wrapping arithmetic, generics and bounds, list methods, `Map` and `Set`.
 
 ## Planned
 
-- **v0.9.0**: new command line, generics, bounds, `std/list`, `Map` and `Set`.
 - **v0.10.0**: function types, lambdas, closures, `map` / `filter` / `reduce` / `sortBy`.
 - **v0.11.0**: Unicode escapes and string helpers, `std/io`, `std/os`, `std/time`, `std/random`, `std/text`.
 - **v0.12.0**: source excerpts in diagnostics, `nickel format`, `nickel test`.

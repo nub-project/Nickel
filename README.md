@@ -133,6 +133,27 @@ func name(int sides) -> string {
 }
 ```
 
+Generics, and the built-in `Map` and `Set`:
+
+```
+func largest<T extends Comparable<T>>(T[] xs) -> T {
+    T best = xs[0];
+    for (T x in xs) {
+        if (x.compareTo(best) > 0) { best = x; }
+    }
+    return best;
+}
+
+Map<string, int> counts = new Map<string, int>();
+for (var word in ["to", "be", "or", "not", "to", "be"]) {
+    counts.put(word, (counts.get(word) ?? 0) + 1);
+}
+for (var entry in counts.entries()) {
+    print(entry.key, ": ", entry.value);
+}
+print(largest(counts.keys())); // to
+```
+
 A value is never `null` unless its type says so: `Node?`, `int?`, `string?`. A nullable value is read with `?.`, `??` or after a check (`if (n != null) { n.value }`), and integer overflow, runaway recursion and reading a global too early are catchable errors.
 
 Text is Unicode: a string is UTF-8, `len`, `s[i]` and `substring` count characters (`"Привіт".len()` is 6), `char` holds one code point and identifiers may be written in any language. Memory is managed by a garbage collector, so there is nothing to free.
