@@ -114,7 +114,7 @@ Releases 0.9.0 to 1.0.0. Behaviour of each feature is in docs/SPEC.md, hard deci
   - Do: Sema for function types per SPEC v0.10.0: a named top-level function is a value of its function type, assignment needs exactly equal parameter and result types, a call through a variable, field, parameter, list element or returned function is checked like a direct call, `==` on function values is an error, a function value is never `null` unless its type is nullable. Generic inference works from named functions (`apply(5, double)` infers `T` and `R`). Test `check_function_types`.
   - Done when: each rule has a passing and a failing example.
   - Check: `cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build -R check_function_types --no-tests=error`
-- [ ] feat: compile function values
+- [x] feat: compile function values
   - Do: Represent a function value as the heap block of ADR 0003 (named functions use a static block), pass the block as a hidden first argument and call through the code pointer. Works for function values in locals, fields, lists, struct fields, as arguments, as results, as type arguments of generics (`Map<string, func(int) -> int>`), across modules, and survives the collector. Tests `run_function_values`, plus `stress_function_values`.
   - Done when: a dispatch table of functions in a `Map`, a function returning a function, and a list of functions all run correctly.
   - Check: `cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build -R run_function_values --no-tests=error`
