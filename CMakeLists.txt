@@ -87,6 +87,8 @@ add_test(NAME cli_build_output
   COMMAND ${CMAKE_COMMAND} -DNICKEL=$<TARGET_FILE:nickel> -DSRC=${CMAKE_SOURCE_DIR} -DBIN=${CMAKE_BINARY_DIR}
     -P ${CMAKE_SOURCE_DIR}/test/cli_build_output.cmake)
 
+add_golden_test(ast_test_blocks test/modules/test_blocks/valid.test.nl --dump-ast test/modules/test_blocks/valid.ast)
+
 foreach(name mainTest subTest_1 subTest_2 subTest_3 subTest_4)
   add_golden_test(tokens_${name} test/${name}.nl --dump-tokens test/golden/${name}.tokens)
   add_golden_test(ast_${name} test/${name}.nl --dump-ast test/golden/${name}.ast)

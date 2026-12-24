@@ -424,6 +424,12 @@ class Printer
     }
     void print(const FuncDecl &n, int d, bool showAbstract = true)
     {
+        if (n.testName)
+        {
+            line(d) << "test \"" << *n.testName << "\"\n";
+            block(n.body, d + 1);
+            return;
+        }
         line(d) << (n.exported ? "export " : "") << (n.isExtern ? "extern " : "") << (n.isOverride ? "override " : "")
                 << (n.isStatic ? "static " : "") << (n.isFinal ? "final " : "") << (n.isAbstract && showAbstract ? "abstract " : "") << "func " << n.name;
         out_ << typeParamsText(n.typeParams) << '(';

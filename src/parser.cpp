@@ -149,6 +149,7 @@ class Parser
     std::vector<std::pair<size_t, Token>> splits_; // the tokens before each split, to undo them when a guess fails
     size_t pos_ = 0;
     int forEachCount_ = 0;
+    int testCount_ = 0;
     std::vector<Diagnostic> errors_;
 
     struct Mark
@@ -642,8 +643,43 @@ class Parser
         case TokenKind::KwExport:
             return parseExport();
         default:
-            return parseStatement();
+            return startsTest() ? parseTest() : parseStatement();
         }
+    }
+
+    // `test` is an ordinary name everywhere else. The shapes without a string literal are valid nowhere, so they
+    // are read as a test with a wrong name.
+    bool startsTest() const
+    {
+        if (!check(TokenKind::Identifier) || peek().text != "test")
+            return false;
+        TokenKind next = toks_[pos_ + 1].kind;
+        return next == TokenKind::StringLiteral || next == TokenKind::TemplateStart ||
+               (next == TokenKind::Identifier && toks_[pos_ + 2].kind == TokenKind::LBrace);
+    }
+
+    StmtPtr parseTest()
+    {
+        const Token &keyword = advance();
+        FuncDecl func;
+        func.name = "test$" + std::to_string(testCount_++);
+        func.ret = Type::Void;
+        const Token &name = peek();
+        if (name.kind == TokenKind::StringLiteral)
+        {
+            func.testName = advance().text;
+        }
+        else
+        {
+            errors_.push_back({name.line, name.col, "the name of a test must be a string literal", ""});
+            if (name.kind == TokenKind::TemplateStart)
+                parseTemplate();
+            else
+                advance();
+            func.testName = "";
+        }
+        func.body = parseBlock();
+        return makeStmt(keyword, std::move(func));
     }
 
     StmtPtr parseSwitch()

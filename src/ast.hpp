@@ -355,6 +355,7 @@ struct FuncDecl
     bool isStatic = false;   // belongs to the class: called as Class.name(...), has no `this`
     bool isAbstract = false; // an interface or abstract class method: a signature without a body
     bool capturesThis = false; // set by sema: a lambda in the body uses `this`
+    std::optional<std::string> testName; // test "name" { ... }; `name` is then a symbol no source can spell
 };
 
 struct StaticField // static int count = 0;  one variable shared by the class, read as Class.count
