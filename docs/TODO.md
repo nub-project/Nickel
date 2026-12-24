@@ -213,7 +213,7 @@ Releases 0.9.0 to 1.0.0. Behaviour of each feature is in docs/SPEC.md, hard deci
 
 ## feat: diagnostics with source excerpts
 
-- [ ] feat: show the source line and a caret in error messages
+- [x] feat: show the source line and a caret in error messages
   - Do: Print every diagnostic as `file:line:col: error: message`, then the source line (tabs shown as four spaces) and a line with `^` under the column; imported files show their own line. Count columns in characters so Cyrillic lines line up. Add the development flag `--plain-diagnostics` that keeps the one-line form and make the golden test runner pass it to every existing test, so no existing golden file changes. Excerpts are on in every other case. Test `cli_excerpts` (a cmake script test with a type error in a Cyrillic line and an error in an imported file).
   - Done when: `nickel bad.nl` shows the excerpt and all existing tests still pass unchanged.
   - Check: `cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build -R cli_excerpts --no-tests=error`
