@@ -1,0 +1,11 @@
+; comment
+[*]
+indent_size = 8
+not_a_key = 3
+
+[*.{nl,txt}]
+indent_size = 3
+
+[*.txt]
+indent_style = tab
+nickel_brace_style = next_line

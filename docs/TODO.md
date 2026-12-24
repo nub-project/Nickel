@@ -220,19 +220,19 @@ Releases 0.9.0 to 1.0.0. Behaviour of each feature is in docs/SPEC.md, hard deci
 
 ## feat: formatter
 
-- [ ] feat: add a token-based formatter core
+- [x] feat: add a token-based formatter core
   - Do: Add `src/format.{hpp,cpp}` with `format(source, options) -> string` working on the token stream (extend the lexer so comments and blank lines are available to it without changing any existing token golden file). Behaviour per SPEC "v0.12.0": indentation by braces, spacing around operators and after commas, brace style option, at most one blank line in a row, trailing whitespace removed, final newline, line endings, comments kept in place, long parameter, argument and element lists wrapped one item per line when over `max_line_length`. Options is a plain struct with defaults (4 spaces, 120 columns, same-line braces, LF). Tests `format_core`: input and expected pairs in test/format/ run through a cmake script that formats the input and compares.
   - Done when: formatting a messy file gives the expected one, and formatting the result again changes nothing.
   - Check: `cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build -R format_core --no-tests=error`
-- [ ] feat: read formatting options from .editorconfig
+- [x] feat: read formatting options from .editorconfig
   - Do: Parse `.editorconfig` (comments with `#` and `;`, `root = true`, sections with the glob forms `*`, `*.nl`, `*.{nl,txt}` and `**`), search from the file's folder upwards, nearer files and later sections win. Map `indent_style`, `indent_size` (also `tab_width` for tabs), `max_line_length`, `end_of_line`, `insert_final_newline`, `trim_trailing_whitespace` and `nickel_brace_style` onto the formatter options; unknown keys and values are ignored. Test `format_editorconfig` with a folder tree of configs.
   - Done when: the same file formats differently under two different `.editorconfig` files, as the test expects.
   - Check: `cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build -R format_editorconfig --no-tests=error`
-- [ ] feat: add the nickel format command
+- [x] feat: add the nickel format command
   - Do: `nickel format <file-or-folder>...` rewrites `.nl` files in place (folders are searched recursively, files already formatted are not touched), `--check` prints the files that would change and exits 1, `--stdout` prints the result for one file, `-` reads standard input. A file that does not parse is reported and left alone. Add the command to `--help` and README.md. Test `cli_format`.
   - Done when: the test passes with all four modes.
   - Check: `cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build -R cli_format --no-tests=error`
-- [ ] test: check that formatting keeps the syntax tree
+- [x] test: check that formatting keeps the syntax tree
   - Do: A cmake script test `format_roundtrip` that formats every `.nl` file under test/ and lib/ that parses to a temporary folder and compares `--dump-ast` of the original and the formatted file, and also checks that formatting twice changes nothing. Fix every formatter bug it finds. Do not reformat the files in the repository.
   - Done when: the test passes over all files.
   - Check: `cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build -R format_roundtrip --no-tests=error`

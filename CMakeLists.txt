@@ -12,7 +12,7 @@ file(READ runtime/rt.c NICKEL_RUNTIME_SOURCE)
 file(WRITE ${CMAKE_BINARY_DIR}/generated/runtime_source.inc "R\"NLRT(${NICKEL_RUNTIME_SOURCE})NLRT\"")
 
 add_executable(nickel src/main.cpp src/lexer.cpp src/ast.cpp src/parser.cpp src/sema.cpp src/monomorph.cpp src/codegen.cpp
-  src/toolchain.cpp src/loader.cpp)
+  src/toolchain.cpp src/loader.cpp src/format.cpp src/editorconfig.cpp)
 # The standard library (lib/*.nl) is embedded the same way, one entry per module, imported as "std/<name>".
 file(GLOB NICKEL_STD_FILES CONFIGURE_DEPENDS lib/*.nl)
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${NICKEL_STD_FILES})
@@ -51,6 +51,12 @@ elseif(UNIX AND NOT APPLE)
   target_link_options(nickel PRIVATE -static-libstdc++ -static-libgcc)
 endif()
 
+add_executable(format_tool test/format/format_tool.cpp src/editorconfig.cpp src/format.cpp src/lexer.cpp)
+target_include_directories(format_tool PRIVATE src)
+if(WIN32)
+  target_link_options(format_tool PRIVATE -static)
+endif()
+
 enable_testing()
 
 function(add_golden_test name input flag expected)
@@ -71,6 +77,12 @@ add_test(NAME cli_usage_error
 add_test(NAME cli_excerpts
   COMMAND ${CMAKE_COMMAND} -DNICKEL=$<TARGET_FILE:nickel> -DSRC=${CMAKE_SOURCE_DIR}
     -P ${CMAKE_SOURCE_DIR}/test/cli_excerpts.cmake)
+add_test(NAME cli_format
+  COMMAND ${CMAKE_COMMAND} -DNICKEL=$<TARGET_FILE:nickel> -DSRC=${CMAKE_SOURCE_DIR} -DBIN=${CMAKE_BINARY_DIR}
+    -P ${CMAKE_SOURCE_DIR}/test/cli_format.cmake)
+add_test(NAME format_roundtrip
+  COMMAND ${CMAKE_COMMAND} -DNICKEL=$<TARGET_FILE:nickel> -DSRC=${CMAKE_SOURCE_DIR} -DBIN=${CMAKE_BINARY_DIR}
+    -P ${CMAKE_SOURCE_DIR}/test/format_roundtrip.cmake)
 add_test(NAME cli_build_output
   COMMAND ${CMAKE_COMMAND} -DNICKEL=$<TARGET_FILE:nickel> -DSRC=${CMAKE_SOURCE_DIR} -DBIN=${CMAKE_BINARY_DIR}
     -P ${CMAKE_SOURCE_DIR}/test/cli_build_output.cmake)
@@ -274,3 +286,28 @@ add_test(NAME cli_dump_ast COMMAND nickel ${CMAKE_SOURCE_DIR}/test/mainTest.nl -
 set_tests_properties(cli_dump_ast PROPERTIES PASS_REGULAR_EXPRESSION "func Main\\(\\) -> void")
 add_test(NAME cli_old_flag_rejected COMMAND nickel ${CMAKE_SOURCE_DIR}/test/mainTest.nl -t)
 set_tests_properties(cli_old_flag_rejected PROPERTIES PASS_REGULAR_EXPRESSION "unknown option -t; try nickel --help")
+
+function(add_format_test name)
+  add_test(NAME format_core_${name}
+    COMMAND ${CMAKE_COMMAND} -DTOOL=$<TARGET_FILE:format_tool> -DINPUT=${CMAKE_SOURCE_DIR}/test/format/${name}.nl
+      -DEXPECTED=${CMAKE_SOURCE_DIR}/test/format/${name}.expected -DOUTPUT=${CMAKE_BINARY_DIR}/format_${name}.out
+      "-DFLAGS=${ARGN}" -P ${CMAKE_SOURCE_DIR}/test/run_format.cmake)
+endfunction()
+
+add_format_test(messy)
+add_format_test(comments)
+add_format_test(wrapping --max=40)
+add_format_test(next_line --next-line)
+add_format_test(tabs_crlf --tabs --crlf)
+add_format_test(generics)
+add_format_test(templates)
+
+# One source, formatted as if it lay in different folders of a tree of .editorconfig files.
+foreach(case spaces tabs tabs/nearer tabs/isolated comments)
+  string(REPLACE "/" "_" name ${case})
+  set(folder ${CMAKE_SOURCE_DIR}/test/format/editorconfig/${case})
+  add_test(NAME format_editorconfig_${name}
+    COMMAND ${CMAKE_COMMAND} -DTOOL=$<TARGET_FILE:format_tool> -DINPUT=${CMAKE_SOURCE_DIR}/test/format/editorconfig/input.nl
+      -DEXPECTED=${folder}/output.expected -DOUTPUT=${CMAKE_BINARY_DIR}/format_editorconfig_${name}.out
+      -DFLAGS=--config-for=${folder}/input.nl -P ${CMAKE_SOURCE_DIR}/test/run_format.cmake)
+endforeach()
