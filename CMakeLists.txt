@@ -27,6 +27,9 @@ file(WRITE ${CMAKE_BINARY_DIR}/generated/std_sources.inc "${NICKEL_STD_ENTRIES}"
 # The core library (lib/core/*.nl) is loaded before every program and its names need no import.
 file(GLOB NICKEL_CORE_FILES CONFIGURE_DEPENDS lib/core/*.nl)
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${NICKEL_CORE_FILES})
+# Sema sees only the core files loaded earlier, and the others bound their type parameters by these interfaces.
+list(FILTER NICKEL_CORE_FILES EXCLUDE REGEX "/interfaces\\.nl$")
+list(PREPEND NICKEL_CORE_FILES ${CMAKE_CURRENT_SOURCE_DIR}/lib/core/interfaces.nl)
 set(NICKEL_CORE_ENTRIES "")
 foreach(core_file ${NICKEL_CORE_FILES})
   get_filename_component(core_name ${core_file} NAME_WE)
@@ -162,6 +165,8 @@ add_golden_test(run_bounds test/run/bounds.nl "" test/run/bounds.expected)
 add_golden_test(run_core_library test/run/core_library.nl "" test/run/core_library.expected)
 add_golden_test(check_list_methods test/sema/list_methods.nl --check test/golden/check_list_methods.check)
 add_golden_test(run_list_sort test/run/list_sort.nl "" test/run/list_sort.expected)
+add_golden_test(run_map test/run/map.nl "" test/run/map.expected)
+add_golden_test(run_set test/run/set.nl "" test/run/set.expected)
 add_golden_test(run_builtin_interfaces test/run/builtin_interfaces.nl "" test/run/builtin_interfaces.expected)
 add_golden_test(check_builtin_interfaces test/sema/builtin_interfaces.nl --check test/golden/check_builtin_interfaces.check)
 add_golden_test(check_switch_expr test/sema/errors_switch_expr.nl --check test/golden/sema_switch_expr.check)
@@ -211,7 +216,7 @@ add_golden_test(run_text test/run/text.nl "" test/run/text.expected)
 add_golden_test(run_gc test/run/gc.nl "" test/run/gc.expected)
 
 # The same programs again with a collection before every allocation, which exposes any value the collector forgets.
-foreach(name gc arrays classes inheritance text error_objects try_catch nullable structs structs_inline switch_expr static_members abstract_final constructors_overload interfaces_extend wrapping primitive_methods generic_functions generic_types bounds builtin_interfaces core_library list_sort)
+foreach(name gc arrays classes inheritance text error_objects try_catch nullable structs structs_inline switch_expr static_members abstract_final constructors_overload interfaces_extend wrapping primitive_methods generic_functions generic_types bounds builtin_interfaces core_library list_sort map set)
   add_golden_test(stress_${name} test/run/${name}.nl "" test/run/${name}.expected)
   set_tests_properties(stress_${name} PROPERTIES ENVIRONMENT NL_GC_STRESS=1)
 endforeach()
