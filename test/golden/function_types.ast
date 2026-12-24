@@ -1,0 +1,50 @@
+var func(int, string) -> bool match
+var func(int) print_one = show
+var func(int) explicit
+var func() -> func(int) -> int curried
+var func() -> int? maybeResult
+var (func(int) -> int)? maybeFunc
+var (func(int) -> int)[] table
+var (func())[3] fixed
+var (func() -> int)?[] maybes
+var (func())[]? maybeList
+var (func(func(int) -> int, (func())?) -> (func() -> int)[])? nested
+const func() constant = show
+var Box<func(int) -> int> boxed
+var Map<string, (func(int))?[]> mapped = (construct Map<string, (func(int))?[]>)
+var Box<Box<func()>> twice
+var auto made = (call empty<func(int) -> int>)
+var auto literal = (new Box<func() -> int> value: one)
+var (func())?[][2] deep
+func apply(int x, func(int) -> int f, (func())? done) -> func(int) -> int
+  var func(int) -> int local = f
+  var (func())[] pending = (list done)
+  block
+    var auto .items0 = pending
+    for init=[var int .index0 = 0] cond=[(< .index0 (method len .items0))] step=[(.index0++)]
+      var func() job = (index .items0 .index0)
+      expr (call job)
+  block
+    var auto .items1 = pending
+    for init=[var int .index1 = 0] cond=[(< .index1 (method len .items1))] step=[(.index1++)]
+      var auto job = (index .items1 .index1)
+      expr (call job)
+  for init=[var func(int) g = f] cond=[(< x 1)] step=[(x++)]
+    expr (call g x)
+  return local
+struct Pair<T extends func()>
+  field private func(T) -> T run
+class Button
+  field private func() click
+  field public func(int) -> bool accepts
+  field private final (func())? released
+  static field private func(string) log = show
+  static field private (func())[] hooks
+  func constructor(func() click) -> void
+    expr (= (. this click) click)
+  func on(func(int) -> int handler) -> (func())?
+    return null
+interface Source
+  func open(func(string) sink) -> func() -> string
+extern func each((func(int))[] items) -> void
+var bool less = (> (< a b) c)

@@ -91,6 +91,8 @@ add_golden_test(ast_generic_functions_errors test/parser/generic_functions_error
 add_golden_test(ast_generic_types test/parser/generic_types.nl --dump-ast test/golden/generic_types.ast)
 add_golden_test(ast_bounds test/parser/bounds.nl --dump-ast test/golden/bounds.ast)
 add_golden_test(ast_generic_types_errors test/parser/generic_types_errors.nl --dump-ast test/golden/generic_types_errors.ast)
+add_golden_test(ast_function_types test/parser/function_types.nl --dump-ast test/golden/function_types.ast)
+add_golden_test(ast_function_types_errors test/parser/function_types_errors.nl --dump-ast test/golden/function_types_errors.ast)
 add_golden_test(check_ok test/sema/ok.nl --check test/golden/sema_ok.check)
 add_golden_test(check_errors test/sema/errors.nl --check test/golden/sema_errors.check)
 add_golden_test(run_features test/run/features.nl "" test/run/features.expected)

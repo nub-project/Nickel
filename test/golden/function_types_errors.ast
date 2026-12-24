@@ -1,0 +1,10 @@
+test/parser/function_types_errors.nl:1:10: error: put the function type in parentheses to make it nullable or an array
+test/parser/function_types_errors.nl:2:10: error: put the function type in parentheses to make it nullable or an array
+test/parser/function_types_errors.nl:3:10: error: expected ')' but found 'x'
+test/parser/function_types_errors.nl:4:12: error: expected a variable name but found ';'
+test/parser/function_types_errors.nl:5:10: error: expected ')' but found '->'
+test/parser/function_types_errors.nl:6:2: error: expected an expression but found 'int'
+test/parser/function_types_errors.nl:6:5: error: expected a variable name but found ')'
+test/parser/function_types_errors.nl:7:9: error: expected ')' but found 'g'
+test/parser/function_types_errors.nl:8:15: error: put the function type in parentheses to make it nullable or an array
+test/parser/function_types_errors.nl:9:6: error: expected a type but found 'void'

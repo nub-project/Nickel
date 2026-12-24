@@ -24,17 +24,18 @@ enum class TypeKind
     Struct, // a user-defined struct, a value stored where it is declared and copied on assignment
     Enum,  // a user-defined enum, stored as the number of the chosen name
     Param, // a type parameter of a generic function, opaque inside its body
+    Function, // func(int) -> bool
     Null   // the type of the `null` literal
 };
 
 struct Type
 {
     TypeKind kind = TypeKind::Error;
-    std::shared_ptr<const Type> elem; // element type of Array and List
+    std::shared_ptr<const Type> elem; // element type of Array and List, result of Function
     long long length = 0;             // Array only
     std::string name;                 // Class, Struct, Enum and Param
     bool nullable = false;            // T?: may hold null
-    std::vector<Type> args;           // Box<int>: the type arguments of a generic class or struct
+    std::vector<Type> args;           // type arguments of a generic class or struct, parameters of Function
 
     static const Type Int, Float, Bool, String, Char, Void, Error, Null;
     static Type array(Type elem, long long length);
@@ -43,6 +44,7 @@ struct Type
     static Type structType(std::string name);
     static Type enumType(std::string name);
     static Type typeParam(std::string name);
+    static Type function(std::vector<Type> params, Type result);
 
     bool operator==(const Type &other) const;
     Type withNullable(bool value) const
