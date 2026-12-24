@@ -78,6 +78,9 @@ bool mentions(const Type &t, const std::vector<std::string> &names)
 {
     if (t.kind == TypeKind::Param)
         return std::find(names.begin(), names.end(), t.name) != names.end();
+    for (const Type &arg : t.kind == TypeKind::Function ? t.args : std::vector<Type>{})
+        if (mentions(arg, names))
+            return true;
     return t.elem && mentions(*t.elem, names);
 }
 
@@ -90,6 +93,8 @@ bool unify(const Type &pattern, const Type &actual, Bindings &bound, const std::
         return true;
     if (pattern.kind == TypeKind::Param && mentions(pattern, names))
     {
+        if (actual.kind == TypeKind::Void)
+            return true; // the result of a function that returns nothing is not a type
         Type offered = pattern.nullable ? actual.withNullable(false) : actual;
         auto [it, fresh] = bound.emplace(pattern.name, offered);
         if (fresh || it->second == offered)
@@ -97,6 +102,14 @@ bool unify(const Type &pattern, const Type &actual, Bindings &bound, const std::
         clashName = pattern.name;
         clashType = offered;
         return false;
+    }
+    if (pattern.kind == TypeKind::Function || actual.kind == TypeKind::Function)
+    {
+        if (pattern.kind != actual.kind || pattern.args.size() != actual.args.size())
+            return true;
+        for (size_t i = 0; i < pattern.args.size(); ++i)
+            if (!unify(pattern.args[i], actual.args[i], bound, names, clashName, clashType))
+                return false;
     }
     if (pattern.elem && actual.elem)
         return unify(*pattern.elem, *actual.elem, bound, names, clashName, clashType);
@@ -125,7 +138,7 @@ bool basicAssignable(Type to, Type from)
 // Objects and null have no text form; arrays of them do not either.
 bool printable(const Type &t)
 {
-    if (t.elem && t.elem->kind == TypeKind::Enum)
+    if (t.kind == TypeKind::Function || (t.elem && t.elem->kind == TypeKind::Enum))
         return false;
     if (t.kind == TypeKind::Class || t.kind == TypeKind::Struct || t.kind == TypeKind::Null ||
         t.kind == TypeKind::Param)
@@ -202,7 +215,11 @@ void collectAssigned(const Expr &e, std::unordered_set<std::string> &names)
     else if (auto *n = std::get_if<New>(&e.node))
         all(n->args);
     else if (auto *n = std::get_if<Call>(&e.node))
+    {
+        if (n->target)
+            collectAssigned(*n->target, names);
         all(n->args);
+    }
     else if (auto *n = std::get_if<SwitchExpr>(&e.node))
     {
         collectAssigned(*n->subject, names);
@@ -487,7 +504,7 @@ class Analyzer
     // A class value has no default: without a value it would be null. A struct has none when a field of it is one.
     bool startsNull(const Type &type, int depth = 0) const
     {
-        if (type.kind == TypeKind::Class || type.kind == TypeKind::Param)
+        if (type.kind == TypeKind::Class || type.kind == TypeKind::Param || type.kind == TypeKind::Function)
             return !type.nullable;
         if (type.kind == TypeKind::Struct && !type.nullable && depth < 16)
         {
@@ -674,18 +691,19 @@ class Analyzer
             scopes_.back()[name] = {type, isConst, ""};
     }
 
-    const Type *variable(const std::string &name, const Expr &at)
-    {
-        const Type *type = find(name);
-        if (!type)
-            error(at, visibleFuncs_.count(name) ? "'" + name + "' is a function, not a variable"
-                                                : "undeclared variable '" + name + "'");
-        return type;
-    }
-
     // Replaces the class names a type mentions with their program-wide names.
     template <class Node> bool resolveType(Type &type, const Node &at)
     {
+        if (type.kind == TypeKind::Function)
+        {
+            bool ok = true;
+            for (Type &param : type.args)
+                ok = resolveType(param, at) && ok;
+            Type result = *type.elem;
+            ok = resolveType(result, at) && ok;
+            type.elem = std::make_shared<const Type>(std::move(result));
+            return ok;
+        }
         if (type.elem)
         {
             Type inner = *type.elem;
@@ -1491,8 +1509,9 @@ class Analyzer
             error(s, "'" + n.name + "' must be given a value: " +
                          (n.type.kind == TypeKind::Param
                               ? "a type parameter has no default value, add '= ...' or write " + typeName(n.type) + "?"
-                          : n.type.kind == TypeKind::Class
-                              ? typeName(n.type) + " cannot be null, write " + typeName(n.type) + "? or add '= ...'"
+                          : n.type.kind == TypeKind::Class || n.type.kind == TypeKind::Function
+                              ? typeName(n.type) + " cannot be null, write " + typeName(n.type.withNullable(true)) +
+                                    " or add '= ...'"
                           : n.type.kind == TypeKind::Struct
                               ? "a field of " + typeName(n.type) + " cannot be null, add '= ...'"
                               : "its elements would start as null, write the element type "
@@ -2013,16 +2032,74 @@ class Analyzer
         FieldRef found = findField(base.name, n.name);
         if (found.field)
         {
-            if (!allowed(found.field->access, found.owner))
-                error(e, "the field '" + n.name + "' of '" + shortName(found.owner) + "' is " +
-                             accessName(found.field->access));
-            Type type = substitute(found.field->type, bindingsFor(base, found.owner));
+            Type type = fieldType(base, found, e);
             return n.optional ? type.withNullable(true) : type;
         }
         error(e, findMethod(base.name, n.name).info
                      ? "'" + n.name + "' is a method, call it as " + n.name + "(...)"
                      : kindName(base.name) + " '" + shortName(base.name) + "' has no field '" + n.name + "'");
         return Type::Error;
+    }
+
+    Type fieldType(const Type &base, const FieldRef &found, const Expr &at)
+    {
+        if (!allowed(found.field->access, found.owner))
+            error(at, "the field '" + found.field->name + "' of '" + shortName(found.owner) + "' is " +
+                          accessName(found.field->access));
+        return substitute(found.field->type, bindingsFor(base, found.owner));
+    }
+
+    bool hasStaticField(const std::string &className, const std::string &name) const
+    {
+        for (std::string owner = className; !owner.empty(); owner = classes_.at(owner).base)
+            for (const Param &field : classes_.at(owner).staticFields)
+                if (field.name == name)
+                    return true;
+        return false;
+    }
+
+    static ExprPtr makeTarget(const Expr &at, decltype(Expr::node) node)
+    {
+        auto target = std::make_unique<Expr>();
+        target->node = std::move(node);
+        target->line = at.line;
+        target->col = at.col;
+        return target;
+    }
+
+    // A call of a function value: n.target is checked already, the arguments are not.
+    Type callValue(Call &n, const Expr &e)
+    {
+        const Type callee = n.target->type;
+        std::string name = "the function";
+        if (auto *id = std::get_if<Ident>(&n.target->node))
+            name = "'" + id->name + "'";
+        else if (auto *member = std::get_if<Member>(&n.target->node))
+            name = "'" + member->name + "'";
+        bool usable = callee.kind == TypeKind::Function && !callee.nullable;
+        std::vector<Type> argTypes;
+        for (size_t i = 0; i < n.args.size(); ++i)
+            argTypes.push_back(valueOf(*n.args[i], usable && i < callee.args.size() ? &callee.args[i] : nullptr));
+        if (callee == Type::Error)
+            return Type::Error;
+        if (callee.kind != TypeKind::Function)
+        {
+            error(e, "cannot call a value of type " + quote(callee));
+            return Type::Error;
+        }
+        if (!n.typeArgs.empty())
+            error(e, name + " is not generic and takes no type arguments");
+        if (callee.nullable)
+            error(e, "cannot call a value of " + quote(callee) + ", it may be null: check it with '!= null' first");
+        else if (argTypes.size() != callee.args.size())
+            error(e, name + " expects " + std::to_string(callee.args.size()) + " argument(s) but got " +
+                         std::to_string(argTypes.size()));
+        else
+            for (size_t i = 0; i < argTypes.size(); ++i)
+                if (argTypes[i] != Type::Error && !assignable(callee.args[i], argTypes[i]))
+                    error(*n.args[i], "argument " + std::to_string(i + 1) + " of " + name + " must be " +
+                                          quote(callee.args[i]) + " but is " + quote(argTypes[i]));
+        return *callee.elem;
     }
 
     // A generic class has one copy of its static members per instance, so only its own code can say which one.
@@ -2054,6 +2131,16 @@ class Analyzer
     Type inferStaticCall(Call &n, const Expr &e, const std::string &className)
     {
         MethodRef found = findMethod(className, n.callee);
+        if (!found.info && hasStaticField(className, n.callee))
+        {
+            Member member{std::move(n.args[0]), n.callee};
+            n.target = makeTarget(e, std::move(member));
+            n.target->type = inferStaticField(std::get<Member>(n.target->node), *n.target, className);
+            n.args.erase(n.args.begin());
+            n.method = false;
+            n.callee.clear();
+            return callValue(n, e);
+        }
         if (!found.info || !found.info->staticMethods.count(n.callee))
         {
             for (size_t i = 1; i < n.args.size(); ++i)
@@ -2148,7 +2235,9 @@ class Analyzer
         for (const Param &field : fieldsNeedingValue(result, false))
             if (!seen.count(field.name))
                 error(e, "the field '" + field.name + "' needs a value: " + typeName(field.type) +
-                             " cannot be null, or declare it as " + typeName(field.type) + "?");
+                             " cannot be null, or declare it as " +
+                             (field.type.kind == TypeKind::Function ? typeName(field.type.withNullable(true))
+                                                                    : typeName(field.type) + "?"));
         return result;
     }
 
@@ -2298,12 +2387,33 @@ class Analyzer
 
     Type infer(Ident &n, const Expr &e)
     {
-        const Type *type = variable(n.name, e);
-        if (const Symbol *symbol = type ? findSymbol(n.name) : nullptr)
-            n.symbol = symbol->symbol;
+        const Type *type = find(n.name);
         if (!type)
-            return Type::Error;
+            return inferFunctionName(n, e);
+        n.symbol = findSymbol(n.name)->symbol;
         return type->nullable && narrowed_.count(n.name) ? type->withNullable(false) : *type;
+    }
+
+    Type inferFunctionName(Ident &n, const Expr &e)
+    {
+        auto visible = visibleFuncs_.find(n.name);
+        if (visible == visibleFuncs_.end())
+        {
+            error(e, "undeclared variable '" + n.name + "'");
+            return Type::Error;
+        }
+        const FuncSig &sig = funcs_.at(visible->second);
+        bool builtin = builtins_.count(n.name) && visible->second == n.name;
+        if (builtin || !sig.typeParams.empty())
+        {
+            error(e, "'" + n.name + "' is " + (builtin ? "built in" : "generic") + " and cannot be used as a value");
+            return Type::Error;
+        }
+        if (sig.ret == Type::Error || std::find(sig.params.begin(), sig.params.end(), Type::Error) != sig.params.end())
+            return Type::Error;
+        n.symbol = visible->second;
+        n.isFunction = true;
+        return Type::function(sig.params, sig.ret);
     }
 
     Type infer(Unary &n, const Expr &e)
@@ -2363,6 +2473,11 @@ class Analyzer
                     return Type::Error;
                 }
                 return Type::Bool;
+            }
+            if (l.kind == TypeKind::Function || r.kind == TypeKind::Function)
+            {
+                error(e, "function values cannot be compared");
+                return Type::Error;
             }
             if (l.nullable || r.nullable)
             {
@@ -2451,6 +2566,11 @@ class Analyzer
     // String elements are read-only: string literals live in constant memory.
     bool writable(const Expr &target)
     {
+        if (auto *id = std::get_if<Ident>(&target.node); id && id->isFunction)
+        {
+            error(target, "cannot assign to the function '" + id->name + "'");
+            return false;
+        }
         if (auto *id = std::get_if<Ident>(&target.node); id && isConstant(id->name))
         {
             error(target, "cannot assign to the constant '" + id->name + "'");
@@ -2690,7 +2810,7 @@ class Analyzer
     Type infer(Call &n, const Expr &e)
     {
         Type result = inferCall(n, e);
-        if (!n.method && !builtins_.count(n.callee))
+        if (n.target || (!n.method && !builtins_.count(n.callee)))
             dropNarrowedGlobals(); // the function may have assigned any global
         return result;
     }
@@ -2699,6 +2819,19 @@ class Analyzer
     {
         static const std::unordered_set<std::string> methods = {"len", "push", "pop"};
         std::optional<Type> receiver;
+        if (n.target)
+        {
+            valueOf(*n.target);
+            return callValue(n, e);
+        }
+        if (const Type *variable = n.method ? nullptr : find(n.callee);
+            variable && (variable->kind == TypeKind::Function || *variable == Type::Error))
+        {
+            n.target = makeTarget(e, Ident{n.callee, ""});
+            n.callee.clear();
+            valueOf(*n.target);
+            return callValue(n, e);
+        }
         if (n.method)
         {
             if (n.isSuper && (currentClass_.empty() || classes_.at(currentClass_).base.empty()))
@@ -2737,6 +2870,28 @@ class Analyzer
                     error(e, "'?.' is not needed here: " + quote(*receiver) + " is never null, write '.'");
                     return Type::Error;
                 }
+                if (!bound && !n.isSuper && !findMethod(receiver->name, n.callee).info)
+                    if (FieldRef found = findField(receiver->name, n.callee);
+                        found.field &&
+                        substitute(found.field->type, bindingsFor(*receiver, found.owner)).kind == TypeKind::Function)
+                    {
+                        if (n.optional)
+                        {
+                            for (size_t i = 1; i < n.args.size(); ++i)
+                                checkExpr(*n.args[i]);
+                            error(e, "'?.' cannot call the function in the field '" + n.callee +
+                                         "', check for null and use '.'");
+                            return Type::Error;
+                        }
+                        // The receiver is checked and may have been rewritten, so it is not checked again.
+                        Member member{std::move(n.args[0]), n.callee};
+                        n.target = makeTarget(e, std::move(member));
+                        n.target->type = fieldType(*receiver, found, e);
+                        n.args.erase(n.args.begin());
+                        n.method = false;
+                        n.callee.clear();
+                        return callValue(n, e);
+                    }
                 Type from = bound ? *bound : *receiver;
                 if (n.isSuper)
                 {

@@ -1,0 +1,4 @@
+expr (invoke (call f 1) 2)
+expr (invoke (index table 0) x)
+var int a = (+ (invoke (method make this) 1) (invoke (call pick<int>)))
+expr (method field o 1)

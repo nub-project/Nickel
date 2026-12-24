@@ -57,6 +57,11 @@ Type Type::typeParam(std::string name)
     return {TypeKind::Param, nullptr, 0, std::move(name)};
 }
 
+Type Type::function(std::vector<Type> params, Type result)
+{
+    return {TypeKind::Function, std::make_shared<const Type>(std::move(result)), 0, "", false, std::move(params)};
+}
+
 bool Type::operator==(const Type &other) const
 {
     if (kind != other.kind || nullable != other.nullable)
@@ -65,6 +70,8 @@ bool Type::operator==(const Type &other) const
         return length == other.length && *elem == *other.elem;
     if (kind == TypeKind::List)
         return *elem == *other.elem;
+    if (kind == TypeKind::Function)
+        return args == other.args && *elem == *other.elem;
     if (kind == TypeKind::Class || kind == TypeKind::Enum || kind == TypeKind::Struct || kind == TypeKind::Param)
         return name == other.name && args == other.args;
     return true;
@@ -73,7 +80,9 @@ bool Type::operator==(const Type &other) const
 std::string typeName(const Type &type)
 {
     std::string name = typeNameWithoutMark(type);
-    return type.nullable && type.kind != TypeKind::Array && type.kind != TypeKind::List ? name + "?" : name;
+    if (!type.nullable || type.kind == TypeKind::Array || type.kind == TypeKind::List)
+        return name;
+    return type.kind == TypeKind::Function ? "(" + name + ")?" : name + "?";
 }
 
 std::string typeNameWithoutMark(const Type &type)
@@ -102,6 +111,14 @@ std::string typeNameWithoutMark(const Type &type)
         return type.name.substr(type.name.rfind('.') + 1) + typeArgsText(type.args);
     case TypeKind::Param:
         return type.name;
+    case TypeKind::Function:
+    {
+        std::string text = "func(";
+        for (size_t i = 0; i < type.args.size(); ++i)
+            text += (i ? ", " : "") + typeName(type.args[i]);
+        text += ")";
+        return type.elem->kind == TypeKind::Void ? text : text + " -> " + typeName(*type.elem);
+    }
     case TypeKind::Array:
     case TypeKind::List:
     {
@@ -111,7 +128,8 @@ std::string typeNameWithoutMark(const Type &type)
         for (; t->kind == TypeKind::Array || t->kind == TypeKind::List; t = t->elem.get())
             brackets += (t->kind == TypeKind::Array ? "[" + std::to_string(t->length) + "]" : "[]") +
                         std::string(t->nullable ? "?" : "");
-        return typeName(*t) + brackets;
+        bool bare = t->kind == TypeKind::Function && !t->nullable;
+        return (bare ? "(" + typeName(*t) + ")" : typeName(*t)) + brackets;
     }
     }
     return "?";
@@ -236,6 +254,13 @@ std::string str(const SwitchExpr &n)
 }
 std::string str(const Call &n)
 {
+    if (n.target)
+    {
+        std::string s = "(invoke " + str(*n.target);
+        for (const ExprPtr &arg : n.args)
+            s += " " + str(*arg);
+        return s + ")";
+    }
     std::string s = (n.isSuper    ? "(super-method "
                      : n.optional ? "(optional-method "
                      : n.method   ? "(method "

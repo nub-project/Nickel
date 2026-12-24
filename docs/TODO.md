@@ -106,15 +106,15 @@ Releases 0.9.0 to 1.0.0. Behaviour of each feature is in docs/SPEC.md, hard deci
 
 ## feat: function types
 
-- [ ] feat: parse function types
+- [x] feat: parse function types
   - Do: Type syntax `func(int, string) -> bool`, `func(int)` (returns nothing), `func() -> func(int) -> int` (the arrow is right-associative), and `(func(int) -> int)?` and `(func(int) -> int)[]` with parentheses, since `func() -> int?` means a function returning `int?`. Allowed wherever a type is: variables, parameters, fields, returns, type arguments. Update the AST dump and docs/grammar.txt. Tests `ast_function_types`, `ast_function_types_errors`.
   - Done when: the golden trees cover every form above and existing programs parse unchanged.
   - Check: `cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build -R ast_function_types --no-tests=error`
-- [ ] feat: check function values
+- [x] feat: check function values
   - Do: Sema for function types per SPEC v0.10.0: a named top-level function is a value of its function type, assignment needs exactly equal parameter and result types, a call through a variable, field, parameter, list element or returned function is checked like a direct call, `==` on function values is an error, a function value is never `null` unless its type is nullable. Generic inference works from named functions (`apply(5, double)` infers `T` and `R`). Test `check_function_types`.
   - Done when: each rule has a passing and a failing example.
   - Check: `cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build -R check_function_types --no-tests=error`
-- [ ] feat: compile function values
+- [x] feat: compile function values
   - Do: Represent a function value as the heap block of ADR 0003 (named functions use a static block), pass the block as a hidden first argument and call through the code pointer. Works for function values in locals, fields, lists, struct fields, as arguments, as results, as type arguments of generics (`Map<string, func(int) -> int>`), across modules, and survives the collector. Tests `run_function_values`, plus `stress_function_values`.
   - Done when: a dispatch table of functions in a `Map`, a function returning a function, and a list of functions all run correctly.
   - Check: `cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build -R run_function_values --no-tests=error`

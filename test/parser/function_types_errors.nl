@@ -1,0 +1,10 @@
+func(int)? a;
+func(int)[] b;
+func(int x) c;
+func() -> d;
+func(int -> int e;
+(int)[] f;
+(func() g;
+func() -> void? h;
+func(void) i;
+int ok = 1;

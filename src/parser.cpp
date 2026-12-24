@@ -220,11 +220,29 @@ class Parser
     // At '<' in `Name<...>`: true when the tokens up to the matching '>' read as types.
     bool skipTypeArgs(size_t &i) const
     {
-        int depth = 0;
+        int depth = 0, parens = 0;
+        bool function = false;
         for (;; ++i)
         {
             switch (toks_[i].kind)
             {
+            case TokenKind::KwFunc:
+                function = true;
+                break;
+            case TokenKind::LParen:
+                if (toks_[i - 1].kind != TokenKind::KwFunc && toks_[i + 1].kind != TokenKind::KwFunc)
+                    return false;
+                ++parens;
+                break;
+            case TokenKind::RParen:
+                if (parens-- == 0)
+                    return false;
+                break;
+            case TokenKind::Arrow:
+            case TokenKind::TypeVoid:
+                if (!function)
+                    return false;
+                break;
             case TokenKind::Lt:
                 ++depth;
                 break;
@@ -324,11 +342,55 @@ class Parser
         }
     }
 
+    // At 'func'. The result takes every suffix that follows, so `func() -> int?` returns int?.
+    Type parseFunctionType()
+    {
+        expect(TokenKind::KwFunc, "'func'");
+        expect(TokenKind::LParen, "'('");
+        std::vector<Type> params;
+        if (!check(TokenKind::RParen))
+        {
+            do
+                params.push_back(parseType());
+            while (match(TokenKind::Comma));
+        }
+        expect(TokenKind::RParen, "')'");
+        Type result = Type::Void;
+        if (match(TokenKind::Arrow) && !match(TokenKind::TypeVoid))
+            result = parseType();
+        return Type::function(std::move(params), std::move(result));
+    }
+
+    bool startsFunctionType() const
+    {
+        return check(TokenKind::KwFunc) && toks_[pos_ + 1].kind == TokenKind::LParen;
+    }
+
+    bool startsParenthesizedType() const
+    {
+        return check(TokenKind::LParen) && toks_[pos_ + 1].kind == TokenKind::KwFunc;
+    }
+
     // int, int[3] (fixed array), int[] (list). In int[2][] the leftmost bracket is the outermost:
     // an array of two lists of int.
     Type parseType()
     {
-        Type type = parseBaseType();
+        if (check(TokenKind::KwFunc))
+        {
+            Type type = parseFunctionType();
+            if (check(TokenKind::Question) || check(TokenKind::LBracket))
+                fail(peek(), "put the function type in parentheses to make it nullable or an array");
+            return type;
+        }
+        Type type;
+        if (startsParenthesizedType())
+        {
+            advance();
+            type = parseFunctionType();
+            expect(TokenKind::RParen, "')'");
+        }
+        else
+            type = parseBaseType();
         type.nullable = match(TokenKind::Question);
         std::vector<std::pair<long long, bool>> dimensions; // length (0 means a list) and whether it is followed by ?
         while (match(TokenKind::LBracket))
@@ -398,7 +460,7 @@ class Parser
     // starts an expression unless another identifier follows its brackets.
     bool startsDeclaration() const
     {
-        if (isTypeToken(peek().kind) || check(TokenKind::KwVar))
+        if (isTypeToken(peek().kind) || check(TokenKind::KwVar) || startsFunctionType() || startsParenthesizedType())
             return true;
         if (!check(TokenKind::Identifier))
             return false;
@@ -564,7 +626,7 @@ class Parser
         switch (peek().kind)
         {
         case TokenKind::KwFunc:
-            return parseFunc();
+            return startsFunctionType() ? parseStatement() : parseFunc();
         case TokenKind::KwClass:
         case TokenKind::KwInterface:
         case TokenKind::KwStruct:
@@ -706,7 +768,7 @@ class Parser
                 else
                     break;
             }
-            if (match(TokenKind::KwFunc))
+            if (!startsFunctionType() && match(TokenKind::KwFunc))
             {
                 if (isFinal && isAbstract)
                     fail(peek(), "a method cannot be both abstract and final");
@@ -918,11 +980,18 @@ class Parser
     // True when the header reads `T name in ...`: an `in` before the first ';' or ')'.
     bool startsForEach() const
     {
-        for (size_t i = pos_; toks_[i].kind != TokenKind::Semicolon && toks_[i].kind != TokenKind::RParen &&
-                              toks_[i].kind != TokenKind::LBrace && toks_[i].kind != TokenKind::Eof;
+        int parens = 0;
+        for (size_t i = pos_; toks_[i].kind != TokenKind::Semicolon && toks_[i].kind != TokenKind::LBrace &&
+                              toks_[i].kind != TokenKind::Eof;
              ++i)
+        {
             if (toks_[i].kind == TokenKind::KwIn)
                 return true;
+            if (toks_[i].kind == TokenKind::LParen)
+                ++parens;
+            if (toks_[i].kind == TokenKind::RParen && parens-- == 0)
+                break;
+        }
         return false;
     }
 
@@ -1071,10 +1140,11 @@ class Parser
             if (token.kind == TokenKind::LParen)
             {
                 auto *callee = std::get_if<Ident>(&expr->node);
-                if (!callee)
-                    fail(token, "only a function name can be called");
                 advance();
-                Call call{callee->name, {}, false, false, ""};
+                int line = expr->line, col = expr->col;
+                Call call{callee ? callee->name : "", {}, false, false, ""};
+                if (!callee)
+                    call.target = std::move(expr);
                 call.typeArgs = std::move(typeArgs);
                 if (!check(TokenKind::RParen))
                 {
@@ -1084,7 +1154,7 @@ class Parser
                     } while (match(TokenKind::Comma));
                 }
                 expect(TokenKind::RParen, "')'");
-                expr = makeExpr(expr->line, expr->col, std::move(call));
+                expr = makeExpr(line, col, std::move(call));
             }
             else if (token.kind == TokenKind::Dot || token.kind == TokenKind::QuestionDot)
             {
