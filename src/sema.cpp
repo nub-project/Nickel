@@ -463,6 +463,7 @@ class Analyzer
     std::unordered_map<std::string, std::string> visibleFuncs_;       // name in this file -> program-wide name
     std::unordered_map<std::string, std::string> visibleClasses_;     // likewise
     std::unordered_map<std::string, std::string> visibleEnums_;       // likewise
+    std::unordered_set<std::string> testNames_;                       // the test blocks of the module
     std::unordered_map<std::string, std::vector<std::string>> enums_; // program-wide name -> value names
     std::vector<std::unordered_map<std::string, Export>> exports_;    // per module, by name
     std::vector<std::unordered_map<std::string, Symbol>> scopes_;
@@ -515,6 +516,7 @@ class Analyzer
     std::unordered_set<std::string> classParams_; // of the generic class whose body is being checked
     using BoundMap = std::unordered_map<std::string, Type>;
     std::unordered_map<std::string, std::string> coreMethods_; // method name -> program-wide name of the core function written as xs.name(...)
+    std::unordered_map<std::string, std::string> coreFuncs_; // name -> program-wide name of an exported core function
     bool inCore_ = false;
     std::unordered_map<std::string, std::string> coreClasses_; // name -> program-wide name, from the core library
     BoundMap paramBounds_; // bounds of the names in typeParams_; an entry counts only while its name is in typeParams_
@@ -955,9 +957,11 @@ class Analyzer
         visibleFuncs_.clear();
         visibleClasses_.clear();
         visibleEnums_.clear();
+        testNames_.clear();
         visibleClasses_ = coreClasses_;
         for (const std::string &name : builtins_)
             visibleFuncs_[name[0] == '$' ? name.substr(1) : name] = name;
+        visibleFuncs_.insert(coreFuncs_.begin(), coreFuncs_.end());
         scopes_.clear();
         scopes_.emplace_back();
 
@@ -1170,11 +1174,14 @@ class Analyzer
             exports_[module_][en.name] = {Export::Kind::Enum, prefix_ + en.name};
     }
 
-    // A core library class does not count: a declaration of the same name in a user file shadows it.
+    // Built-ins and core library names do not count: a declaration of the same name in a user file shadows them.
     bool funcTaken(const std::string &name) const
     {
         auto it = visibleFuncs_.find(name);
-        return it != visibleFuncs_.end() && it->second[0] != '$';
+        if (it == visibleFuncs_.end() || it->second[0] == '$')
+            return false;
+        auto core = coreFuncs_.find(name);
+        return inCore_ || core == coreFuncs_.end() || core->second != it->second;
     }
 
     bool classTaken(const std::string &name) const
@@ -1507,6 +1514,12 @@ class Analyzer
 
     void declareFunction(FuncDecl &func, const Stmt &at)
     {
+        if (func.testName)
+        {
+            if (!testNames_.insert(*func.testName).second)
+                error(at, "test \"" + *func.testName + "\" is already declared");
+            return;
+        }
         if ((funcTaken(func.name) && !(inCore_ && builtins_.count(func.name))) ||
             classTaken(func.name) || scopes_[0].count(func.name))
         {
@@ -1543,7 +1556,14 @@ class Analyzer
         funcs_[prefix_ + func.name] = std::move(sig);
         visibleFuncs_[func.name] = prefix_ + func.name;
         if (inCore_)
-            coreMethods_[func.name] = prefix_ + func.name;
+        {
+            bool onList = !func.params.empty() && (func.params[0].type.kind == TypeKind::List ||
+                                                   func.params[0].type.kind == TypeKind::Array);
+            if (onList)
+                coreMethods_[func.name] = prefix_ + func.name;
+            else if (func.exported)
+                coreFuncs_[func.name] = prefix_ + func.name;
+        }
         if (func.exported)
             exports_[module_][func.name] = {Export::Kind::Func, prefix_ + func.name};
     }
@@ -2974,6 +2994,17 @@ class Analyzer
         return target;
     }
 
+    // A generic body cannot print an unbounded T, so the call picks the core function that can.
+    void showValues(Call &n, const Bindings &bound)
+    {
+        auto equal = coreFuncs_.find("assertEqual");
+        if (equal == coreFuncs_.end() || n.symbol != equal->second || bound.size() != 1)
+            return;
+        Type stringable = Type::classType(coreClasses_.at("Stringable"));
+        if (whyNotSatisfied(bound.begin()->second, stringable, currentScope()).empty())
+            n.symbol += "Shown";
+    }
+
     // Built-ins whose signature depends on the argument types.
     Type inferGeneric(Call &n, const Expr &e, std::vector<Type> &args)
     {
@@ -3383,6 +3414,7 @@ class Analyzer
                 given.push_back(bound.count(name) ? bound.at(name) : Type::Error);
             checkBounds(given, sig.bounds, names, e.line, e.col, file_, currentScope());
         }
+        showValues(n, bound);
         for (size_t i = 0; i < argTypes.size(); ++i)
             if (argTypes[i] != Type::Error && !assignable(params[i], argTypes[i]))
                 error(*n.args[i], "argument " + std::to_string(i + 1) + " of '" + n.callee + "' must be " +

@@ -15,6 +15,11 @@ inline std::string utf8Of(const std::filesystem::path &path)
     return std::string(text.begin(), text.end());
 }
 
+inline bool isTestFile(const std::string &path)
+{
+    return path.ends_with(".test.nl");
+}
+
 inline std::string genericUtf8Of(const std::filesystem::path &path)
 {
     std::u8string text = path.generic_u8string();

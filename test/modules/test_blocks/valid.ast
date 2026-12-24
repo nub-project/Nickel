@@ -1,0 +1,16 @@
+import {twice} from "./math.nl"
+const int base = 20
+func next(int x) -> int
+  return (+ x 1)
+test "imports and local declarations"
+  var int n = (call next (call twice base))
+  expr (call print n)
+test "a block is a function without a result"
+  var auto add = (lambda (int a) (+ a base))
+  if (> (call add 1) 0)
+    return
+test ""
+test "a generic call"
+  expr (call print (call same<int> 1))
+func same<T>(T x) -> T
+  return x

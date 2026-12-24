@@ -1,0 +1,2 @@
+test/modules/test_blocks/name.test.nl:3:6: error: the name of a test must be a string literal
+test/modules/test_blocks/name.test.nl:7:6: error: the name of a test must be a string literal

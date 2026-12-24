@@ -239,19 +239,19 @@ Releases 0.9.0 to 1.0.0. Behaviour of each feature is in docs/SPEC.md, hard deci
 
 ## feat: test runner
 
-- [ ] feat: parse and check test blocks in test files
+- [x] feat: parse and check test blocks in test files
   - Do: `test "name" { ... }` at the top level of a file named `*.test.nl`, and only there: a test block in any other file is an error that names the file rule. `test` is a contextual keyword: it starts a block only at the top level when a string literal follows, so programs using `test` as a name keep working. A test block is a function with no parameters and no result that sees the declarations of its file and its imports; the name must be a unique string literal. A `*.test.nl` file cannot be imported, and `nickel file.test.nl` refuses to run it with a message that points to `nickel test`. Update docs/grammar.txt and the AST dump. Tests `ast_test_blocks`, `check_test_blocks` (valid file, block in an ordinary file, duplicate name, non-literal name, importing a test file).
   - Done when: each rule has a passing and a failing example with a line and column message.
   - Check: `cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build -R check_test_blocks --no-tests=error`
-- [ ] feat: add the assertion built-ins
+- [x] feat: add the assertion built-ins
   - Do: In `lib/core/test.nl`: `class AssertionError` with a `message` that prints through `toString`, and `assert(bool condition)`, `assertEqual<T>(T expected, T actual)`, `assertNotEqual<T>(T a, T b)`, `fail(string message)`, each throwing an `AssertionError`. The message of `assertEqual` shows both values when `T` satisfies `Stringable`, otherwise it says they differ. They are ordinary functions usable anywhere; no `std/test`. Test `run_assertions` calls them inside `try` blocks.
   - Done when: each assertion passes and fails as expected.
   - Check: `cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build -R run_assertions --no-tests=error`
-- [ ] feat: add the nickel test command
+- [x] feat: add the nickel test command
   - Do: `nickel test <file-or-folder>...` runs the given files and finds `*.test.nl` files in the given folders recursively (with no arguments, the current folder), so `nickel test tests/list.test.nl` runs just that file and `nickel test tests` runs the folder. A path that does not exist or a given file that is not a `*.test.nl` file is a usage error (exit code 2). Finding no test files, or test files without test blocks, is not an error: print `0 passed, 0 failed` and exit 0. Compiles each file together with a generated entry point that runs its test blocks in order, each in its own `try`, and prints `PASS name` or `FAIL name: message` (a runtime error counts as a failure) and a final line `N passed, M failed`. Exit code 0 when all pass, 1 otherwise. `--filter text` runs only tests whose name contains the text. Tests `cli_test_runner` (a folder with passing and failing test files, one file given alone, `--filter`) and `cli_test_runner_empty` (an empty folder and a test file with no blocks both exit 0) and `run_test_blocks_ignored` (a test file is not compiled into other programs). Add the command to `--help` and README.md.
   - Done when: the tests pass and a failing test shows its message.
   - Check: `cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build -R cli_test_runner --no-tests=error`
-- [ ] test: write unit tests for the core library as test files
+- [x] test: write unit tests for the core library as test files
   - Do: Add `test/unit/*.test.nl` with tests for the list methods, `Map`, `Set`, the string helpers, the char methods and the wrapping methods, written with `test` blocks and the assertions. Register `run_unit_tests` that runs `nickel test test/unit` and requires exit code 0 and `0 failed` in the output. Fix every defect they expose.
   - Done when: the suite passes with the unit tests included.
   - Check: `cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build -R run_unit_tests --no-tests=error`

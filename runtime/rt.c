@@ -578,6 +578,26 @@ static wchar_t *wide_path(const char *path)
 }
 #endif
 
+// Called after each test block of `nickel test`; a null error means the test passed.
+void nl_test_result(const char *results, const char *name, const char *error)
+{
+    if (error)
+        printf("FAIL %s: %s\n", name, error);
+    else
+        printf("PASS %s\n", name);
+    fflush(stdout);
+#ifdef _WIN32
+    FILE *file = _wfopen(wide_path(results), L"ab");
+#else
+    FILE *file = fopen(results, "ab");
+#endif
+    if (file)
+    {
+        fputc(error ? 'F' : 'P', file);
+        fclose(file);
+    }
+}
+
 #ifdef _WIN32
 int64_t nl_env_exists(const char *name)
 {
@@ -835,7 +855,7 @@ int64_t nl_str_hash(const char *text)
 int64_t nl_float_cmp(double a, double b)
 {
     if (a != a || b != b)
-        return (b != b) - (a != a);
+        return (a != a) - (b != b);
     return (a > b) - (a < b);
 }
 

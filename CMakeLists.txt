@@ -80,12 +80,37 @@ add_test(NAME cli_excerpts
 add_test(NAME cli_format
   COMMAND ${CMAKE_COMMAND} -DNICKEL=$<TARGET_FILE:nickel> -DSRC=${CMAKE_SOURCE_DIR} -DBIN=${CMAKE_BINARY_DIR}
     -P ${CMAKE_SOURCE_DIR}/test/cli_format.cmake)
+add_test(NAME cli_test_runner
+  COMMAND ${CMAKE_COMMAND} -DNICKEL=$<TARGET_FILE:nickel> -DSRC=${CMAKE_SOURCE_DIR}
+    -P ${CMAKE_SOURCE_DIR}/test/cli_test_runner.cmake)
+add_test(NAME cli_test_runner_empty
+  COMMAND ${CMAKE_COMMAND} -DNICKEL=$<TARGET_FILE:nickel> -DBIN=${CMAKE_BINARY_DIR}
+    -P ${CMAKE_SOURCE_DIR}/test/cli_test_runner_empty.cmake)
+add_test(NAME run_unit_tests
+  COMMAND ${CMAKE_COMMAND} -DNICKEL=$<TARGET_FILE:nickel> -DSRC=${CMAKE_SOURCE_DIR}
+    -P ${CMAKE_SOURCE_DIR}/test/unit_tests.cmake)
+add_test(NAME stress_unit_tests
+  COMMAND ${CMAKE_COMMAND} -DNICKEL=$<TARGET_FILE:nickel> -DSRC=${CMAKE_SOURCE_DIR}
+    -P ${CMAKE_SOURCE_DIR}/test/unit_tests.cmake)
+set_tests_properties(stress_unit_tests PROPERTIES ENVIRONMENT NL_GC_STRESS=1)
+add_golden_test(run_test_blocks_ignored test/modules/test_ignored/main.nl "" test/modules/test_ignored/run.expected)
 add_test(NAME format_roundtrip
   COMMAND ${CMAKE_COMMAND} -DNICKEL=$<TARGET_FILE:nickel> -DSRC=${CMAKE_SOURCE_DIR} -DBIN=${CMAKE_BINARY_DIR}
     -P ${CMAKE_SOURCE_DIR}/test/format_roundtrip.cmake)
 add_test(NAME cli_build_output
   COMMAND ${CMAKE_COMMAND} -DNICKEL=$<TARGET_FILE:nickel> -DSRC=${CMAKE_SOURCE_DIR} -DBIN=${CMAKE_BINARY_DIR}
     -P ${CMAKE_SOURCE_DIR}/test/cli_build_output.cmake)
+
+add_golden_test(ast_test_blocks test/modules/test_blocks/valid.test.nl --dump-ast test/modules/test_blocks/valid.ast)
+add_golden_test(check_test_blocks test/modules/test_blocks/valid.test.nl --check test/modules/test_blocks/valid.check)
+add_golden_test(check_test_blocks_plain_names test/modules/test_blocks/plain_names.nl --check test/modules/test_blocks/plain_names.check)
+add_golden_test(check_test_blocks_ordinary_file test/modules/test_blocks/ordinary.nl --check test/modules/test_blocks/ordinary_file.check)
+add_golden_test(check_test_blocks_imported_file test/modules/test_blocks/ordinary_import.nl --check test/modules/test_blocks/imported_file.check)
+add_golden_test(check_test_blocks_duplicate test/modules/test_blocks/duplicate.test.nl --check test/modules/test_blocks/duplicate.check)
+add_golden_test(check_test_blocks_name test/modules/test_blocks/name.test.nl --check test/modules/test_blocks/name.check)
+add_golden_test(check_test_blocks_body test/modules/test_blocks/body.test.nl --check test/modules/test_blocks/body.check)
+add_golden_test(check_test_blocks_import test/modules/test_blocks/import.nl --check test/modules/test_blocks/import.check)
+add_golden_test(check_test_blocks_run test/modules/test_blocks/valid.test.nl "" test/modules/test_blocks/run.check)
 
 foreach(name mainTest subTest_1 subTest_2 subTest_3 subTest_4)
   add_golden_test(tokens_${name} test/${name}.nl --dump-tokens test/golden/${name}.tokens)
@@ -250,11 +275,12 @@ add_golden_test(run_modules_string_helpers test/modules/string_helpers/main.nl "
 add_golden_test(run_gc test/run/gc.nl "" test/run/gc.expected)
 add_golden_test(run_function_values test/run/function_values.nl "" test/run/function_values.expected)
 add_golden_test(run_closures test/run/closures.nl "" test/run/closures.expected)
+add_golden_test(run_assertions test/run/assertions.nl "" test/run/assertions.expected)
 add_golden_test(check_closures_errors test/sema/closures_errors.nl --check test/golden/closures_errors.check)
 add_golden_test(run_modules_function_values test/modules/function_values/main.nl "" test/modules/function_values/main.expected)
 
 # The same programs again with a collection before every allocation, which exposes any value the collector forgets.
-foreach(name gc arrays classes inheritance text error_objects try_catch nullable structs structs_inline switch_expr static_members abstract_final constructors_overload interfaces_extend wrapping primitive_methods generic_functions generic_types bounds builtin_interfaces core_library list_sort map set function_values closures list_function_methods unicode_escapes case_mapping char_methods string_helpers string_split_join io_runtime std_io std_io_errors std_os std_random)
+foreach(name gc arrays classes inheritance text error_objects try_catch nullable structs structs_inline switch_expr static_members abstract_final constructors_overload interfaces_extend wrapping primitive_methods generic_functions generic_types bounds builtin_interfaces core_library list_sort map set function_values closures list_function_methods unicode_escapes case_mapping char_methods string_helpers string_split_join io_runtime std_io std_io_errors std_os std_random assertions)
   add_golden_test(stress_${name} test/run/${name}.nl "" test/run/${name}.expected)
   set_tests_properties(stress_${name} PROPERTIES ENVIRONMENT NL_GC_STRESS=1)
 endforeach()
