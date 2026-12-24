@@ -232,7 +232,7 @@ Releases 0.9.0 to 1.0.0. Behaviour of each feature is in docs/SPEC.md, hard deci
   - Do: `nickel format <file-or-folder>...` rewrites `.nl` files in place (folders are searched recursively, files already formatted are not touched), `--check` prints the files that would change and exits 1, `--stdout` prints the result for one file, `-` reads standard input. A file that does not parse is reported and left alone. Add the command to `--help` and README.md. Test `cli_format`.
   - Done when: the test passes with all four modes.
   - Check: `cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build -R cli_format --no-tests=error`
-- [ ] test: check that formatting keeps the syntax tree
+- [x] test: check that formatting keeps the syntax tree
   - Do: A cmake script test `format_roundtrip` that formats every `.nl` file under test/ and lib/ that parses to a temporary folder and compares `--dump-ast` of the original and the formatted file, and also checks that formatting twice changes nothing. Fix every formatter bug it finds. Do not reformat the files in the repository.
   - Done when: the test passes over all files.
   - Check: `cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build -R format_roundtrip --no-tests=error`
