@@ -199,6 +199,10 @@ Constants, classes and modules
     parameters that a lambda's unwritten parameters use, and its result may fix the rest.
   - A variable that a lambda captures and assigns is never known to be non-null: copy it to a local and check that.
     A lambda body starts with nothing known to be non-null.
+  - A lambda captures the local variables and parameters of the enclosing code by reference: both sides see every
+    change. The variable of a for-in loop is new in every iteration, that of a C-style for is one variable for the
+    whole loop. A lambda may use 'this' of a class but not 'this' of a struct. To call itself, a lambda uses a variable
+    that already holds a function: func(int) -> int f = (int n) => n; f = (int n) => { ... f(n - 1) ... };
   - var takes its type from the value: var n = 5; is an int. It needs a value, which cannot be null or empty [].
 
 Defaults
