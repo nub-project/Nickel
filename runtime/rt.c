@@ -915,6 +915,21 @@ static int is_space(int32_t c)
            (c >= 0x2000 && c <= 0x200A) || c == 0x2028 || c == 0x2029 || c == 0x202F || c == 0x205F || c == 0x3000;
 }
 
+int nl_char_is_whitespace(int32_t c)
+{
+    return is_space(c);
+}
+
+int32_t nl_char_from_code_point(int64_t point)
+{
+    if (point < 0 || point > 0x10FFFF || (point >= 0xD800 && point <= 0xDFFF))
+    {
+        raise("%lld is not a Unicode scalar value", (long long)point);
+        return 0;
+    }
+    return (int32_t)point;
+}
+
 char *nl_trim(const char *text)
 {
     const char *start = NULL, *end = text;
@@ -1032,6 +1047,14 @@ static const CaseRange lower_ranges[] = {
     {0x1EA0, 0x1EFE, 2, 1},
 };
 
+static const CaseRange *find_case(int32_t point, const CaseRange *ranges, size_t count)
+{
+    for (size_t i = 0; i < count && point >= ranges[i].first; ++i)
+        if (point <= ranges[i].last && (point - ranges[i].first) % ranges[i].step == 0)
+            return &ranges[i];
+    return NULL;
+}
+
 static char *map_case(const char *text, const CaseRange *ranges, size_t count)
 {
     size_t length = strlen(text);
@@ -1042,12 +1065,9 @@ static char *map_case(const char *text, const CaseRange *ranges, size_t count)
     {
         int size;
         int32_t point = decode_utf8(text, &size);
-        for (size_t i = 0; i < count && point >= ranges[i].first; ++i)
-            if (point <= ranges[i].last && (point - ranges[i].first) % ranges[i].step == 0)
-            {
-                point += ranges[i].delta;
-                break;
-            }
+        const CaseRange *range = find_case(point, ranges, count);
+        if (range)
+            point += range->delta;
         out += encode_utf8(point, out);
         text += size;
     }
@@ -1063,6 +1083,73 @@ char *nl_to_upper(const char *text)
 char *nl_to_lower(const char *text)
 {
     return map_case(text, lower_ranges, sizeof lower_ranges / sizeof *lower_ranges);
+}
+
+typedef struct
+{
+    int32_t first, last;
+} Span;
+
+// The letters of the blocks that case mapping covers.
+static const Span letter_spans[] = {
+    {0x0041, 0x005A}, {0x0061, 0x007A}, {0x00AA, 0x00AA}, {0x00B5, 0x00B5}, {0x00BA, 0x00BA}, {0x00C0, 0x00D6},
+    {0x00D8, 0x00F6}, {0x00F8, 0x024F}, {0x0370, 0x0374}, {0x0376, 0x0377}, {0x037A, 0x037D}, {0x037F, 0x037F},
+    {0x0386, 0x0386}, {0x0388, 0x038A}, {0x038C, 0x038C}, {0x038E, 0x03A1}, {0x03A3, 0x03F5}, {0x03F7, 0x0481},
+    {0x048A, 0x04FF}, {0x0531, 0x0556}, {0x0559, 0x0559}, {0x0560, 0x0588}, {0x1E00, 0x1EFF},
+};
+
+// Upper and lower case letters without a one-to-one mapping, which the case tables therefore do not show.
+static const Span unmapped_upper[] = {{0x0130, 0x0130}, {0x03D2, 0x03D4}};
+static const Span unmapped_lower[] = {
+    {0x00DF, 0x00DF}, {0x0138, 0x0138}, {0x0149, 0x0149}, {0x018D, 0x018D}, {0x01AA, 0x01AB}, {0x01BA, 0x01BA},
+    {0x01BE, 0x01BE}, {0x01F0, 0x01F0}, {0x0221, 0x0221}, {0x0234, 0x0239}, {0x0390, 0x0390}, {0x03B0, 0x03B0},
+    {0x03FC, 0x03FC}, {0x0560, 0x0560}, {0x0587, 0x0588}, {0x1E96, 0x1E9A}, {0x1E9C, 0x1E9D}, {0x1E9F, 0x1E9F},
+};
+
+// The zero of every run of ten Unicode decimal digits.
+static const int32_t digit_zeros[] = {
+    0x0030,  0x0660,  0x06F0,  0x07C0,  0x0966,  0x09E6,  0x0A66,  0x0AE6,  0x0B66,  0x0BE6,  0x0C66,  0x0CE6,  0x0D66,
+    0x0DE6,  0x0E50,  0x0ED0,  0x0F20,  0x1040,  0x1090,  0x17E0,  0x1810,  0x1946,  0x19D0,  0x1A80,  0x1A90,  0x1B50,
+    0x1BB0,  0x1C40,  0x1C50,  0xA620,  0xA8D0,  0xA900,  0xA9D0,  0xA9F0,  0xAA50,  0xABF0,  0xFF10,  0x104A0, 0x10D30,
+    0x10D40, 0x11066, 0x110F0, 0x11136, 0x111D0, 0x112F0, 0x11450, 0x114D0, 0x11650, 0x116C0, 0x116D0, 0x116DA, 0x11730,
+    0x118E0, 0x11950, 0x11BF0, 0x11C50, 0x11D50, 0x11DA0, 0x11F50, 0x16130, 0x16A60, 0x16AC0, 0x16B50, 0x16D70, 0x1CCF0,
+    0x1D7CE, 0x1D7D8, 0x1D7E2, 0x1D7EC, 0x1D7F6, 0x1E140, 0x1E2F0, 0x1E4F0, 0x1E5F1, 0x1E950, 0x1FBF0,
+};
+
+static int in_spans(int32_t point, const Span *spans, size_t count)
+{
+    for (size_t i = 0; i < count && point >= spans[i].first; ++i)
+        if (point <= spans[i].last)
+            return 1;
+    return 0;
+}
+
+#define COUNT(table) (sizeof(table) / sizeof *(table))
+
+int nl_char_is_letter(int32_t c)
+{
+    return in_spans(c, letter_spans, COUNT(letter_spans));
+}
+
+int nl_char_is_digit(int32_t c)
+{
+    for (size_t i = 0; i < COUNT(digit_zeros); ++i)
+        if (c >= digit_zeros[i] && c < digit_zeros[i] + 10)
+            return 1;
+    return 0;
+}
+
+// A titlecase letter has both mappings and is neither upper nor lower case.
+int nl_char_is_upper(int32_t c)
+{
+    return (find_case(c, lower_ranges, COUNT(lower_ranges)) && !find_case(c, upper_ranges, COUNT(upper_ranges))) ||
+           in_spans(c, unmapped_upper, COUNT(unmapped_upper));
+}
+
+int nl_char_is_lower(int32_t c)
+{
+    return (find_case(c, upper_ranges, COUNT(upper_ranges)) && !find_case(c, lower_ranges, COUNT(lower_ranges))) ||
+           in_spans(c, unmapped_lower, COUNT(unmapped_lower));
 }
 
 // Arrays and lists share one layout. A fixed array simply never calls push or pop.

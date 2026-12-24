@@ -44,6 +44,12 @@ declare ptr @nl_join(ptr, ptr)
 declare ptr @nl_repeat(ptr, i64)
 declare ptr @nl_to_upper(ptr)
 declare ptr @nl_to_lower(ptr)
+declare i32 @nl_char_is_letter(i32)
+declare i32 @nl_char_is_digit(i32)
+declare i32 @nl_char_is_whitespace(i32)
+declare i32 @nl_char_is_upper(i32)
+declare i32 @nl_char_is_lower(i32)
+declare i32 @nl_char_from_code_point(i64)
 @nl_error = external global ptr
 @nl_error_tag = external global i64
 @nl_class_names = external global ptr
@@ -610,6 +616,19 @@ class Generator
             order = emit("sub i64 " + more + ", " + less);
         }
         return m == "compareTo" ? order : emit("icmp eq i64 " + order + ", 0");
+    }
+
+    std::string genCharMethod(const Call &n)
+    {
+        std::string c = genExpr(*n.args[0]);
+        if (n.callee == "codePoint")
+            return toInt64(c, Type::Char);
+        const char *function = n.callee == "isLetter"       ? "@nl_char_is_letter"
+                               : n.callee == "isDigit"      ? "@nl_char_is_digit"
+                               : n.callee == "isWhitespace" ? "@nl_char_is_whitespace"
+                               : n.callee == "isUpper"      ? "@nl_char_is_upper"
+                                                            : "@nl_char_is_lower";
+        return emit("icmp ne i32 " + emit(std::string("call i32 ") + function + "(i32 " + c + ")") + ", 0");
     }
 
     std::string genIntMethod(const Call &n)
@@ -1961,6 +1980,8 @@ class Generator
             return genMethodCall(n, e);
         if (n.method && isCommonMethod(n.callee) && isPrimitiveLike(n.args[0]->type))
             return genCommonMethod(n);
+        if (n.method && n.args[0]->type == Type::Char)
+            return genCharMethod(n);
         if (n.method && n.args[0]->type == Type::Int)
             return genIntMethod(n);
         if (n.method && n.callee == "byteLen")
@@ -2032,6 +2053,8 @@ class Generator
             const char *function = n.symbol == "$startsWith" ? "@nl_starts_with" : "@nl_ends_with";
             return emit("icmp ne i32 " + emit(std::string("call i32 ") + function + args) + ", 0");
         }
+        if (n.symbol == "$charFromCodePoint")
+            return emitChecked("call i32 @nl_char_from_code_point(i64 " + genExpr(*n.args[0]) + ")");
         if (n.symbol == "$trim")
             return emit("call ptr @nl_trim(ptr " + genExpr(*n.args[0]) + ")");
         if (n.symbol == "$replace")

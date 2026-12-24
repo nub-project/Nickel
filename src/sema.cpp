@@ -493,6 +493,7 @@ class Analyzer
         {"$replace", {{Type::String, Type::String, Type::String}, Type::String}},
         {"$split", {{Type::String, Type::String}, Type::list(Type::String)}},
         {"$join", {{Type::list(Type::String), Type::String}, Type::String}},
+        {"$charFromCodePoint", {{Type::Int}, Type::Char}},
     };
     int loopDepth_ = 0;
     int finallyDepth_ = 0;
@@ -3202,6 +3203,19 @@ class Analyzer
             else if (n.args.size() != 1)
                 error(e, "method 'byteLen' expects 0 argument(s) but got " + std::to_string(n.args.size() - 1));
             return Type::Int;
+        }
+        static const std::unordered_set<std::string> charMethods = {"isLetter", "isDigit", "isWhitespace",
+                                                                    "isUpper",  "isLower", "codePoint"};
+        if (receiver && receiver->kind == TypeKind::Char && charMethods.count(n.callee))
+        {
+            for (size_t i = 1; i < n.args.size(); ++i)
+                checkExpr(*n.args[i]);
+            if (receiver->nullable)
+                error(*n.args[0], mayBeNull(*receiver, "use '" + n.callee + "' on a value"));
+            else if (n.args.size() != 1)
+                error(e,
+                      "method '" + n.callee + "' expects 0 argument(s) but got " + std::to_string(n.args.size() - 1));
+            return n.callee == "codePoint" ? Type::Int : Type::Bool;
         }
         static const std::unordered_map<std::string, size_t> intMethods = {
             {"wrappingAdd", 1}, {"wrappingSub", 1},    {"wrappingMul", 1},  {"wrappingNeg", 0},
