@@ -303,6 +303,9 @@ add_golden_test(run_stack_overflow test/run/stack_overflow.nl "" test/run/stack_
 add_golden_test(run_tail_recursion test/run/tail_recursion.nl "" test/run/tail_recursion.expected)
 add_golden_test(run_to_string test/run/to_string.nl "" test/run/to_string.expected)
 add_golden_test(check_tostring test/sema/errors_tostring.nl --check test/golden/sema_tostring.check)
+add_test(NAME cli_optimization_levels
+  COMMAND ${CMAKE_COMMAND} -DNICKEL=$<TARGET_FILE:nickel> -DSRC=${CMAKE_SOURCE_DIR} -DBIN=${CMAKE_BINARY_DIR}
+    -P ${CMAKE_SOURCE_DIR}/test/cli_optimization_levels.cmake)
 add_golden_test(ast_nullable test/parser/nullable.nl --dump-ast test/golden/nullable.ast)
 add_golden_test(run_nullable test/run/nullable.nl "" test/run/nullable.expected)
 add_golden_test(check_nullable test/sema/errors_nullable.nl --check test/golden/sema_nullable.check)
