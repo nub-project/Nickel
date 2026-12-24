@@ -220,7 +220,7 @@ Releases 0.9.0 to 1.0.0. Behaviour of each feature is in docs/SPEC.md, hard deci
 
 ## feat: formatter
 
-- [ ] feat: add a token-based formatter core
+- [x] feat: add a token-based formatter core
   - Do: Add `src/format.{hpp,cpp}` with `format(source, options) -> string` working on the token stream (extend the lexer so comments and blank lines are available to it without changing any existing token golden file). Behaviour per SPEC "v0.12.0": indentation by braces, spacing around operators and after commas, brace style option, at most one blank line in a row, trailing whitespace removed, final newline, line endings, comments kept in place, long parameter, argument and element lists wrapped one item per line when over `max_line_length`. Options is a plain struct with defaults (4 spaces, 120 columns, same-line braces, LF). Tests `format_core`: input and expected pairs in test/format/ run through a cmake script that formats the input and compares.
   - Done when: formatting a messy file gives the expected one, and formatting the result again changes nothing.
   - Check: `cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build -R format_core --no-tests=error`

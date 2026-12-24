@@ -14,3 +14,10 @@ func main() {
     var e = empty < string > ();
     var q = Box < int > { value: 1 };
 }
+func g(Map<K, V> m, Box<int> b) {
+    f(a < b, c > d);
+    var v = [x, a < b, c > d];
+    f<int>(a < b, c > ~d);
+    var h = (Box<int> first, Box<int> second) => first;
+    for (Box<int> item in items) {}
+}

@@ -35,3 +35,19 @@ func configure(
         default: "bbbbbbbbbbbbbbbbbbbbbb"
     };
 }
+func labels() {
+    configure(
+        /* width */ 1111111111,
+        /* height */ 2222222222, // note
+        3
+    );
+    xs.sortBy(
+        (firstValue, secondValue) => 0
+    );
+}
+enum Direction {
+    Northwards,
+    Southwards,
+    Eastwards,
+    Westwards
+}

@@ -8,3 +8,9 @@ func configure(string name, int width, int height, bool visible) -> void {
     Map<string, int> m = build<string, int>(name, width);
     var s = switch (width) { case 1, 2: "a", default: "bbbbbbbbbbbbbbbbbbbbbb" };
 }
+func labels() {
+    configure(/* width */ 1111111111, /* height */ 2222222222, // note
+        3);
+    xs.sortBy((firstValue, secondValue) => 0);
+}
+enum Direction { Northwards, Southwards, Eastwards, Westwards }

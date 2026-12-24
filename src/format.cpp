@@ -19,22 +19,35 @@ struct Atom
 {
     K kind;
     std::string text;
-    int newlines = 0; // in the source, before the atom
-    size_t match = None; // the other bracket of a pair
-    bool block = false; // a brace around statements or members, not around a literal
+    int newlines = 0;     // in the source, before the atom
+    size_t match = None;  // the other bracket of a pair
+    bool block = false;   // a brace around statements or members, not around a literal
     bool generic = false; // '<', '>' or ',' of a type argument or parameter list
     bool unary = false;
     bool switchExpr = false; // the '{' of a switch expression
+    bool enumBody = false;
 };
 
-bool isOpener(K kind) { return kind == K::LParen || kind == K::LBracket || kind == K::LBrace; }
-bool isCloser(K kind) { return kind == K::RParen || kind == K::RBracket || kind == K::RBrace; }
-bool isTypeKeyword(K kind) { return kind >= K::TypeInt && kind <= K::TypeVoid; }
+bool isOpener(K kind)
+{
+    return kind == K::LParen || kind == K::LBracket || kind == K::LBrace;
+}
+bool isCloser(K kind)
+{
+    return kind == K::RParen || kind == K::RBracket || kind == K::RBrace;
+}
+bool isTypeKeyword(K kind)
+{
+    return kind >= K::TypeInt && kind <= K::TypeVoid;
+}
 bool followsBlock(K kind)
 {
     return kind == K::KwElse || kind == K::KwElif || kind == K::KwCatch || kind == K::KwFinally;
 }
-bool isLineComment(const Atom &atom) { return atom.kind == K::Comment && atom.text.starts_with("//"); }
+bool isLineComment(const Atom &atom)
+{
+    return atom.kind == K::Comment && atom.text.starts_with("//");
+}
 
 std::string trimLines(const std::string &text, const std::string &eol)
 {
@@ -73,8 +86,7 @@ std::vector<Atom> readAtoms(const std::string &source, const std::vector<Token> 
                 break;
         }
         Atom atom{first.kind, source.substr(first.begin, tokens[i].end - first.begin)};
-        atom.newlines =
-            static_cast<int>(std::count(source.begin() + previousEnd, source.begin() + first.begin, '\n'));
+        atom.newlines = static_cast<int>(std::count(source.begin() + previousEnd, source.begin() + first.begin, '\n'));
         if (atom.kind == K::Comment)
             atom.text = trimLines(atom.text, eol);
         previousEnd = tokens[i].end;
@@ -213,6 +225,34 @@ class Formatter
         return None;
     }
 
+    // Whether the bracket around `inside` is a '(' that declares names, as in `func f(Box<int> b)`.
+    bool inDeclarations(size_t inside) const
+    {
+        size_t open = previous(inside);
+        for (int depth = 0; open != None; open = previous(open))
+        {
+            if (isCloser(atoms_[open].kind))
+                ++depth;
+            else if (isOpener(atoms_[open].kind) && depth-- == 0)
+                break;
+        }
+        if (kindAt(open) != K::LParen)
+            return false;
+        K before = kindAt(previous(open));
+        if (before == K::KwFor || before == K::KwCatch || before == K::KwConstructor ||
+            (atoms_[open].match != None && kindAt(next(atoms_[open].match)) == K::FatArrow))
+            return true;
+        for (size_t i = previous(open); i != None; i = previous(i))
+        {
+            K kind = atoms_[i].kind;
+            if (kind == K::KwFunc)
+                return kindAt(next(i)) == K::Identifier;
+            if (isOpener(kind) || isCloser(kind) || kind == K::Semicolon)
+                break;
+        }
+        return false;
+    }
+
     // Tells `Box<int> b` from `a < b, c > d` by what comes after the '>'.
     bool followsTypeArgs(size_t name, size_t close) const
     {
@@ -226,8 +266,6 @@ class Formatter
             case K::Semicolon:
             case K::LBrace:
             case K::RBrace:
-            case K::LParen:
-            case K::Comma:
             case K::Colon:
             case K::Arrow:
             case K::KwPublic:
@@ -238,6 +276,9 @@ class Formatter
             case K::KwConst:
             case K::KwExport:
                 return true;
+            case K::LParen:
+            case K::Comma:
+                return inDeclarations(name);
             default:
                 return false;
             }
@@ -250,6 +291,8 @@ class Formatter
         case K::KwFalse:
         case K::Minus:
         case K::Bang:
+        case K::Tilde:
+        case K::TemplateStart:
             return false;
         default:
             return true;
@@ -287,6 +330,8 @@ class Formatter
                 header = true;
             else if (kind == K::Semicolon)
                 header = false;
+            if (kind == K::LBrace && kindAt(previous(i)) == K::Identifier)
+                atom.enumBody = kindAt(previous(previous(i))) == K::KwEnum;
             if (kind != K::LBrace)
                 continue;
             size_t before = previous(i);
@@ -302,8 +347,8 @@ class Formatter
                 atom.block = !atom.switchExpr;
             }
             else
-                atom.block = prev != K::Identifier && prev != K::KwImport &&
-                             !(before != None && atoms_[before].generic);
+                atom.block =
+                    prev != K::Identifier && prev != K::KwImport && !(before != None && atoms_[before].generic);
             header = false;
             if (atom.match != None)
                 atoms_[atom.match].block = atom.block;
@@ -340,8 +385,7 @@ class Formatter
         for (size_t i = 0; i < atoms_.size(); ++i)
         {
             K kind = atoms_[i].kind;
-            atoms_[i].unary =
-                kind == K::Bang || kind == K::Tilde || (kind == K::Minus && !endsValue(previous(i)));
+            atoms_[i].unary = kind == K::Bang || kind == K::Tilde || (kind == K::Minus && !endsValue(previous(i)));
         }
     }
 
@@ -408,13 +452,29 @@ class Formatter
         return !(followsBlock(cur.kind) && prev.kind == K::RBrace && prev.block);
     }
 
+    // Whether the list that `frame` belongs to is wrapped and puts a new item after q.
+    bool separatesItems(size_t q, const Frame &frame) const
+    {
+        if (!wrapped_.count(frame.open))
+            return false;
+        return q == frame.open || (atoms_[q].kind == K::Comma && !atoms_[q].generic);
+    }
+
+    // A block comment that labels the code after it on the same source line.
+    bool labelsNext(size_t i) const
+    {
+        if (atoms_[i].kind != K::Comment || isLineComment(atoms_[i]))
+            return false;
+        return i + 1 < atoms_.size() && atoms_[i + 1].newlines == 0 && !isCloser(atoms_[i + 1].kind);
+    }
+
     bool breaksBefore(size_t c, size_t q, const Frame &frame) const
     {
         const Atom &cur = atoms_[c];
         if (isLineComment(atoms_[c - 1]))
             return true;
         if (cur.kind == K::Comment)
-            return cur.newlines > 0;
+            return cur.newlines > 0 || (q == c - 1 && separatesItems(q, frame) && labelsNext(c));
         if (q == None)
             return cur.newlines > 0;
         if (q == c - 1 && atoms_[q].kind == K::LBrace && atoms_[q].block && cur.kind == K::RBrace)
@@ -422,11 +482,12 @@ class Formatter
         if (wrapped_.count(frame.open))
         {
             const Atom &open = atoms_[frame.open];
-            if (q == frame.open || c == open.match)
+            if (c == open.match)
                 return true;
-            if (atoms_[q].kind == K::Comma && !atoms_[q].generic &&
-                (!open.switchExpr || cur.kind == K::KwCase || cur.kind == K::KwDefault))
-                return true;
+            // In a switch expression `case 2, 3:` is one item.
+            if (separatesItems(q, frame) &&
+                (q == frame.open || !open.switchExpr || cur.kind == K::KwCase || cur.kind == K::KwDefault))
+                return cur.newlines > 0 || !labelsNext(c - 1);
         }
         if (mustBreak(q, c, frame))
             return true;
@@ -463,11 +524,11 @@ class Formatter
         size_t before = previous(i);
         bool afterValue = endsValue(before) || (before != None && atoms_[before].generic);
         if (atom.kind == K::LParen)
-            return afterValue || kindAt(before) == K::KwConstructor || kindAt(before) == K::KwSuper ||
-                   kindAt(before) == K::KwFunc;
+            return kindAt(next(atom.match)) == K::FatArrow || afterValue || kindAt(before) == K::KwConstructor ||
+                   kindAt(before) == K::KwSuper || kindAt(before) == K::KwFunc;
         if (atom.kind == K::LBracket)
             return !afterValue && !isTypeKeyword(kindAt(before)) && kindAt(before) != K::Question;
-        return !atom.block;
+        return !atom.block || atom.enumBody;
     }
 
     std::string layout()
