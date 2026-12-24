@@ -33,7 +33,7 @@ func roundTrip(string path)
     out.close();
 
     File more = File.open(path, "a");
-    more.write("four");
+    more.writeLine("four");
     more.close();
     dumpLines(path);
 
