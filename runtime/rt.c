@@ -855,7 +855,7 @@ int64_t nl_str_hash(const char *text)
 int64_t nl_float_cmp(double a, double b)
 {
     if (a != a || b != b)
-        return (b != b) - (a != a);
+        return (a != a) - (b != b);
     return (a > b) - (a < b);
 }
 
