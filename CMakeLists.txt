@@ -51,6 +51,12 @@ elseif(UNIX AND NOT APPLE)
   target_link_options(nickel PRIVATE -static-libstdc++ -static-libgcc)
 endif()
 
+add_executable(format_tool test/format/format_tool.cpp src/format.cpp src/lexer.cpp)
+target_include_directories(format_tool PRIVATE src)
+if(WIN32)
+  target_link_options(format_tool PRIVATE -static)
+endif()
+
 enable_testing()
 
 function(add_golden_test name input flag expected)
@@ -274,3 +280,18 @@ add_test(NAME cli_dump_ast COMMAND nickel ${CMAKE_SOURCE_DIR}/test/mainTest.nl -
 set_tests_properties(cli_dump_ast PROPERTIES PASS_REGULAR_EXPRESSION "func Main\\(\\) -> void")
 add_test(NAME cli_old_flag_rejected COMMAND nickel ${CMAKE_SOURCE_DIR}/test/mainTest.nl -t)
 set_tests_properties(cli_old_flag_rejected PROPERTIES PASS_REGULAR_EXPRESSION "unknown option -t; try nickel --help")
+
+function(add_format_test name)
+  add_test(NAME format_core_${name}
+    COMMAND ${CMAKE_COMMAND} -DTOOL=$<TARGET_FILE:format_tool> -DINPUT=${CMAKE_SOURCE_DIR}/test/format/${name}.nl
+      -DEXPECTED=${CMAKE_SOURCE_DIR}/test/format/${name}.expected -DOUTPUT=${CMAKE_BINARY_DIR}/format_${name}.out
+      "-DFLAGS=${ARGN}" -P ${CMAKE_SOURCE_DIR}/test/run_format.cmake)
+endfunction()
+
+add_format_test(messy)
+add_format_test(comments)
+add_format_test(wrapping --max=40)
+add_format_test(next_line --next-line)
+add_format_test(tabs_crlf --tabs --crlf)
+add_format_test(generics)
+add_format_test(templates)
