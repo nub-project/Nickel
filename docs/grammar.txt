@@ -85,7 +85,9 @@ Notes
   - INT is decimal digits, or 0x followed by 1 to 16 hexadecimal digits, or 0b followed by 1 to 64 binary digits. A decimal
     literal must fit in int. A hexadecimal or binary literal is a 64-bit pattern, so 0xFFFFFFFFFFFFFFFF is -1 and
     0x8000000000000000 is the smallest int. A missing digit, a digit of another base and too many digits are errors.
-  - Strings are UTF-8 byte sequences. + joins two strings, += appends. A template literal is always a string:
+  - A string is a sequence of characters (Unicode code points) stored as UTF-8, and is always valid: input that is not is
+    repaired with U+FFFD. len, s[i], substring and indexOf count characters. + joins two strings, += appends. A template
+    literal is always a string:
     each ${expression} is converted to text, so `n = ${n}` works for any type. Escapes in templates: \` and \$.
   - \u{X} in a string, char or template literal is the character with that code point: 1 to 6 hexadecimal digits, at most
     10FFFF and not a surrogate (D800 to DFFF).
@@ -95,7 +97,7 @@ Notes
     split(s, separator) (a string[]; adjacent separators give empty elements, an empty separator splits into characters,
     an empty s gives one empty element) and join(parts, separator). A declaration of
     your own named contains, startsWith, endsWith, trim, replace, split or join shadows the built-in one;
-    s.len() is the length in characters, s.byteLen() the number of bytes. Strings compare with == != < > <= >= by bytes.
+    s.len() is the length in characters, s.byteLen() the number of bytes. Strings compare with == != < > <= >= by code point.
   - toUpper(s) and toLower(s) map each character on its own (no context rules, so toLower("ΣΑΣ") is "σασ"). Only the
     characters U+0000 to U+024F (Basic Latin, Latin-1, Latin Extended-A and B), U+1E00 to U+1EFF (Latin Extended
     Additional), U+0370 to U+03FF (Greek), U+0400 to U+04FF (Cyrillic) and U+0530 to U+058F (Armenian) change. Other
