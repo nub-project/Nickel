@@ -5,6 +5,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <system_error>
 #include <unordered_map>
 
 #include "lexer.hpp"
@@ -121,7 +122,7 @@ class Loader
                 return true;
             }
         }
-        catch (const fs::filesystem_error &) // a name the file system cannot hold, such as invalid UTF-8
+        catch (const std::system_error &) // a name the file system cannot hold, such as invalid UTF-8
         {
         }
         fail(file, at.line, at.col, "cannot open '" + specifier + "'");
