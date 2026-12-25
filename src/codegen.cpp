@@ -54,6 +54,7 @@ declare i32 @nl_char_from_code_point(i64)
 @nl_error_tag = external global i64
 @nl_class_names = external global ptr
 declare void @nl_uncaught()
+declare void @nl_check_uncaught()
 @nl_stack_limit = external global i64
 declare void @nl_args_init(i32, ptr)
 declare void @nl_gc_init(ptr, ptr, i64)
@@ -425,6 +426,8 @@ class Generator
                       "  %frame = call ptr @llvm.frameaddress.p0(i32 0)\n  call void @nl_gc_init(ptr %frame, ptr "
                       "@nl.roots, i64 " +
                       std::to_string(pointerGlobals_.size()) + ")\n" + globalInit_;
+        // Straight-line code: the phis of the body may name the entry block.
+        globalInit_ += "  call void @nl_check_uncaught()\n";
         if (mainFn.propagates)
             mainFn.body += "propagate:\n  call void @nl_uncaught()\n  ret i32 1\n";
 
@@ -743,9 +746,9 @@ class Generator
     std::string zero(Type type)
     {
         if (isAggregate(type))
-            return emit(zeroConstructor(type));
+            return emitChecked(zeroConstructor(type));
         if (isStructValue(type) && needsFill(type))
-            return emit(zeroStructCall(type));
+            return emitChecked(zeroStructCall(type));
         return staticZero(type);
     }
 
@@ -758,6 +761,7 @@ class Generator
             Fn local;
             Fn *saved = fn_;
             fn_ = &local;
+            std::vector<std::string> savedHandlers = std::exchange(handlers_, {});
             std::string slot = emit("alloca " + llvmType(type));
             line("store " + llvmType(type) + " zeroinitializer, ptr " + slot);
             for (const Param *field : allFields(type.name))
@@ -769,6 +773,9 @@ class Generator
                 }
             std::string value = emit("load " + llvmType(type) + ", ptr " + slot);
             terminate("ret " + llvmType(type) + " " + value);
+            if (local.propagates)
+                local.body += "propagate:\n  ret " + llvmType(type) + " zeroinitializer\n";
+            handlers_ = savedHandlers;
             functions_ +=
                 "define " + llvmType(type) + " " + symbol + "() {\nentry:\n" + local.allocas + local.body + "}\n\n";
             fn_ = saved;
@@ -795,12 +802,20 @@ class Generator
             int id = static_cast<int>(zeroConstructors_.size());
             known = zeroConstructors_.emplace(name, id).first;
             bool isString = elem.kind == TypeKind::String;
+            auto failed = [](const std::string &n, const std::string &next)
+            {
+                return "  %e" + n + " = load ptr, ptr @nl_error\n  %f" + n + " = icmp ne ptr %e" + n +
+                       ", null\n  br i1 %f" + n + ", label %done, label %" + next + "\n" + next + ":\n";
+            };
             std::string fill =
-                isString ? "" : "  %z = " + (isStructValue(elem) ? zeroStructCall(elem) : zeroConstructor(elem)) + "\n";
+                isString ? ""
+                         : "  %z = " + (isStructValue(elem) ? zeroStructCall(elem) : zeroConstructor(elem)) + "\n" +
+                               failed("z", "filled");
             std::string zeroPtr = isString ? stringConstant("") : "%z";
+            std::string latch = isString ? "%body" : "%filled";
             std::string fn = "define ptr @nl.zero." + std::to_string(id) +
-                             "() {\nentry:\n  %l = call ptr @nl_list_new(i64 " + shape +
-                             ")\n  br label %loop\nloop:\n  %i = phi i64 [ 0, %entry ], [ %next, %body ]\n" +
+                             "() {\nentry:\n  %l = call ptr @nl_list_new(i64 " + shape + ")\n" + failed("l", "made") +
+                             "  br label %loop\nloop:\n  %i = phi i64 [ 0, %made ], [ %next, " + latch + " ]\n" +
                              "  %c = icmp slt i64 %i, " + std::to_string(length) +
                              "\n  br i1 %c, label %body, label %done\nbody:\n" + fill +
                              "  %p = call ptr @nl_elem(ptr %l, i64 %i)\n  store " + llvmType(elem) + " " + zeroPtr +
@@ -839,7 +854,7 @@ class Generator
         if (type.kind == TypeKind::Struct)
         {
             // A heap copy shaped like an object, so it can be used as a nullable struct or through an interface.
-            std::string object = emit("call ptr @nl_object_new(i64 " + std::to_string(8 * slotsOf(type)) + ", i64 " +
+            std::string object = emitChecked("call ptr @nl_object_new(i64 " + std::to_string(8 * slotsOf(type)) + ", i64 " +
                                       std::to_string(classes_.at(type.name).tag) + ")");
             line("store " + llvmType(type) + " " + value + ", ptr " + object);
             line("store i64 " + std::to_string(classes_.at(type.name).tag) + ", ptr " + object);
@@ -852,7 +867,7 @@ class Generator
             bits = emit("zext i1 " + value + " to i64");
         else if (type.kind == TypeKind::Char)
             bits = emit("zext i32 " + value + " to i64");
-        return emit("call ptr @nl_box(i64 " + bits + ")");
+        return emitChecked("call ptr @nl_box(i64 " + bits + ")");
     }
 
     std::string unbox(const std::string &boxed, const Type &type)
@@ -939,7 +954,7 @@ class Generator
     // Zeroed memory the collector scans, for a captured variable or a closure.
     std::string newBlock(int slots)
     {
-        return emit("call ptr @nl_object_new(i64 " + std::to_string(8 * slots) + ", i64 0)");
+        return emitChecked("call ptr @nl_object_new(i64 " + std::to_string(8 * slots) + ", i64 0)");
     }
 
     void genBlock(const Block &block)
@@ -1382,7 +1397,7 @@ class Generator
         for (size_t i = 1; i < n.parts.size(); ++i)
         {
             std::string next = toStr(genExpr(*n.parts[i]), n.parts[i]->type);
-            result = emit("call ptr @nl_str_concat(ptr " + result + ", ptr " + next + ")");
+            result = emitChecked("call ptr @nl_str_concat(ptr " + result + ", ptr " + next + ")");
         }
         return result;
     }
@@ -1635,7 +1650,7 @@ class Generator
     std::string newObject(const std::string &className, const std::unordered_set<std::string> &given)
     {
         std::vector<const Param *> fields = allFields(className);
-        std::string object = emit("call ptr @nl_object_new(i64 " + std::to_string(8 * objectSlots(className)) +
+        std::string object = emitChecked("call ptr @nl_object_new(i64 " + std::to_string(8 * objectSlots(className)) +
                                   ", i64 " + std::to_string(classes_.at(className).tag) + ")");
         for (const Param *field : fields)
         {
@@ -1863,7 +1878,7 @@ class Generator
             (rt.kind == TypeKind::Null && !lt.nullable && lt.kind != TypeKind::Null))
             return n.op == TokenKind::Eq ? "false" : "true"; // a variable already narrowed to non-null
         if (e.type == Type::String)
-            return emit("call ptr @nl_str_concat(ptr " + l + ", ptr " + r + ")");
+            return emitChecked("call ptr @nl_str_concat(ptr " + l + ", ptr " + r + ")");
         if (isStructValue(lt) && isStructValue(rt))
         {
             std::string a = spill(l, lt), b = spill(r, rt);
@@ -1997,7 +2012,7 @@ class Generator
         if (n.op != TokenKind::Assign)
         {
             std::string old = emit(std::string("load ") + llvmType(place.type) + ", ptr " + ptr);
-            value = place.type == Type::String ? emit("call ptr @nl_str_concat(ptr " + old + ", ptr " + value + ")")
+            value = place.type == Type::String ? emitChecked("call ptr @nl_str_concat(ptr " + old + ", ptr " + value + ")")
                                                : genArith(baseOp(n.op), place.type, old, value);
         }
         line(std::string("store ") + llvmType(place.type) + " " + value + ", ptr " + ptr);
@@ -2029,7 +2044,7 @@ class Generator
     std::string val(const ArrayLit &n, const Expr &e)
     {
         const Type &elem = *e.type.elem;
-        std::string list = emit("call ptr @nl_list_new(i64 " + std::to_string(n.elems.size()) + ", i64 " +
+        std::string list = emitChecked("call ptr @nl_list_new(i64 " + std::to_string(n.elems.size()) + ", i64 " +
                                 std::to_string(elemSize(elem)) + ", i64 " + std::to_string(elemKind(elem)) + ")");
         for (size_t i = 0; i < n.elems.size(); ++i)
         {
@@ -2063,7 +2078,7 @@ class Generator
         if (n.callee == "toString")
             return genToString(*n.args[0]);
         if (n.callee == "input")
-            return emit("call ptr @nl_input()");
+            return emitChecked("call ptr @nl_input()");
         if (n.callee == "gc")
         {
             line("call void @nl_gc()");
@@ -2124,18 +2139,18 @@ class Generator
         if (n.symbol == "$charFromCodePoint")
             return emitChecked("call i32 @nl_char_from_code_point(i64 " + genExpr(*n.args[0]) + ")");
         if (n.symbol == "$trim")
-            return emit("call ptr @nl_trim(ptr " + genExpr(*n.args[0]) + ")");
+            return emitChecked("call ptr @nl_trim(ptr " + genExpr(*n.args[0]) + ")");
         if (n.symbol == "$replace")
         {
             std::string s = genExpr(*n.args[0]);
             std::string from = genExpr(*n.args[1]);
-            return emit("call ptr @nl_replace(ptr " + s + ", ptr " + from + ", ptr " + genExpr(*n.args[2]) + ")");
+            return emitChecked("call ptr @nl_replace(ptr " + s + ", ptr " + from + ", ptr " + genExpr(*n.args[2]) + ")");
         }
         if (n.symbol == "$split" || n.symbol == "$join")
         {
             std::string first = genExpr(*n.args[0]);
             const char *function = n.symbol == "$split" ? "@nl_split" : "@nl_join";
-            return emit(std::string("call ptr ") + function + "(ptr " + first + ", ptr " + genExpr(*n.args[1]) + ")");
+            return emitChecked(std::string("call ptr ") + function + "(ptr " + first + ", ptr " + genExpr(*n.args[1]) + ")");
         }
         if (n.callee == "repeat")
         {
@@ -2143,9 +2158,9 @@ class Generator
             return emitChecked("call ptr @nl_repeat(ptr " + s + ", i64 " + genExpr(*n.args[1]) + ")");
         }
         if (n.callee == "toUpper")
-            return emit("call ptr @nl_to_upper(ptr " + genExpr(*n.args[0]) + ")");
+            return emitChecked("call ptr @nl_to_upper(ptr " + genExpr(*n.args[0]) + ")");
         if (n.callee == "toLower")
-            return emit("call ptr @nl_to_lower(ptr " + genExpr(*n.args[0]) + ")");
+            return emitChecked("call ptr @nl_to_lower(ptr " + genExpr(*n.args[0]) + ")");
         if (n.callee == "toFloat")
             return emitChecked("call double @nl_to_float(ptr " + genExpr(*n.args[0]) + ")");
         return genUserCall(n, e);
@@ -2182,32 +2197,29 @@ class Generator
         std::vector<std::string> values;
         for (const ExprPtr &arg : n.args)
             values.push_back(genExpr(*arg));
+        // Then make all the text, which can run out of memory.
+        auto isText = [](const Type &type)
+        {
+            return type.nullable || (type.kind != TypeKind::Int && type.kind != TypeKind::Float &&
+                                     type.kind != TypeKind::Bool && type.kind != TypeKind::Char);
+        };
+        for (size_t i = 0; i < n.args.size(); ++i)
+            if (isText(n.args[i]->type))
+                values[i] = toStr(values[i], n.args[i]->type);
         for (size_t i = 0; i < n.args.size(); ++i)
         {
-            const ExprPtr &arg = n.args[i];
+            const Type &type = n.args[i]->type;
             const std::string &v = values[i];
-            if (arg->type.nullable)
-            {
-                line("call void @nl_print_str(ptr " + toStr(v, arg->type) + ")");
-                continue;
-            }
-            switch (arg->type.kind)
-            {
-            case TypeKind::Int:
+            if (isText(type))
+                line("call void @nl_print_str(ptr " + v + ")");
+            else if (type.kind == TypeKind::Int)
                 line("call void @nl_print_int(i64 " + v + ")");
-                break;
-            case TypeKind::Float:
+            else if (type.kind == TypeKind::Float)
                 line("call void @nl_print_float(double " + v + ")");
-                break;
-            case TypeKind::Bool:
+            else if (type.kind == TypeKind::Bool)
                 line("call void @nl_print_bool(i32 " + emit("zext i1 " + v + " to i32") + ")");
-                break;
-            case TypeKind::Char:
+            else
                 line("call void @nl_print_char(i32 " + v + ")");
-                break;
-            default:
-                line("call void @nl_print_str(ptr " + toStr(v, arg->type) + ")");
-            }
         }
         line("call void @nl_print_newline()");
         return "";
@@ -2249,16 +2261,16 @@ class Generator
         switch (type.kind)
         {
         case TypeKind::Int:
-            return emit("call ptr @nl_int_to_str(i64 " + v + ")");
+            return emitChecked("call ptr @nl_int_to_str(i64 " + v + ")");
         case TypeKind::Float:
-            return emit("call ptr @nl_float_to_str(double " + v + ")");
+            return emitChecked("call ptr @nl_float_to_str(double " + v + ")");
         case TypeKind::Bool:
-            return emit("call ptr @nl_bool_to_str(i32 " + emit("zext i1 " + v + " to i32") + ")");
+            return emitChecked("call ptr @nl_bool_to_str(i32 " + emit("zext i1 " + v + " to i32") + ")");
         case TypeKind::Char:
-            return emit("call ptr @nl_char_to_str(i32 " + v + ")");
+            return emitChecked("call ptr @nl_char_to_str(i32 " + v + ")");
         case TypeKind::Array:
         case TypeKind::List:
-            return emit("call ptr @nl_list_to_str(ptr " + v + ")");
+            return emitChecked("call ptr @nl_list_to_str(ptr " + v + ")");
         case TypeKind::Enum:
             return emit("load ptr, ptr " + emit("getelementptr ptr, ptr " + enumNames(type.name) + ", i64 " + v));
         default:

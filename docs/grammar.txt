@@ -152,6 +152,10 @@ Constants, classes and modules
   - A global read inside a function before its declaration has run throws a catchable error.
   - Integer arithmetic that does not fit in 64 bits (including -x and x / -1 for the smallest int) throws the
     catchable error 'integer overflow'. Runaway recursion throws 'stack overflow'.
+  - When memory cannot be allocated even after a collection, the operation throws the catchable error 'out of memory';
+    the program can go on once it drops references. A list is left as it was by a push that fails; a Map or Set whose
+    put or add ran out of memory is left in no particular state. The environment variable NL_HEAP_LIMIT=<bytes> makes
+    a program treat that many live bytes as all the memory there is.
   - print, toString and ${ } write an object through its own public func toString() -> string; without one it is an
     error. A T? prints as null when it is null.
   - An enum is a list of names; Color.Red is a value of type Color. Values can be compared with == and != and printed

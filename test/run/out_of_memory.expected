@@ -1,0 +1,11 @@
+out of memory true
+allocated again 100000
+out of memory true
+allocated again 100000
+filled
+out of memory true
+struct: out of memory
+array: out of memory
+push: out of memory
+print: out of memory
+0done
