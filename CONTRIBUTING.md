@@ -1,54 +1,59 @@
-# Contributing to This Project
+# Contributing to Nickel
 
-Thank you for your interest in contributing! We welcome contributions from everyone. Here’s how you can help:
+## Build and test
 
-## How to Contribute
+You need a C++20 compiler (GCC or Clang), CMake 3.20 or later, Ninja, `clang` and a C compiler.
 
-1. **Fork the repository**  
-   Click the “Fork” button on GitHub to create your own copy of the project.
+```sh
+cmake -S . -B build -G Ninja
+cmake --build build
+ctest --test-dir build --output-on-failure   # add -j8 to run in parallel
+ctest --test-dir build -R run_structs        # one test
+```
 
-2. **Clone your fork**
+The documentation site is in `website/`:
 
-   ```bash
-   git clone https://github.com/your-username/your-repo.git
-   cd your-repo
-   ```
+```sh
+npm --prefix website ci
+npm --prefix website run build
+npm --prefix website run samples   # checks the code samples with build/nickel
+```
 
-3. **Create a new branch**
-   Always create a branch for your work:
+## Golden tests
 
-   ```bash
-   git checkout -b feature/your-feature-name
-   ```
+Each test runs `nickel` on a file from `test/` and compares the output with a stored expectation (`test/golden/`, `test/run/*.expected`).
 
-4. **Make your changes**
-   Add your features, fix bugs, or improve documentation.
+- Register a test in `CMakeLists.txt` with `add_golden_test(name input flag expected)`. A run test that allocates also goes into the `stress_*` list.
+- Generate an expected file by running the compiler and read it before committing.
+- Never edit an existing expected file to make a failure go away. A changed expectation is a behaviour change.
+- Do not reformat existing `.nl` files in `test/`: expected files contain line and column numbers.
 
-5. **Commit your changes**
-   Write clear and concise commit messages:
+## Branches and commits
 
-   ```bash
-   git add .
-   git commit -m "Add short description of your changes"
-   ```
+- Cut a `type/description` branch from `dev` and open the pull request into `dev`.
+- Commits follow [Conventional Commits](https://www.conventionalcommits.org/), subject line only: `feat: add split and join`.
+- Format C++ with `.clang-format`. Write English everywhere.
 
-6. **Push your branch**
+## Adding a language feature
 
-   ```bash
-   git push origin feature/your-feature-name
-   ```
+1. Grammar: [`grammar.md`](website/src/content/docs/reference/grammar.md).
+2. `src/lexer`: tokens. Prefer a contextual keyword to a new reserved word.
+3. `src/parser` and `src/ast`: syntax tree.
+4. `src/sema`: names and types.
+5. `src/codegen`, and `runtime/rt.c` when the runtime is involved.
+6. Tests, including the errors.
+7. Documentation in `website/src/content/docs/`.
 
-7. **Open a Pull Request (PR)**
-   Go to your fork on GitHub and open a PR. Describe your changes and why they are useful.
+What can be ordinary code belongs in the core library, `lib/core/`.
 
-## Guidelines
+## Development flags
 
-- Be respectful and polite in discussions.
-- Keep your code clean and follow existing style conventions.
-- One change per PR is preferred.
+`--dump-tokens` prints the tokens, `--dump-ast` the syntax tree, `--emit-ir` the LLVM IR, and `--plain-diagnostics` prints errors without the source line.
 
-## Reporting Issues
+## Releases
 
-If you find a bug or have a suggestion, please open an issue on GitHub. Include as much detail as possible.
+Change `VERSION` and merge `dev` into `main`; the release workflow builds, tags and publishes.
 
-Thank you for helping make this project better!
+## Issues
+
+Report bugs and suggestions in [GitHub issues](https://github.com/nub-project/Nickel/issues). Report vulnerabilities as described in [SECURITY.md](SECURITY.md).

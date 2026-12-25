@@ -314,31 +314,31 @@ Releases 0.9.0 to 1.0.0. Behaviour of each feature is in docs/SPEC.md, hard deci
 
 ## feat: documentation site
 
-- [ ] feat: create the Astro Starlight site and the GitHub Pages workflow
-  - Do: `website/` as an Astro project with the Starlight theme (use `npm create astro` style defaults with the latest stable versions, commit package-lock.json). Configure `site: "https://nikitaberezhnyj.github.io"` and `base: "/Nickel"`, the logo and favicon from assets/icon.png, a sidebar with the sections Getting started, Language, Standard library, Tools, Reference, and a splash landing page with the language in one sentence, a short example and an install link. Add `.github/workflows/docs.yml`: build the site on pushes and pull requests, deploy to GitHub Pages (`actions/upload-pages-artifact` and `actions/deploy-pages`) only on pushes to `main`. Keep .gitignore entries for `node_modules`, `dist` and `.astro`.
+- [x] feat: create the Astro Starlight site and the GitHub Pages workflow
+  - Do: `website/` as an Astro project with the Starlight theme (use `npm create astro` style defaults with the latest stable versions, commit package-lock.json). Configure `site: "https://nub-project.github.io"` and `base: "/Nickel"`, the logo and favicon from assets/icon.png, a sidebar with the sections Getting started, Language, Standard library, Tools, Reference, and a splash landing page with the language in one sentence, a short example and an install link. Add `.github/workflows/docs.yml`: build the site on pushes and pull requests, deploy to GitHub Pages (`actions/upload-pages-artifact` and `actions/deploy-pages`) only on pushes to `main`. Keep .gitignore entries for `node_modules`, `dist` and `.astro`.
   - Done when: the site builds with no warnings about missing pages and the workflow is valid.
   - Check: `npm --prefix website ci && npm --prefix website run build`
-- [ ] test: check the code samples in the documentation
+- [x] test: check the code samples in the documentation
   - Do: `website/scripts/check-samples.mjs` finds the compiler (`build/nickel` or `build/nickel.exe`, or the path in `NICKEL`), extracts every fenced block tagged `nl` from `website/src/content/docs/**/*.md*` and runs `nickel --check` on it (blocks tagged `nl run` are also run, and compared with the block tagged `text` that follows them; blocks that are fragments are tagged `nl-fragment` and skipped). Add the npm script `samples`, run it in docs.yml after building the compiler, and write the rule in AGENTS.md.
   - Done when: it passes on the pages that exist and fails on a sample with a type error.
   - Check: `node website/scripts/check-samples.mjs`
-- [ ] docs: write the getting started and installation pages
+- [x] docs: write the getting started and installation pages
   - Do: Pages for installing the prebuilt binaries and the required tools on Windows and Linux, a first program, the command line (`run`, `-o`, `--check`, `--emit-ir`, `-O`, `format`, `test`, `--help`), editors (point to the VS Code extension repository), and building from source. Every code block is a checked sample.
   - Done when: the site builds and the samples pass.
-- [ ] docs: write the language reference, part one
+- [x] docs: write the language reference, part one
   - Do: Pages for values and types, variables and constants, operators, control flow (`if`, `while`, `for`, `for-in`, `switch` and `switch` expressions), functions, strings and text (UTF-8, characters, templates, escapes, the string helpers), arrays and lists, errors (`throw`, `try`, `catch`, `finally`, catchable runtime errors), and modules. Source of truth is the compiler and docs/grammar.txt; every claim has a checked sample.
   - Done when: the site builds and the samples pass.
-- [ ] docs: write the language reference, part two
+- [x] docs: write the language reference, part two
   - Do: Pages for classes, structs, interfaces, enums, access modifiers, inheritance, abstract and `final`, `static`, nullable types, generics and bounds, function types, lambdas and closures, and memory and safety (what the collector does, what is checked at run time, the `extern func` boundary; summarize docs/adr/0001-garbage-collector.md for readers and not for implementers). Every claim has a checked sample.
   - Done when: the site builds and the samples pass.
-- [ ] docs: write the standard library reference
+- [x] docs: write the standard library reference
   - Do: One page per module in lib/ (`std/math`, `std/io`, `std/os`, `std/time`, `std/random`) plus pages for everything built in: the built-in functions, string helpers, char methods, int methods, list methods, `Map`, `Set`, the assertions and the built-in interfaces (read `lib/core/` and the compiler's built-ins); list every exported name with its signature, behaviour, errors it throws, and a checked example. Read the sources in lib/ so nothing is missed or invented.
   - Done when: the site builds, the samples pass, and every exported name of every module appears.
-- [ ] docs: write the tools pages, the grammar and the compatibility promise
+- [x] docs: write the tools pages, the grammar and the compatibility promise
   - Do: Pages for `nickel format` (every `.editorconfig` key with its default), `nickel test` (the test syntax, assertions, filtering, exit codes), diagnostics, the optimization levels and benchmarks, the full grammar (move docs/grammar.txt into `website/src/content/docs/reference/grammar.md`, delete the old file, update every link to it), and the compatibility promise from SPEC "v1.0.0" with a changelog page that lists every release from 0.2.0 using the git history and docs/ROADMAP.md.
   - Done when: the site builds, the samples pass, and no link points to docs/grammar.txt.
-- [ ] docs: shorten the README and update the contributing guide
-  - Do: Cut README.md to about 80 lines: what Nickel is, one short example, install and first run, links to the documentation site (`https://nikitaberezhnyj.github.io/Nickel/`), license, contributing. Remove the duplicated language tour and the old flag table. Rewrite CONTRIBUTING.md around this project: build, test, golden tests, branches and Conventional Commits, how to add a language feature (grammar, lexer, parser, sema, codegen, tests, docs), the development flags. Fix the link to the roadmap and check that no document still mentions removed files.
+- [x] docs: shorten the README and update the contributing guide
+  - Do: Cut README.md to about 80 lines: what Nickel is, one short example, install and first run, links to the documentation site (`https://nub-project.github.io/Nickel/`), license, contributing. Remove the duplicated language tour and the old flag table. Rewrite CONTRIBUTING.md around this project: build, test, golden tests, branches and Conventional Commits, how to add a language feature (grammar, lexer, parser, sema, codegen, tests, docs), the development flags. Fix the link to the roadmap and check that no document still mentions removed files.
   - Done when: README.md and CONTRIBUTING.md are accurate and every link in them works.
 
 ## chore: macOS builds
