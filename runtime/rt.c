@@ -53,6 +53,22 @@ void nl_uncaught(void)
 
 static char *copy_string(const char *text);
 
+// A static string, so that throwing it needs no memory; the collector ignores pointers outside its blocks.
+static char out_of_memory[] = "out of memory";
+
+static void raise_out_of_memory(void)
+{
+    nl_error_tag = -1;
+    nl_error = out_of_memory;
+}
+
+// For the initializers of globals, where nothing can catch an error yet.
+void nl_check_uncaught(void)
+{
+    if (nl_error)
+        nl_uncaught();
+}
+
 // Records a catchable error. The caller returns a harmless dummy value and the generated code branches away.
 static void raise(const char *format, ...)
 {
@@ -61,8 +77,11 @@ static void raise(const char *format, ...)
     va_start(args, format);
     vsnprintf(buffer, sizeof buffer, format, args);
     va_end(args);
+    char *message = copy_string(buffer);
+    if (!message)
+        return;
     nl_error_tag = -1;
-    nl_error = copy_string(buffer);
+    nl_error = message;
 }
 
 static char dummy_slot[16];
@@ -86,6 +105,7 @@ static Block *blocks;
 static size_t allocated_since_gc;
 static size_t live_bytes;
 static size_t threshold = MIN_THRESHOLD;
+static size_t heap_limit = SIZE_MAX; // of live bytes, set by NL_HEAP_LIMIT
 static int gc_stress;
 static char *stack_base;
 int64_t nl_stack_limit; // generated code raises "stack overflow" when a frame lies below this address
@@ -94,8 +114,9 @@ static int64_t global_count;
 
 static Block **sorted;
 static size_t sorted_count;
+static size_t block_count, table_capacity;
 static Block **mark_stack;
-static size_t mark_count, mark_capacity;
+static size_t mark_count;
 
 static void *block_data(Block *block)
 {
@@ -131,16 +152,8 @@ NO_ASAN static void scan_word(uintptr_t word)
     if (word >= (uintptr_t)block_data(block) + block->size || block->mark)
         return;
     block->mark = 1;
-    if (!block->refs)
-        return;
-    if (mark_count == mark_capacity)
-    {
-        mark_capacity = mark_capacity ? mark_capacity * 2 : 1024;
-        mark_stack = realloc(mark_stack, mark_capacity * sizeof *mark_stack);
-        if (!mark_stack)
-            nl_uncaught_exit("out of memory");
-    }
-    mark_stack[mark_count++] = block;
+    if (block->refs)
+        mark_stack[mark_count++] = block;
 }
 
 NO_ASAN static void scan_range(const char *from, const char *to)
@@ -158,13 +171,7 @@ NO_ASAN __attribute__((noinline)) static void scan_stack(void)
 
 NO_ASAN static void collect(void)
 {
-    if (!stack_base)
-        return;
-    size_t count = 0;
-    for (Block *block = blocks; block; block = block->next)
-        ++count;
-    sorted = malloc((count + 1) * sizeof *sorted);
-    if (!sorted)
+    if (!stack_base || !blocks)
         return;
     sorted_count = 0;
     for (Block *block = blocks; block; block = block->next)
@@ -187,6 +194,7 @@ NO_ASAN static void collect(void)
     }
 
     live_bytes = 0;
+    block_count = 0;
     for (Block **link = &blocks; *link;)
     {
         Block *block = *link;
@@ -194,6 +202,7 @@ NO_ASAN static void collect(void)
         {
             block->mark = 0;
             live_bytes += block->size;
+            ++block_count;
             link = &block->next;
         }
         else
@@ -202,8 +211,6 @@ NO_ASAN static void collect(void)
             free(block);
         }
     }
-    free(sorted);
-    sorted = NULL;
     allocated_since_gc = 0;
     threshold = live_bytes > MIN_THRESHOLD ? live_bytes : MIN_THRESHOLD;
 }
@@ -235,6 +242,9 @@ void nl_gc_init(char *base, void *const *roots, int64_t count)
     nl_stack_limit += 256 << 10; // room for the runtime itself when the error is raised
     const char *stress = getenv("NL_GC_STRESS");
     gc_stress = stress && stress[0] == '1';
+    const char *limit_text = getenv("NL_HEAP_LIMIT");
+    if (limit_text && *limit_text >= '0' && *limit_text <= '9')
+        heap_limit = (size_t)strtoull(limit_text, NULL, 10);
 }
 
 void nl_gc(void)
@@ -247,24 +257,55 @@ int64_t nl_memory_used(void)
     return (int64_t)live_bytes + (int64_t)allocated_since_gc;
 }
 
-// All heap values come from here. A block with refs starts zeroed and is scanned for pointers.
+// The collector's two tables grow along with the heap, so that collecting never needs memory when there is none left.
+static int reserve_tables(void)
+{
+    if (block_count < table_capacity)
+        return 1;
+    size_t capacity = table_capacity ? table_capacity * 2 : 1024;
+    Block **grown = realloc(sorted, capacity * sizeof *grown);
+    if (!grown)
+        return 0;
+    sorted = grown;
+    grown = realloc(mark_stack, capacity * sizeof *grown);
+    if (!grown)
+        return 0;
+    mark_stack = grown;
+    table_capacity = capacity;
+    return 1;
+}
+
+static int over_limit(size_t size)
+{
+    size_t used = live_bytes + allocated_since_gc;
+    return used > heap_limit || size > heap_limit - used;
+}
+
+// All heap values come from here. A block with refs starts zeroed and is scanned for pointers. When there is no
+// memory the result is NULL and "out of memory" is pending.
 static void *alloc_block(size_t size, int refs)
 {
-    if (gc_stress || allocated_since_gc >= threshold)
+    if (gc_stress || allocated_since_gc >= threshold || over_limit(size))
         collect();
-    Block *block = refs ? calloc(1, HEADER + size) : malloc(HEADER + size);
-    if (!block)
+    Block *block = NULL;
+    for (int attempt = 0; attempt < 2 && !block; ++attempt)
     {
-        collect();
-        block = refs ? calloc(1, HEADER + size) : malloc(HEADER + size);
+        if (attempt)
+            collect();
+        if (!over_limit(size) && reserve_tables())
+            block = refs ? calloc(1, HEADER + size) : malloc(HEADER + size);
     }
     if (!block)
-        nl_uncaught_exit("out of memory");
+    {
+        raise_out_of_memory();
+        return NULL;
+    }
     block->next = blocks;
     block->size = size;
     block->mark = 0;
     block->refs = (unsigned char)refs;
     blocks = block;
+    ++block_count;
     allocated_since_gc += size;
     return block_data(block);
 }
@@ -283,7 +324,8 @@ static char *copy_string(const char *text)
 {
     size_t size = strlen(text) + 1;
     char *result = nl_alloc(size);
-    memcpy(result, text, size);
+    if (result)
+        memcpy(result, text, size);
     return result;
 }
 
@@ -395,6 +437,8 @@ void nl_print_newline(void)
 static char *valid_utf8(const char *text, size_t length)
 {
     char *result = nl_alloc(length * 3 + 1);
+    if (!result)
+        return NULL;
     char *out = result;
     const char *end = text + length;
     while (text < end)
@@ -569,6 +613,8 @@ static void raise_path(const char *action, const char *path)
     const char *reason = strerror(errno);
     size_t size = strlen(action) + strlen(path) + strlen(reason) + 16;
     char *message = nl_alloc(size);
+    if (!message)
+        return;
     snprintf(message, size, "cannot %s '%s': %s", action, path, reason);
     nl_error_tag = -1;
     nl_error = message;
@@ -579,6 +625,8 @@ static wchar_t *wide_path(const char *path)
 {
     int length = MultiByteToWideChar(CP_UTF8, 0, path, -1, NULL, 0);
     wchar_t *wide = nl_alloc((size_t)length * sizeof *wide);
+    if (!wide)
+        return NULL;
     MultiByteToWideChar(CP_UTF8, 0, path, -1, wide, length);
     return wide;
 }
@@ -593,7 +641,9 @@ void nl_test_result(const char *results, const char *name, const char *error)
         printf("PASS %s\n", name);
     fflush(stdout);
 #ifdef _WIN32
-    FILE *file = _wfopen(wide_path(results), L"ab");
+    // Not wide_path: the result must be recorded even when the test left the heap full.
+    wchar_t wide[4096];
+    FILE *file = MultiByteToWideChar(CP_UTF8, 0, results, -1, wide, 4096) ? _wfopen(wide, L"ab") : NULL;
 #else
     FILE *file = fopen(results, "ab");
 #endif
@@ -607,20 +657,29 @@ void nl_test_result(const char *results, const char *name, const char *error)
 #ifdef _WIN32
 int64_t nl_env_exists(const char *name)
 {
+    wchar_t *wide_name = wide_path(name);
+    if (!wide_name)
+        return 0;
     SetLastError(ERROR_SUCCESS);
-    return GetEnvironmentVariableW(wide_path(name), NULL, 0) != 0 || GetLastError() != ERROR_ENVVAR_NOT_FOUND;
+    return GetEnvironmentVariableW(wide_name, NULL, 0) != 0 || GetLastError() != ERROR_ENVVAR_NOT_FOUND;
 }
 
 char *nl_env_get(const char *name)
 {
     wchar_t *wide_name = wide_path(name);
+    if (!wide_name)
+        return NULL;
     DWORD size = GetEnvironmentVariableW(wide_name, NULL, 0);
     if (!size)
         return copy_string("");
     wchar_t *value = nl_alloc((size_t)size * sizeof *value);
+    if (!value)
+        return NULL;
     int length = (int)GetEnvironmentVariableW(wide_name, value, size);
     int bytes = WideCharToMultiByte(CP_UTF8, 0, value, length, NULL, 0, NULL, NULL);
     char *result = nl_alloc((size_t)bytes + 1);
+    if (!result)
+        return NULL;
     WideCharToMultiByte(CP_UTF8, 0, value, length, result, bytes, NULL, NULL);
     result[bytes] = '\0';
     return result;
@@ -651,7 +710,10 @@ int64_t nl_file_open(const char *path, const char *mode)
     }
 #ifdef _WIN32
     wchar_t wide_mode[3] = {(wchar_t)native[0], L'b', 0};
-    FILE *file = _wfopen(wide_path(path), wide_mode);
+    wchar_t *wide = wide_path(path);
+    if (!wide)
+        return -1;
+    FILE *file = _wfopen(wide, wide_mode);
 #else
     FILE *file = fopen(path, native);
 #endif
@@ -662,7 +724,11 @@ int64_t nl_file_open(const char *path, const char *mode)
     }
     FILE **grown = realloc(files, (size_t)(file_count + 1) * sizeof *files);
     if (!grown)
-        nl_uncaught_exit("out of memory");
+    {
+        fclose(file);
+        raise_out_of_memory();
+        return -1;
+    }
     files = grown;
     files[file_count] = file;
     return file_count++;
@@ -692,12 +758,16 @@ static char *read_text(int64_t handle, int one_line)
         return dummy_text;
     size_t length = 0, capacity = 128;
     char *data = nl_alloc(capacity);
+    if (!data)
+        return dummy_text;
     int c;
     while ((c = getc(file)) != EOF && !(one_line && c == '\n'))
     {
         if (length + 1 == capacity)
         {
             char *grown = nl_alloc(capacity * 2);
+            if (!grown)
+                return dummy_text;
             memcpy(grown, data, length);
             data = grown;
             capacity *= 2;
@@ -773,7 +843,8 @@ void nl_file_close(int64_t handle)
 int64_t nl_file_exists(const char *path)
 {
 #ifdef _WIN32
-    return GetFileAttributesW(wide_path(path)) != INVALID_FILE_ATTRIBUTES;
+    wchar_t *wide = wide_path(path);
+    return wide && GetFileAttributesW(wide) != INVALID_FILE_ATTRIBUTES;
 #else
     return access(path, F_OK) == 0;
 #endif
@@ -782,7 +853,10 @@ int64_t nl_file_exists(const char *path)
 void nl_file_remove(const char *path)
 {
 #ifdef _WIN32
-    int failed = _wremove(wide_path(path));
+    wchar_t *wide = wide_path(path);
+    if (!wide)
+        return;
+    int failed = _wremove(wide);
 #else
     int failed = remove(path);
 #endif
@@ -880,6 +954,8 @@ char *nl_str_concat(const char *a, const char *b)
 {
     size_t la = strlen(a), lb = strlen(b);
     char *result = nl_alloc(la + lb + 1);
+    if (!result)
+        return NULL;
     memcpy(result, a, la);
     memcpy(result + la, b, lb + 1);
     return result;
@@ -907,6 +983,8 @@ char *nl_substring(const char *text, int64_t start, int64_t count)
     int64_t from = byte_offset(text, start);
     int64_t to = byte_offset(text, start + count);
     char *result = nl_alloc((size_t)(to - from) + 1);
+    if (!result)
+        return NULL;
     memcpy(result, text + from, (size_t)(to - from));
     result[to - from] = '\0';
     return result;
@@ -969,6 +1047,8 @@ char *nl_trim(const char *text)
         }
     size_t length = start ? (size_t)(end - start) : 0;
     char *result = nl_alloc(length + 1);
+    if (!result)
+        return NULL;
     if (length)
         memcpy(result, start, length);
     result[length] = '\0';
@@ -983,6 +1063,8 @@ char *nl_replace(const char *text, const char *old, const char *replacement)
         for (const char *p = strstr(text, old); p; p = strstr(p + old_length, old))
             ++count;
     char *result = nl_alloc(strlen(text) - count * old_length + count * new_length + 1);
+    if (!result)
+        return NULL;
     char *out = result;
     for (; count; --count)
     {
@@ -1011,6 +1093,8 @@ char *nl_repeat(const char *text, int64_t times)
         return dummy_text;
     }
     char *result = nl_alloc(length * (size_t)times + 1);
+    if (!result)
+        return NULL;
     for (int64_t i = 0; i < times; ++i)
         memcpy(result + length * (size_t)i, text, length);
     result[length * (size_t)times] = '\0';
@@ -1086,6 +1170,8 @@ static char *map_case(const char *text, const CaseRange *ranges, size_t count)
     size_t length = strlen(text);
     // A mapping can lengthen a character from two bytes to three, never by more.
     char *result = nl_alloc(length + length / 2 + 1);
+    if (!result)
+        return NULL;
     char *out = result;
     while (*text)
     {
@@ -1198,13 +1284,20 @@ NlList *nl_list_new(int64_t length, int64_t elem_size, int64_t kind)
 {
     // The size in bytes must not wrap around to a small block.
     if ((uint64_t)length > SIZE_MAX / 4 / (uint64_t)elem_size)
-        nl_uncaught_exit("out of memory");
+    {
+        raise_out_of_memory();
+        return NULL;
+    }
     NlList *list = nl_alloc_refs(sizeof *list);
+    if (!list)
+        return NULL;
     list->length = length;
     list->capacity = length;
     list->elem_size = elem_size;
     list->kind = kind;
     list->data = list_data_alloc(kind, (size_t)(length * elem_size) + 1);
+    if (!list->data)
+        return NULL;
     memset(list->data, 0, (size_t)(length * elem_size) + 1);
     return list;
 }
@@ -1230,6 +1323,8 @@ NlList *nl_split(const char *text, const char *separator)
     else if (*text)
         count = char_count(text);
     NlList *list = nl_list_new(count, sizeof(char *), 4);
+    if (!list)
+        return NULL;
     for (int64_t i = 0; i < count; ++i)
     {
         size_t length;
@@ -1244,6 +1339,8 @@ NlList *nl_split(const char *text, const char *separator)
             length = (size_t)size;
         }
         char *piece = nl_alloc(length + 1);
+        if (!piece)
+            return NULL;
         memcpy(piece, text, length);
         piece[length] = '\0';
         ((char **)list->data)[i] = piece;
@@ -1259,6 +1356,8 @@ char *nl_join(const NlList *list, const char *separator)
     for (int64_t i = 0; i < list->length; ++i)
         total += strlen(parts[i]) + (i ? separator_length : 0);
     char *result = nl_alloc(total + 1);
+    if (!result)
+        return NULL;
     char *out = result;
     for (int64_t i = 0; i < list->length; ++i)
     {
@@ -1291,6 +1390,8 @@ void *nl_list_push(NlList *list)
         }
         int64_t capacity = list->capacity ? list->capacity * 2 : 4;
         char *data = list_data_alloc(list->kind, (size_t)(capacity * list->elem_size));
+        if (!data)
+            return dummy_slot;
         memcpy(data, list->data, (size_t)(list->length * list->elem_size));
         list->data = data;
         list->capacity = capacity;
@@ -1329,11 +1430,15 @@ typedef struct
 
 static void buffer_add(Buffer *buffer, const char *text)
 {
+    if (!text || nl_error)
+        return;
     size_t size = strlen(text);
     if (buffer->length + size + 1 > buffer->capacity)
     {
         size_t capacity = (buffer->length + size + 1) * 2;
         char *grown = nl_alloc(capacity);
+        if (!grown)
+            return;
         memcpy(grown, buffer->text, buffer->length);
         buffer->text = grown;
         buffer->capacity = capacity;
@@ -1345,7 +1450,7 @@ static void buffer_add(Buffer *buffer, const char *text)
 static void list_to_buffer(const NlList *list, Buffer *buffer)
 {
     buffer_add(buffer, "[");
-    for (int64_t i = 0; i < list->length; ++i)
+    for (int64_t i = 0; i < list->length && !nl_error; ++i)
     {
         if (i)
             buffer_add(buffer, ", ");
@@ -1397,6 +1502,8 @@ static void list_to_buffer(const NlList *list, Buffer *buffer)
 char *nl_list_to_str(const NlList *list)
 {
     Buffer buffer = {nl_alloc(16), 0, 16};
+    if (!buffer.text)
+        return NULL;
     buffer.text[0] = '\0';
     list_to_buffer(list, &buffer);
     return buffer.text;
@@ -1405,7 +1512,8 @@ char *nl_list_to_str(const NlList *list)
 void *nl_box(int64_t bits)
 {
     int64_t *box = nl_alloc(sizeof *box);
-    *box = bits;
+    if (box)
+        *box = bits;
     return box;
 }
 
@@ -1413,6 +1521,8 @@ void *nl_box(int64_t bits)
 void *nl_object_new(int64_t size, int64_t tag)
 {
     int64_t *object = nl_alloc_refs((size_t)size);
+    if (!object)
+        return NULL;
     memset(object, 0, (size_t)size);
     object[0] = tag;
     return object;

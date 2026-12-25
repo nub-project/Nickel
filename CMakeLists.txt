@@ -287,7 +287,7 @@ add_golden_test(check_closures_errors test/sema/closures_errors.nl --check test/
 add_golden_test(run_modules_function_values test/modules/function_values/main.nl "" test/modules/function_values/main.expected)
 
 # The same programs again with a collection before every allocation, which exposes any value the collector forgets.
-set(stress_tests gc arrays classes inheritance text error_objects try_catch nullable structs structs_inline switch_expr static_members abstract_final constructors_overload interfaces_extend wrapping primitive_methods generic_functions generic_types bounds builtin_interfaces core_library list_sort map set function_values closures list_function_methods unicode_escapes case_mapping char_methods string_helpers string_split_join io_runtime std_io std_io_errors std_os std_random assertions)
+set(stress_tests gc arrays classes inheritance text error_objects try_catch nullable structs structs_inline switch_expr static_members abstract_final constructors_overload interfaces_extend wrapping primitive_methods generic_functions generic_types bounds builtin_interfaces core_library list_sort map set function_values closures list_function_methods unicode_escapes case_mapping char_methods string_helpers string_split_join io_runtime std_io std_io_errors std_os std_random assertions out_of_memory)
 foreach(name ${stress_tests})
   add_golden_test(stress_${name} test/run/${name}.nl "" test/run/${name}.expected)
   set_tests_properties(stress_${name} PROPERTIES ENVIRONMENT NL_GC_STRESS=1)
@@ -306,6 +306,7 @@ add_golden_test(run_std_random test/run/std_random.nl "" test/run/std_random.exp
 add_test(NAME cli_program_args
   COMMAND ${CMAKE_COMMAND} -DNICKEL=$<TARGET_FILE:nickel> -DSRC=${CMAKE_SOURCE_DIR} -DBIN=${CMAKE_BINARY_DIR}
     -P ${CMAKE_SOURCE_DIR}/test/cli_program_args.cmake)
+add_golden_test(run_out_of_memory test/run/out_of_memory.nl "" test/run/out_of_memory.expected)
 add_golden_test(run_overflow test/run/overflow.nl "" test/run/overflow.expected)
 add_golden_test(run_stack_overflow test/run/stack_overflow.nl "" test/run/stack_overflow.expected)
 add_golden_test(run_huge_array test/run/huge_array.nl "" test/run/huge_array.expected)
@@ -385,6 +386,10 @@ add_test(NAME opt_O2_stress_unit_tests
   COMMAND ${CMAKE_COMMAND} -DNICKEL=$<TARGET_FILE:nickel> -DSRC=${CMAKE_SOURCE_DIR} -DLEVEL=-O2
     -P ${CMAKE_SOURCE_DIR}/test/unit_tests.cmake)
 set_tests_properties(opt_O2_stress_unit_tests PROPERTIES ENVIRONMENT NL_GC_STRESS=1)
+
+foreach(name run stress opt_O0 opt_O3 opt_O2_stress)
+  set_property(TEST ${name}_out_of_memory APPEND PROPERTY ENVIRONMENT NL_HEAP_LIMIT=4000000)
+endforeach()
 
 # `cmake --build build --target bench` builds every program in bench/ at -O0 and -O2, then times them one at a time.
 file(GLOB NICKEL_BENCH_FILES CONFIGURE_DEPENDS bench/*.nl)
