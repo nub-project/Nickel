@@ -377,3 +377,25 @@ add_test(NAME opt_O2_stress_unit_tests
   COMMAND ${CMAKE_COMMAND} -DNICKEL=$<TARGET_FILE:nickel> -DSRC=${CMAKE_SOURCE_DIR} -DLEVEL=-O2
     -P ${CMAKE_SOURCE_DIR}/test/unit_tests.cmake)
 set_tests_properties(opt_O2_stress_unit_tests PROPERTIES ENVIRONMENT NL_GC_STRESS=1)
+
+# `cmake --build build --target bench` builds every program in bench/ at -O0 and -O2, then times them one at a time.
+file(GLOB NICKEL_BENCH_FILES CONFIGURE_DEPENDS bench/*.nl)
+set(NICKEL_BENCH_DIR ${CMAKE_BINARY_DIR}/bench-programs)
+file(MAKE_DIRECTORY ${NICKEL_BENCH_DIR})
+set(NICKEL_BENCH_PROGRAMS "")
+set(NICKEL_BENCH_RUNS "")
+foreach(bench_file ${NICKEL_BENCH_FILES})
+  get_filename_component(bench_name ${bench_file} NAME_WE)
+  foreach(level O0 O2)
+    set(program ${NICKEL_BENCH_DIR}/${bench_name}_${level}${CMAKE_EXECUTABLE_SUFFIX})
+    add_custom_command(OUTPUT ${program}
+      COMMAND nickel ${bench_file} -${level} -o ${program}
+      DEPENDS nickel ${bench_file}
+      VERBATIM)
+    list(APPEND NICKEL_BENCH_PROGRAMS ${program})
+    list(APPEND NICKEL_BENCH_RUNS
+      COMMAND ${CMAKE_COMMAND} -E echo "${bench_name} -${level}"
+      COMMAND ${CMAKE_COMMAND} -E time ${program})
+  endforeach()
+endforeach()
+add_custom_target(bench ${NICKEL_BENCH_RUNS} DEPENDS ${NICKEL_BENCH_PROGRAMS} USES_TERMINAL VERBATIM)
