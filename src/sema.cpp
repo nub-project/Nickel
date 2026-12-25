@@ -460,6 +460,7 @@ class Analyzer
     std::vector<Diagnostic> errors_;
     std::unordered_set<std::string> builtins_;
     std::unordered_set<const ClassDecl *> accepted_;
+    std::unordered_set<const FuncDecl *> rejected_; // duplicates: their types stay unresolved, so no body check
     std::unordered_map<std::string, std::string> visibleFuncs_;       // name in this file -> program-wide name
     std::unordered_map<std::string, std::string> visibleClasses_;     // likewise
     std::unordered_map<std::string, std::string> visibleEnums_;       // likewise
@@ -1461,7 +1462,7 @@ class Analyzer
                 clash = clash || seen.name == field.name;
             if (clash)
                 error(at, "field '" + field.name + "' is declared twice in '" + cls.name + "'");
-            else if (resolveType(field.type, at))
+            if (resolveType(field.type, at) && !clash)
             {
                 info.staticFields.push_back(field);
                 if (field.isFinal)
@@ -1473,6 +1474,7 @@ class Analyzer
             if (info.methodReturns.count(method.name))
             {
                 error(at, "method '" + method.name + "' is declared twice in '" + cls.name + "'");
+                rejected_.insert(&method);
                 continue;
             }
             for (const Param &field : info.fields)
@@ -1529,6 +1531,7 @@ class Analyzer
             classTaken(func.name) || scopes_[0].count(func.name))
         {
             error(at, "function '" + func.name + "' is already declared");
+            rejected_.insert(&func);
             return;
         }
         typeParams_.clear();
@@ -2115,7 +2118,7 @@ class Analyzer
 
     void checkFunction(FuncDecl &n, const Stmt &s, const Type *self)
     {
-        if (n.isExtern || n.isAbstract)
+        if (n.isExtern || n.isAbstract || rejected_.count(&n))
             return;
         currentRet_ = n.ret;
         typeParams_ = self ? classParams_ : std::unordered_set<std::string>{};
