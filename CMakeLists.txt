@@ -308,6 +308,7 @@ add_test(NAME cli_program_args
     -P ${CMAKE_SOURCE_DIR}/test/cli_program_args.cmake)
 add_golden_test(run_overflow test/run/overflow.nl "" test/run/overflow.expected)
 add_golden_test(run_stack_overflow test/run/stack_overflow.nl "" test/run/stack_overflow.expected)
+add_golden_test(run_huge_array test/run/huge_array.nl "" test/run/huge_array.expected)
 add_golden_test(run_tail_recursion test/run/tail_recursion.nl "" test/run/tail_recursion.expected)
 add_golden_test(run_to_string test/run/to_string.nl "" test/run/to_string.expected)
 add_golden_test(check_tostring test/sema/errors_tostring.nl --check test/golden/sema_tostring.check)
@@ -363,7 +364,7 @@ function(add_optimization_test prefix original input expected)
 endfunction()
 
 foreach(level O0 O3)
-  foreach(name ${stress_tests} stack_overflow tail_recursion overflow)
+  foreach(name ${stress_tests} stack_overflow tail_recursion overflow huge_array)
     add_optimization_test(opt_${level} ${name} test/run/${name}.nl test/run/${name}.expected -${level})
   endforeach()
   add_optimization_test(opt_${level} modules_generic_types test/modules/generic_types/main.nl

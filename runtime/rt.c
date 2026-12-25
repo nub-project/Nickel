@@ -1196,6 +1196,9 @@ static char *list_data_alloc(int64_t kind, size_t size)
 
 NlList *nl_list_new(int64_t length, int64_t elem_size, int64_t kind)
 {
+    // The size in bytes must not wrap around to a small block.
+    if ((uint64_t)length > SIZE_MAX / 4 / (uint64_t)elem_size)
+        nl_uncaught_exit("out of memory");
     NlList *list = nl_alloc_refs(sizeof *list);
     list->length = length;
     list->capacity = length;
