@@ -14,7 +14,7 @@ sidebar:
 | Go to definition | Jumps to the declaration, also in another file. The standard library is built into the compiler and has no file to open. |
 | Formatting | The same result as [`nickel format`](/Nickel/tools/format/), `.editorconfig` included. |
 
-While a file has a syntax error, hover and go to definition answer from the last version that could be read. There is no completion yet.
+While a file has a syntax error, hover and go to definition answer from the last version that could be read. Built-in functions such as `print` and `len` have no hover, and there is no completion yet.
 
 ## VS Code
 
