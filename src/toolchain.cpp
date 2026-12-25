@@ -232,7 +232,7 @@ bool buildExecutable(const std::string &ir, const fs::path &exe, const std::stri
     translate.insert(translate.end(), {level, "-c", "program.ll", "-o", "program.o"});
     std::vector<std::string> link = {level, "program.o", "rt.c", "-o", built};
     link.insert(link.end(), libraries.begin(), libraries.end());
-    // NL_CFLAGS adds flags, separated by spaces, to the C compiler that builds the runtime; the CI sanitizer job uses it.
+    // NL_CFLAGS adds flags, separated by spaces, to the C compiler that builds the runtime; the release checks use it for AddressSanitizer.
     std::istringstream extra(extraCFlags());
     for (std::string flag; extra >> flag;)
         link.push_back(flag);
