@@ -68,6 +68,7 @@ declare i64 @llvm.fshl.i64(i64, i64, i64)
 declare i64 @llvm.fshr.i64(i64, i64, i64)
 declare i64 @llvm.ctpop.i64(i64)
 declare ptr @nl_box(i64)
+declare ptr @nl_extern_string(ptr)
 declare ptr @nl_object_new(i64, i64)
 declare ptr @nl_list_new(i64, i64, i64)
 declare ptr @nl_elem(ptr, i64)
@@ -1806,9 +1807,17 @@ class Generator
         std::string call = "call " + ret + (target.isExtern ? " @" + target.name : " @nl." + symbol) + "(" + args + ")";
         std::string body =
             target.ret == Type::Void ? "  " + call + "\n  ret void\n" : "  %r = " + call + "\n  ret " + ret + " %r\n";
+        if (returnsForeignString(target))
+            body = "  %s = " + call + "\n  %r = call ptr @nl_extern_string(ptr %s)\n  ret ptr %r\n";
         functions_ += "define " + ret + " " + thunk + "(" + params + ") {\nentry:\n" + body + "}\n\n";
         globals_ += block + " = private constant [1 x ptr] [ptr " + thunk + "]\n";
         return block;
+    }
+
+    // The runtime's own extern functions already return Nickel strings.
+    static bool returnsForeignString(const FuncDecl &f)
+    {
+        return f.isExtern && f.ret == Type::String && !f.name.starts_with("nl_");
     }
 
     std::string genValueCall(const Call &n)
@@ -2188,6 +2197,8 @@ class Generator
                 checkError();
             return "";
         }
+        if (returnsForeignString(*target))
+            return emitChecked("call ptr @nl_extern_string(ptr " + emit(call) + ")");
         return canRaise ? emitChecked(call) : emit(call);
     }
 

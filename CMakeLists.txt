@@ -103,6 +103,18 @@ add_test(NAME cli_build_output
   COMMAND ${CMAKE_COMMAND} -DNICKEL=$<TARGET_FILE:nickel> -DSRC=${CMAKE_SOURCE_DIR} -DBIN=${CMAKE_BINARY_DIR}
     -P ${CMAKE_SOURCE_DIR}/test/cli_build_output.cmake)
 
+# Windows keeps the environment outside the stack and limits a variable to 32767 characters.
+if(NOT WIN32)
+  add_test(NAME cli_large_environment
+    COMMAND ${CMAKE_COMMAND} -DNICKEL=$<TARGET_FILE:nickel> -DSRC=${CMAKE_SOURCE_DIR}
+      -P ${CMAKE_SOURCE_DIR}/test/cli_large_environment.cmake)
+endif()
+
+add_test(NAME cli_temporary
+  COMMAND ${CMAKE_COMMAND} -DNICKEL=$<TARGET_FILE:nickel> -DSRC=${CMAKE_SOURCE_DIR} -DBIN=${CMAKE_BINARY_DIR}
+    -P ${CMAKE_SOURCE_DIR}/test/cli_temporary.cmake)
+add_test(NAME cli_hostile
+  COMMAND ${CMAKE_COMMAND} -DNICKEL=$<TARGET_FILE:nickel> -DBIN=${CMAKE_BINARY_DIR} -P ${CMAKE_SOURCE_DIR}/test/cli_hostile.cmake)
 add_golden_test(ast_test_blocks test/modules/test_blocks/valid.test.nl --dump-ast test/modules/test_blocks/valid.ast)
 add_golden_test(check_test_blocks test/modules/test_blocks/valid.test.nl --check test/modules/test_blocks/valid.check)
 add_golden_test(check_test_blocks_plain_names test/modules/test_blocks/plain_names.nl --check test/modules/test_blocks/plain_names.check)
@@ -147,6 +159,7 @@ add_golden_test(check_function_types test/sema/function_types.nl --check test/go
 add_golden_test(check_function_types_errors test/sema/function_types_errors.nl --check test/golden/sema_function_types_errors.check)
 add_golden_test(check_lambdas test/sema/lambdas.nl --check test/golden/sema_lambdas.check)
 add_golden_test(check_lambdas_errors test/sema/lambdas_errors.nl --check test/golden/sema_lambdas_errors.check)
+add_golden_test(check_invalid_utf8 test/sema/invalid_utf8.nl --check test/golden/sema_invalid_utf8.check)
 add_golden_test(check_ok test/sema/ok.nl --check test/golden/sema_ok.check)
 add_golden_test(check_errors test/sema/errors.nl --check test/golden/sema_errors.check)
 add_golden_test(run_features test/run/features.nl "" test/run/features.expected)
@@ -287,7 +300,7 @@ add_golden_test(check_closures_errors test/sema/closures_errors.nl --check test/
 add_golden_test(run_modules_function_values test/modules/function_values/main.nl "" test/modules/function_values/main.expected)
 
 # The same programs again with a collection before every allocation, which exposes any value the collector forgets.
-set(stress_tests gc arrays classes inheritance text error_objects try_catch nullable structs structs_inline switch_expr static_members abstract_final constructors_overload interfaces_extend wrapping primitive_methods generic_functions generic_types bounds builtin_interfaces core_library list_sort map set function_values closures list_function_methods unicode_escapes case_mapping char_methods string_helpers string_split_join io_runtime std_io std_io_errors std_os std_random assertions out_of_memory)
+set(stress_tests gc arrays classes inheritance text error_objects try_catch nullable structs structs_inline switch_expr static_members abstract_final constructors_overload interfaces_extend wrapping primitive_methods generic_functions generic_types bounds builtin_interfaces core_library list_sort map set function_values closures list_function_methods unicode_escapes case_mapping char_methods string_helpers string_split_join io_runtime std_io std_io_errors std_os std_random assertions out_of_memory error_utf8 extern_strings utf8_strict)
 foreach(name ${stress_tests})
   add_golden_test(stress_${name} test/run/${name}.nl "" test/run/${name}.expected)
   set_tests_properties(stress_${name} PROPERTIES ENVIRONMENT NL_GC_STRESS=1)
@@ -306,6 +319,9 @@ add_golden_test(run_std_random test/run/std_random.nl "" test/run/std_random.exp
 add_test(NAME cli_program_args
   COMMAND ${CMAKE_COMMAND} -DNICKEL=$<TARGET_FILE:nickel> -DSRC=${CMAKE_SOURCE_DIR} -DBIN=${CMAKE_BINARY_DIR}
     -P ${CMAKE_SOURCE_DIR}/test/cli_program_args.cmake)
+add_golden_test(run_error_utf8 test/run/error_utf8.nl "" test/run/error_utf8.expected)
+add_golden_test(run_extern_strings test/run/extern_strings.nl "" test/run/extern_strings.expected)
+add_golden_test(run_utf8_strict test/run/utf8_strict.nl "" test/run/utf8_strict.expected)
 add_golden_test(run_out_of_memory test/run/out_of_memory.nl "" test/run/out_of_memory.expected)
 add_golden_test(run_overflow test/run/overflow.nl "" test/run/overflow.expected)
 add_golden_test(run_stack_overflow test/run/stack_overflow.nl "" test/run/stack_overflow.expected)

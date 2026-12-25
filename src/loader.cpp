@@ -30,6 +30,8 @@ const StdSource coreSources[] = {
 #include "core_sources.inc"
 };
 
+constexpr size_t MaxImportDepth = 500;
+
 bool isFilePath(const std::string &specifier)
 {
     return specifier.rfind("./", 0) == 0 || specifier.rfind("../", 0) == 0;
@@ -67,6 +69,9 @@ class Loader
 
     static bool readFile(const fs::path &path, std::string &out)
     {
+        std::error_code ignored;
+        if (fs::is_directory(path, ignored)) // Linux opens a directory and fails only when reading it
+            return false;
         std::ifstream file(path, std::ios::binary);
         if (!file)
             return false;
@@ -114,9 +119,16 @@ class Loader
         try
         {
             fs::path path = (fromDir / pathFromUtf8(specifier)).lexically_normal();
+            fs::path canonical = fs::weakly_canonical(path);
+            // Errors quote the source line, so an import must not show what a file that is not source holds.
+            if (path.extension() != ".nl" || canonical.extension() != ".nl")
+            {
+                fail(file, at.line, at.col, "only .nl files can be imported, not '" + specifier + "'");
+                return false;
+            }
             if (fs::is_regular_file(path) && readFile(path, out.source))
             {
-                out.id = utf8Of(fs::weakly_canonical(path));
+                out.id = utf8Of(canonical);
                 out.display = genericUtf8Of(path);
                 out.dir = path.parent_path();
                 return true;
@@ -195,6 +207,11 @@ class Loader
         auto known = loaded_.find(target.id);
         if (known != loaded_.end())
             return known->second;
+        if (stack_.size() >= MaxImportDepth)
+        {
+            fail(file, at.line, at.col, "imports are nested too deeply");
+            return -1;
+        }
         loadModule(target.id, target.display, target.dir, target.source, false);
         return loaded_.at(target.id);
     }

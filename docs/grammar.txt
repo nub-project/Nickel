@@ -87,7 +87,7 @@ Notes
     literal must fit in int. A hexadecimal or binary literal is a 64-bit pattern, so 0xFFFFFFFFFFFFFFFF is -1 and
     0x8000000000000000 is the smallest int. A missing digit, a digit of another base and too many digits are errors.
   - A string is a sequence of characters (Unicode code points) stored as UTF-8, and is always valid: input that is not is
-    repaired with U+FFFD. len, s[i], substring and indexOf count characters. + joins two strings, += appends. A template
+    repaired with U+FFFD; a literal that is not valid UTF-8 is an error. len, s[i], substring and indexOf count characters. + joins two strings, += appends. A template
     literal is always a string:
     each ${expression} is converted to text, so `n = ${n}` works for any type. Escapes in templates: \` and \$.
   - \u{X} in a string, char or template literal is the character with that code point: 1 to 6 hexadecimal digits, at most
@@ -205,6 +205,7 @@ Constants, classes and modules
     main file; other files hold imports, declarations and variable or constant declarations. func, class, struct,
     interface, enum, const and extern func can be exported.
   - extern func declares a C function the linker resolves; it is meant for the standard library.
+    A returned string is copied and repaired like input; a null pointer is an error.
   - test "name" { ... } is a test block: a function with no parameters and no result that sees the declarations of its
     file and its imports. It may appear only at the top level of a file named *.test.nl, and the names in a file are
     unique string literals. 'test' is not reserved: it starts a block only at the top level when a string literal
@@ -269,6 +270,8 @@ Generics
 Limits
   - Blocks, expressions and types may nest 500 deep. Every operator, call, index and '.' of a chain counts as a level,
     as in a + b + c or x.trim().trim(). Deeper code is the error 'the code is nested too deeply'.
+  - A file imported by path must have the .nl extension, also when it is a symbolic link to another file. A chain of
+    imports may be 500 files long; a longer one is the error 'imports are nested too deeply'.
 
 Files (import from "std/io")
   - readFile(path) -> string, writeFile(path, text), appendFile(path, text), exists(path) -> bool and removeFile(path).

@@ -13,6 +13,8 @@
 #include <sys/resource.h>
 #include <time.h>
 #include <unistd.h>
+
+extern char **environ;
 #endif
 
 #ifdef _WIN32
@@ -52,6 +54,7 @@ void nl_uncaught(void)
 }
 
 static char *copy_string(const char *text);
+static char *valid_utf8(const char *text, size_t length);
 
 // A static string, so that throwing it needs no memory; the collector ignores pointers outside its blocks.
 static char out_of_memory[] = "out of memory";
@@ -77,7 +80,8 @@ static void raise(const char *format, ...)
     va_start(args, format);
     vsnprintf(buffer, sizeof buffer, format, args);
     va_end(args);
-    char *message = copy_string(buffer);
+    // A message cut to fit the buffer may end inside a character.
+    char *message = valid_utf8(buffer, strlen(buffer));
     if (!message)
         return;
     nl_error_tag = -1;
@@ -228,17 +232,20 @@ void nl_gc_init(char *base, void *const *roots, int64_t count)
 #endif
     global_roots = roots;
     global_count = count;
-    size_t stack_size = 8u << 20;
 #ifdef _WIN32
     nl_stack_limit = (int64_t)low;
-    stack_size = 0;
 #else
+    size_t stack_size = 8u << 20;
     struct rlimit limit;
     if (getrlimit(RLIMIT_STACK, &limit) == 0 && limit.rlim_cur != RLIM_INFINITY)
         stack_size = (size_t)limit.rlim_cur;
+    // The arguments and the environment lie above the frame of main and count against the same limit.
+    char *top = base;
+    for (char **variable = environ; *variable; ++variable)
+        if (*variable > top)
+            top = *variable;
+    nl_stack_limit = (int64_t)(top - stack_size);
 #endif
-    if (stack_size)
-        nl_stack_limit = (int64_t)(base - stack_size);
     nl_stack_limit += 256 << 10; // room for the runtime itself when the error is raised
     const char *stress = getenv("NL_GC_STRESS");
     gc_stress = stress && stress[0] == '1';
@@ -389,6 +396,10 @@ static int32_t decode_utf8(const char *text, int *size)
             return 0xFFFD;
         point = (point << 6) | (p[i] & 0x3F);
     }
+    // Overlong forms, surrogates and values past the last code point.
+    static const int32_t smallest[] = {0, 0x80, 0x800, 0x10000};
+    if (point < smallest[extra] || (point >= 0xD800 && point <= 0xDFFF) || point > 0x10FFFF)
+        return 0xFFFD;
     *size = extra + 1;
     return point;
 }
@@ -491,6 +502,17 @@ char *nl_input(void)
 #endif
     buffer[strcspn(buffer, "\r\n")] = '\0';
     return valid_utf8(buffer, strlen(buffer));
+}
+
+// A string returned by a foreign C function may be NULL, malformed or in a buffer it reuses, so it is copied.
+char *nl_extern_string(const char *text)
+{
+    if (!text)
+    {
+        raise("extern function returned null");
+        return dummy_text;
+    }
+    return valid_utf8(text, strlen(text));
 }
 
 // The program's arguments without its own name.
@@ -624,6 +646,12 @@ static void raise_path(const char *action, const char *path)
 static wchar_t *wide_path(const char *path)
 {
     int length = MultiByteToWideChar(CP_UTF8, 0, path, -1, NULL, 0);
+    // 0 means the text is too long for the API, which would leave an empty block to be read as a path.
+    if (!length)
+    {
+        raise("text is too long");
+        return NULL;
+    }
     wchar_t *wide = nl_alloc((size_t)length * sizeof *wide);
     if (!wide)
         return NULL;
@@ -1062,6 +1090,12 @@ char *nl_replace(const char *text, const char *old, const char *replacement)
     if (old_length)
         for (const char *p = strstr(text, old); p; p = strstr(p + old_length, old))
             ++count;
+    // The size in bytes must not wrap around to a small block.
+    if (count && new_length > SIZE_MAX / 4 / count)
+    {
+        raise_out_of_memory();
+        return NULL;
+    }
     char *result = nl_alloc(strlen(text) - count * old_length + count * new_length + 1);
     if (!result)
         return NULL;
@@ -1354,7 +1388,14 @@ char *nl_join(const NlList *list, const char *separator)
     char *const *parts = (char *const *)list->data;
     size_t separator_length = strlen(separator), total = 0;
     for (int64_t i = 0; i < list->length; ++i)
+    {
         total += strlen(parts[i]) + (i ? separator_length : 0);
+        if (total > SIZE_MAX / 4)
+        {
+            raise_out_of_memory();
+            return NULL;
+        }
+    }
     char *result = nl_alloc(total + 1);
     if (!result)
         return NULL;

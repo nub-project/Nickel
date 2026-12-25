@@ -1,2 +1,4 @@
 * text=auto eol=lf
 test/format/** -text
+test/sema/invalid_utf8.nl -text
+test/run/bad_utf8.bin -text

@@ -25,6 +25,25 @@
 
 using Sources = std::unordered_map<std::string, std::string>;
 
+// Control characters in a file or its name must not reach the terminal as commands. One for one, so the caret stays.
+static std::string printable(const std::string &text)
+{
+    std::string result;
+    for (size_t i = 0; i < text.size(); ++i)
+    {
+        unsigned char c = text[i];
+        // U+0080 to U+009F, which some terminals obey too.
+        if (c == 0xC2 && i + 1 < text.size() && (static_cast<unsigned char>(text[i + 1]) & 0xE0) == 0x80)
+        {
+            result += '?';
+            ++i;
+        }
+        else
+            result += (c < 32 && c != '\t') || c == 127 ? '?' : text[i];
+    }
+    return result;
+}
+
 // The source line and a caret under the column, which the lexer counts in characters.
 static void printExcerpt(const std::string &source, int line, int col)
 {
@@ -52,21 +71,29 @@ static void printExcerpt(const std::string &source, int line, int col)
     }
     if (column < col)
         padding.append(col - column, ' ');
-    std::cerr << shown << '\n' << padding << "^\n";
+    std::cerr << printable(shown) << '\n' << padding << "^\n";
 }
 
 // A null sources keeps each diagnostic on one line.
 static int report(const std::string &file, const std::vector<Diagnostic> &errors, const Sources *sources)
 {
-    for (const Diagnostic &d : errors)
+    // Each excerpt repeats its line, so one long line of bad characters would print gigabytes.
+    constexpr size_t shownErrors = 100;
+    for (size_t i = 0; i < errors.size(); ++i)
     {
+        if (i == shownErrors)
+        {
+            std::cerr << "... and " << errors.size() - shownErrors << " more errors\n";
+            break;
+        }
+        const Diagnostic &d = errors[i];
         if (d.line == 0)
         {
-            std::cerr << d.message << '\n';
+            std::cerr << printable(d.message) << '\n';
             continue;
         }
         const std::string &name = d.file.empty() ? file : d.file;
-        std::cerr << name << ':' << d.line << ':' << d.col << ": error: " << d.message << '\n';
+        std::cerr << printable(name) << ':' << d.line << ':' << d.col << ": error: " << printable(d.message) << '\n';
         if (!sources)
             continue;
         auto source = sources->find(name);
@@ -102,7 +129,7 @@ static const char *helpText = "Usage: nickel <file.nl> [option]\n"
 
 static int usageError(const std::string &reason)
 {
-    std::cerr << "nickel: " << reason << "; try nickel --help\n";
+    std::cerr << "nickel: " << printable(reason) << "; try nickel --help\n";
     return 2;
 }
 
@@ -137,7 +164,7 @@ struct FormatRun
             in.open(path, std::ios::binary);
         if ((!standardInput && !in) || !readAll(standardInput ? std::cin : in, source))
         {
-            std::cerr << "Cannot open " << name << "\n";
+            std::cerr << "Cannot open " << printable(name) << "\n";
             failed = true;
             return;
         }
@@ -160,7 +187,7 @@ struct FormatRun
         {
             if (result != source)
             {
-                std::cout << name << '\n';
+                std::cout << printable(name) << '\n';
                 wouldChange = true;
             }
         }
@@ -173,7 +200,7 @@ struct FormatRun
             out.close();
             if (!out)
             {
-                std::cerr << "Cannot write " << name << "\n";
+                std::cerr << "Cannot write " << printable(name) << "\n";
                 failed = true;
             }
         }
@@ -185,8 +212,11 @@ static std::vector<std::filesystem::path> sourceFiles(const std::filesystem::pat
     std::vector<std::filesystem::path> files;
     for (const auto &entry : std::filesystem::recursive_directory_iterator(
              folder, std::filesystem::directory_options::skip_permission_denied))
-        if (entry.is_regular_file() && entry.path().extension() == ".nl")
+    {
+        std::error_code broken; // a link that leads to itself
+        if (entry.is_regular_file(broken) && entry.path().extension() == ".nl")
             files.push_back(entry.path());
+    }
     std::sort(files.begin(), files.end());
     return files;
 }
@@ -248,7 +278,8 @@ static int runFormat(const std::vector<std::string> &args)
                 run.file(path, given, false);
             else
                 for (const std::filesystem::path &file : sourceFiles(given))
-                    run.file(genericUtf8Of(file), file, false);
+                    if (!std::filesystem::is_symlink(file)) // it may lead out of the folder
+                        run.file(genericUtf8Of(file), file, false);
         }
     return run.failed || run.wouldChange ? 1 : 0;
 }
@@ -298,12 +329,11 @@ struct TestCount
         if (run.blocks.empty())
             return;
 
-        std::filesystem::path exe = temporaryExecutable(utf8Of(pathFromUtf8(path).stem()));
+        TemporaryDirectory scratch;
+        std::filesystem::path exe = scratch.executable(utf8Of(pathFromUtf8(path).stem()));
         std::filesystem::path results = exe;
         results += ".results";
         run.resultsPath = utf8Of(results);
-        std::error_code ignored;
-        std::filesystem::remove(results, ignored);
         if (!buildExecutable(generate(project, &run), exe, level))
             return fail(path, "cannot be built");
         std::cout.flush();
@@ -313,9 +343,6 @@ struct TestCount
         std::ifstream in(results, std::ios::binary);
         if (in)
             readAll(in, marks);
-        in.close();
-        std::filesystem::remove(exe, ignored);
-        std::filesystem::remove(results, ignored);
         passed += static_cast<int>(std::count(marks.begin(), marks.end(), 'P'));
         failed += static_cast<int>(std::count(marks.begin(), marks.end(), 'F'));
         // A crash or exit() leaves the test that was running without a result.
@@ -325,7 +352,7 @@ struct TestCount
 
     void fail(const std::string &name, const std::string &message)
     {
-        std::cout << "FAIL " << name << ": " << message << '\n';
+        std::cout << "FAIL " << printable(name) << ": " << message << '\n';
         ++failed;
     }
 };
@@ -482,16 +509,8 @@ static std::vector<std::string> commandLine(int argc, char *argv[])
 }
 #endif
 
-int main(int argc, char *argv[])
+static int drive(const std::vector<std::string> &args)
 {
-#ifdef _WIN32
-    SetConsoleOutputCP(CP_UTF8);
-    std::vector<std::string> args = commandLine();
-    (void)argc;
-    (void)argv;
-#else
-    std::vector<std::string> args = commandLine(argc, argv);
-#endif
     if (args.size() > 1 && args[1] == "format")
         return runFormat(args);
     if (args.size() > 1 && args[1] == "test")
@@ -511,7 +530,7 @@ int main(int argc, char *argv[])
         std::ifstream file(pathFromUtf8(path), std::ios::binary);
         if (!file)
         {
-            std::cerr << "Cannot open " << path << "\n";
+            std::cerr << "Cannot open " << printable(path) << "\n";
             return 1;
         }
         std::string source((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
@@ -548,15 +567,34 @@ int main(int argc, char *argv[])
         return 0;
     }
 
+    TemporaryDirectory scratch;
     std::filesystem::path exe =
-        toFile ? pathFromUtf8(options.output) : temporaryExecutable(utf8Of(pathFromUtf8(path).stem()));
+        toFile ? pathFromUtf8(options.output) : scratch.executable(utf8Of(pathFromUtf8(path).stem()));
     if (!buildExecutable(ir, exe, options.level))
         return 1;
     if (toFile)
         return 0;
 
-    int exitCode = runExecutable(exe, options.programArgs);
-    std::error_code ignored;
-    std::filesystem::remove(exe, ignored);
-    return exitCode;
+    return runExecutable(exe, options.programArgs);
+}
+
+int main(int argc, char *argv[])
+{
+#ifdef _WIN32
+    SetConsoleOutputCP(CP_UTF8);
+    std::vector<std::string> args = commandLine();
+    (void)argc;
+    (void)argv;
+#else
+    std::vector<std::string> args = commandLine(argc, argv);
+#endif
+    try
+    {
+        return drive(args);
+    }
+    catch (const std::exception &error) // the file system refusing a path, a missing temporary directory
+    {
+        std::cerr << "nickel: " << printable(error.what()) << '\n';
+        return 1;
+    }
 }
