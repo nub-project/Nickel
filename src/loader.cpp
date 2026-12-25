@@ -110,16 +110,22 @@ class Loader
             fail(file, at.line, at.col, "'" + specifier + "' is a test file and cannot be imported");
             return false;
         }
-        fs::path path = (fromDir / pathFromUtf8(specifier)).lexically_normal();
-        if (!readFile(path, out.source))
+        try
         {
-            fail(file, at.line, at.col, "cannot open '" + specifier + "'");
-            return false;
+            fs::path path = (fromDir / pathFromUtf8(specifier)).lexically_normal();
+            if (fs::is_regular_file(path) && readFile(path, out.source))
+            {
+                out.id = utf8Of(fs::weakly_canonical(path));
+                out.display = genericUtf8Of(path);
+                out.dir = path.parent_path();
+                return true;
+            }
         }
-        out.id = utf8Of(fs::weakly_canonical(path));
-        out.display = genericUtf8Of(path);
-        out.dir = path.parent_path();
-        return true;
+        catch (const fs::filesystem_error &) // a name the file system cannot hold, such as invalid UTF-8
+        {
+        }
+        fail(file, at.line, at.col, "cannot open '" + specifier + "'");
+        return false;
     }
 
     void loadModule(const std::string &id, const std::string &display, const fs::path &dir, const std::string &source,
