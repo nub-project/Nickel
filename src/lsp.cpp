@@ -245,15 +245,31 @@ class Server
         // Otherwise a file whose import is broken would look fine although it was never checked.
         if (elsewhere && found.items.empty())
         {
-            std::vector<Token> tokens = tokenize(document.text);
-            auto import = std::find_if(tokens.begin(), tokens.end(),
-                                       [](const Token &token) { return token.kind == TokenKind::KwImport; });
-            found.items.push_back(diagnostic(document.text, import == tokens.end() ? 1 : import->line,
-                                             import == tokens.end() ? 1 : import->col,
+            Pos at = importOf(loaded.project, elsewhere->file);
+            found.items.push_back(diagnostic(document.text, at.line, at.col,
                                              "error in " + elsewhere->file + ":" + std::to_string(elsewhere->line) +
                                                  ": " + elsewhere->message));
         }
         return found;
+    }
+
+    // The import of the open file that brings in `file`, or its first import when another file does.
+    static Pos importOf(const Project &project, const std::string &file)
+    {
+        Pos first{1, 1};
+        bool any = false;
+        for (const Module &module : project.modules)
+            if (module.isMain)
+                for (const StmtPtr &item : module.program.items)
+                    if (auto *import = std::get_if<ImportDecl>(&item->node))
+                    {
+                        if (import->module >= 0 && project.modules[import->module].path == file)
+                            return {item->line, item->col};
+                        if (!any)
+                            first = {item->line, item->col};
+                        any = true;
+                    }
+        return first;
     }
 
     static Json diagnostic(const std::string &text, int line, int col, const std::string &message)

@@ -64,6 +64,9 @@ send("{\"jsonrpc\":\"2.0\",\"id\":5,\"method\":\"textDocument/formatting\",\"par
 ask(6 hover ${main} 40 0)
 send("{\"jsonrpc\":\"2.0\",\"id\":7,\"method\":\"textDocument/unknown\",\"params\":{}}")
 send("this is not JSON")
+# The error of an imported file is shown on the import that brings it in, here the second one.
+file(WRITE "${dir}/broken.nl" "export func f( {\n")
+open(${folder}/other.nl "import { sqrt } from \"std/math\";\nimport { f } from \"./broken.nl\";\n")
 send("{\"jsonrpc\":\"2.0\",\"id\":8,\"method\":\"shutdown\"}")
 send("{\"jsonrpc\":\"2.0\",\"method\":\"exit\"}")
 
@@ -101,4 +104,5 @@ expect("${clean}")
 expect("\"newText\":\"int wrong = 1;\\n\"")
 expect("\"id\":6,\"result\":null")
 expect("\"id\":7,\"error\":{\"code\":-32601")
+expect("other.nl\",\"diagnostics\":[{\"range\":{\"start\":{\"line\":1,\"character\":0}")
 expect("\"id\":8,\"result\":null")
