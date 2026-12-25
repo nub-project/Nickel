@@ -1,0 +1,13 @@
+test/parser/this_name.nl:1:16: error: 'this' is reserved
+test/parser/this_name.nl:2:6: error: 'this' is reserved
+test/parser/this_name.nl:3:13: error: 'this' is reserved
+test/parser/this_name.nl:3:22: error: 'this' is reserved
+test/parser/this_name.nl:4:7: error: 'this' is reserved
+test/parser/this_name.nl:4:12: error: 'this' is reserved
+test/parser/this_name.nl:4:12: error: type parameter 'this' has the name of an existing type
+test/parser/this_name.nl:5:16: error: 'this' is reserved
+test/parser/this_name.nl:5:27: error: 'this' is reserved
+test/parser/this_name.nl:6:20: error: 'this' is reserved
+test/parser/this_name.nl:6:29: error: 'this' is reserved
+test/parser/this_name.nl:7:10: error: 'this' is reserved
+test/parser/this_name.nl:8:6: error: 'this' is reserved
