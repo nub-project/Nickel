@@ -11,6 +11,7 @@ A statically typed, compiled language: a C++20 compiler that emits LLVM IR text,
 - Run a program: `build/nickel file.nl` (`build\nickel.exe` on Windows)
 - Development flags: `build/nickel file.nl --dump-tokens` prints the tokens, `--dump-ast` prints the syntax tree, `--plain-diagnostics` prints errors without the source line
 - Documentation site (from v1.0.0 work): `npm --prefix website ci`, then `npm --prefix website run build`
+- Documentation samples: `npm --prefix website run samples` (needs a built compiler; `NICKEL` overrides `build/nickel`)
 
 ## Layout
 - `src/` — the compiler: `lexer`, `parser`, `ast`, `sema`, `codegen`, `loader` (imports), `toolchain` (clang and the C compiler), `main` (command line)
@@ -32,6 +33,7 @@ A statically typed, compiled language: a C++20 compiler that emits LLVM IR text,
 - Every heap allocation in generated code and the runtime goes through `nl_alloc`. Anything the collector must see is reachable from globals, the stack or the pending error. See docs/adr/0001-garbage-collector.md.
 - Language or library (ADR 0004): what Rust, Go, C#, Python and JavaScript build in is built in here too, written in `lib/core/` when it is ordinary code, and not a `std/` module. `std/` is for the operating system, files, time, random numbers and math. User declarations shadow core library names.
 - Tests of Nickel code written in Nickel go in `*.test.nl` files and run with `nickel test`; compiler tests stay golden tests.
+- A Nickel block in the documentation is tagged `nl` (type-checked), `nl run` (also run; the next block is tagged `text` and holds its exact output) or `nl-fragment` (not a whole program, skipped).
 - `extern func` takes and returns only `int`, `float` and `string`.
 - Format C++ with `.clang-format`. Write English everywhere in the repository.
 - The compiler needs `clang` and a C compiler. On Windows `clang` may not be in `PATH`; the driver falls back to `C:\Program Files\LLVM\bin`. AddressSanitizer runs only in the Linux CI job.
