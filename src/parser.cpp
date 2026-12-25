@@ -88,8 +88,9 @@ bool isAssignOp(TokenKind kind)
 
 bool isAssignable(const Expr &expr)
 {
-    return std::holds_alternative<Ident>(expr.node) || std::holds_alternative<Index>(expr.node) ||
-           std::holds_alternative<Member>(expr.node);
+    if (auto *member = std::get_if<Member>(&expr.node))
+        return !member->optional;
+    return std::holds_alternative<Ident>(expr.node) || std::holds_alternative<Index>(expr.node);
 }
 
 bool isTypeToken(TokenKind kind)
