@@ -410,6 +410,20 @@ if(NICKEL_BUILD_FUZZ)
   add_test(NAME fuzz_frontend
     COMMAND fuzz_frontend_tool ${CMAKE_SOURCE_DIR}/test ${CMAKE_BINARY_DIR}/fuzz --count 4000)
   set_tests_properties(fuzz_frontend PROPERTIES TIMEOUT 120)
+
+  add_executable(fuzz_programs_tool tools/fuzz/programs.cpp src/lexer.cpp src/ast.cpp src/parser.cpp src/sema.cpp
+    src/monomorph.cpp src/loader.cpp src/codegen.cpp src/toolchain.cpp)
+  target_include_directories(fuzz_programs_tool PRIVATE src ${CMAKE_BINARY_DIR}/generated)
+  target_compile_options(fuzz_programs_tool PRIVATE -O1 -g)
+  if(NICKEL_HAS_SANITIZERS)
+    target_compile_definitions(fuzz_programs_tool PRIVATE NICKEL_FUZZ_SANITIZERS)
+  endif()
+  if(WIN32)
+    target_link_options(fuzz_programs_tool PRIVATE -static ${NICKEL_STACK})
+  endif()
+  add_test(NAME fuzz_programs
+    COMMAND fuzz_programs_tool ${CMAKE_SOURCE_DIR}/test/run ${CMAKE_BINARY_DIR}/fuzz-programs --count 60)
+  set_tests_properties(fuzz_programs PROPERTIES TIMEOUT 900)
 endif()
 
 set(NICKEL_BENCH_DIR ${CMAKE_BINARY_DIR}/bench-programs)
