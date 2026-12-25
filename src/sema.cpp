@@ -790,6 +790,7 @@ class Analyzer
             if (!type.args.empty())
             {
                 error(at, "'" + type.name + "' is not generic and takes no type arguments");
+                type = Type::Error;
                 return false;
             }
         if (typeParams_.count(type.name))
@@ -807,12 +808,16 @@ class Analyzer
         if (visible == visibleClasses_.end())
         {
             error(at, "unknown type '" + type.name + "'");
+            type = Type::Error;
             return false;
         }
         type.name = visible->second;
         if (auto it = classes_.find(type.name); it != classes_.end() && it->second.isStruct)
             type.kind = TypeKind::Struct;
-        return resolveTypeArgs(type.args, type.name, at);
+        if (resolveTypeArgs(type.args, type.name, at))
+            return true;
+        type = Type::Error;
+        return false;
     }
 
     // Resolves the type arguments written after a class name and checks that their number is the declared one.
