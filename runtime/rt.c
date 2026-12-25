@@ -641,6 +641,12 @@ static void raise_path(const char *action, const char *path)
 static wchar_t *wide_path(const char *path)
 {
     int length = MultiByteToWideChar(CP_UTF8, 0, path, -1, NULL, 0);
+    // 0 means the text is too long for the API, which would leave an empty block to be read as a path.
+    if (!length)
+    {
+        raise("text is too long");
+        return NULL;
+    }
     wchar_t *wide = nl_alloc((size_t)length * sizeof *wide);
     if (!wide)
         return NULL;
