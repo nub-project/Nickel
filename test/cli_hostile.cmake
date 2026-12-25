@@ -37,6 +37,10 @@ if(NOT WIN32)
   endif()
 endif()
 
+file(MAKE_DIRECTORY "${work}/dir.nl")
+nickel(1 dir.nl --check)
+expect("Cannot open dir.nl")
+
 # The loader recurses once per file of a chain.
 foreach(i RANGE 0 599)
   math(EXPR next "${i} + 1")
