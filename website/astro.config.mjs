@@ -3,7 +3,7 @@ import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
 
 export default defineConfig({
-	site: 'https://nikitaberezhnyj.github.io',
+	site: 'https://nub-project.github.io',
 	base: '/Nickel',
 	integrations: [
 		starlight({
