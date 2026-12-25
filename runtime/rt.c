@@ -171,7 +171,7 @@ NO_ASAN __attribute__((noinline)) static void scan_stack(void)
 
 NO_ASAN static void collect(void)
 {
-    if (!stack_base)
+    if (!stack_base || !blocks)
         return;
     sorted_count = 0;
     for (Block *block = blocks; block; block = block->next)
@@ -194,6 +194,7 @@ NO_ASAN static void collect(void)
     }
 
     live_bytes = 0;
+    block_count = 0;
     for (Block **link = &blocks; *link;)
     {
         Block *block = *link;
@@ -201,6 +202,7 @@ NO_ASAN static void collect(void)
         {
             block->mark = 0;
             live_bytes += block->size;
+            ++block_count;
             link = &block->next;
         }
         else
@@ -209,9 +211,6 @@ NO_ASAN static void collect(void)
             free(block);
         }
     }
-    block_count = 0;
-    for (Block *block = blocks; block; block = block->next)
-        ++block_count;
     allocated_since_gc = 0;
     threshold = live_bytes > MIN_THRESHOLD ? live_bytes : MIN_THRESHOLD;
 }
