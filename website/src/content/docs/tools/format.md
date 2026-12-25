@@ -1,39 +1,43 @@
 ---
 title: nickel format
-description: The source formatter.
+description: Format source files and configure the style with .editorconfig.
 sidebar:
-  order: 1
+  order: 2
 ---
 
-`nickel format <file-or-folder>...` rewrites `.nl` files in place; folders are searched recursively. Only the white space between tokens changes, so the meaning stays the same and comments are kept. A file that does not parse is reported and left alone.
+`nickel format` rewrites files into one consistent layout.
 
-| Option | Behaviour |
-| --- | --- |
-| `--check` | Rewrite nothing and list the files that would change. |
-| `--stdout` | Print the formatted version of one file. |
-| `-` | In place of a path: format standard input to standard output. |
+```sh
+nickel format .                  # every .nl file under this folder
+nickel format --check src        # list files that need formatting, change nothing
+nickel format --stdout app.nl    # print the result
+nickel format -                  # from standard input to standard output
+```
 
-The exit code is 1 when `--check` lists a file or a file fails, and 2 for a usage error.
+It only changes the white space between tokens, so it cannot change what a program does, and comments stay. A file with a syntax error is reported and left untouched.
 
-## .editorconfig
+`--check` exits with 1 when something needs formatting, which makes it a one-line CI step. Editors can use `-` as a format-on-save command.
 
-Options come from the `.editorconfig` files going up from each file (for standard input, from the current folder) until one with `root = true`. The nearer file wins. The sections read are `[*]`, `[**]`, `[*.nl]` and `[*.{nl,txt}]`.
+## Choosing a style
 
-| Key | Default | Other values |
-| --- | --- | --- |
-| `indent_style` | `space` | `tab` |
-| `indent_size` | `4` | a number, or `tab` to use `tab_width` |
-| `tab_width` | not set | a number; used with `indent_style = tab` or `indent_size = tab` |
-| `max_line_length` | `120` | a number, `off` |
-| `end_of_line` | `lf` | `crlf` |
-| `insert_final_newline` | `true` | `false` |
-| `trim_trailing_whitespace` | `true` | `false` |
-| `nickel_brace_style` | `same_line` | `next_line` |
+The formatter reads `.editorconfig` files, from the folder of each file upwards until one says `root = true`. Nearer files win. It reads the sections `[*]`, `[**]`, `[*.nl]` and `[*.{nl,txt}]`.
 
 ```ini
 root = true
 
 [*.nl]
 indent_size = 2
+max_line_length = 100
 nickel_brace_style = next_line
 ```
+
+| Key | Default | Other values |
+| --- | --- | --- |
+| `indent_style` | `space` | `tab` |
+| `indent_size` | `4` | a number, or `tab` to use `tab_width` |
+| `tab_width` | not set | a number, used with `indent_style = tab` or `indent_size = tab` |
+| `max_line_length` | `120` | a number, or `off` |
+| `end_of_line` | `lf` | `crlf` |
+| `insert_final_newline` | `true` | `false` |
+| `trim_trailing_whitespace` | `true` | `false` |
+| `nickel_brace_style` | `same_line` | `next_line` |
