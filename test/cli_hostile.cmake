@@ -67,6 +67,12 @@ expect("cannot open './?2J.nl'")
 nickel(2 format "${escape}[2J")
 expect("no such file or folder ?[2J")
 
+# Every error quotes its line, so their number is limited.
+string(REPEAT "@" 3000 bad)
+file(WRITE "${work}/bad.nl" "${bad}\n")
+nickel(1 bad.nl --check)
+expect("... and 2900 more errors")
+
 # A link in a folder must not make format rewrite a file outside it.
 if(NOT WIN32)
   file(MAKE_DIRECTORY "${work}/folder")

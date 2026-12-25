@@ -77,8 +77,16 @@ static void printExcerpt(const std::string &source, int line, int col)
 // A null sources keeps each diagnostic on one line.
 static int report(const std::string &file, const std::vector<Diagnostic> &errors, const Sources *sources)
 {
-    for (const Diagnostic &d : errors)
+    // Each excerpt repeats its line, so one long line of bad characters would print gigabytes.
+    constexpr size_t shownErrors = 100;
+    for (size_t i = 0; i < errors.size(); ++i)
     {
+        if (i == shownErrors)
+        {
+            std::cerr << "... and " << errors.size() - shownErrors << " more errors\n";
+            break;
+        }
+        const Diagnostic &d = errors[i];
         if (d.line == 0)
         {
             std::cerr << printable(d.message) << '\n';
