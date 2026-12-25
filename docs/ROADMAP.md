@@ -14,8 +14,8 @@ Details of each release are in [SPEC.md](SPEC.md), the task list in [TODO.md](TO
 - **v0.10.0**: function types, lambdas, closures, `map` / `filter` / `reduce` / `forEach` / `sortBy`.
 - **v0.11.0**: Unicode escapes, string helpers, character methods, `std/io`, `std/os`, `std/time`, `std/random`.
 - **v0.12.0**: source excerpts in diagnostics, `nickel format` with `.editorconfig`, `nickel test` with `test` blocks and assertions.
+- **v1.0.0**: optimization levels and benchmarks, fuzzing, catchable out of memory, a security review, the frozen specification, the documentation site and the compatibility promise.
 
 ## Planned
 
-- **v1.0.0**: optimization levels and benchmarks, fuzzing, catchable out of memory, a security review, the frozen specification, the documentation site and the compatibility promise.
 - **v1.1.0 or later**: a language server (diagnostics, go to definition, hover) and checks in the VS Code extension.

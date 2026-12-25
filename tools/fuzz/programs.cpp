@@ -200,6 +200,9 @@ int main(int argc, char *argv[])
     // A crashing program must end at once instead of waiting for someone to close a dialog.
     SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
 #endif
+    // A mutated program may allocate without end; it has to get `out of memory` before MemoryLimit stops the process,
+    // which leaves room for AddressSanitizer's own overhead.
+    setEnvironment("NL_HEAP_LIMIT", "134217728");
     // Without sanitizers the flags still make undefined behaviour in the runtime stop the program.
 #ifdef NICKEL_FUZZ_SANITIZERS
     setEnvironment("NL_CFLAGS", "-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -g");

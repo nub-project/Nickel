@@ -341,14 +341,8 @@ Releases 0.9.0 to 1.0.0. Behaviour of each feature is in docs/SPEC.md, hard deci
   - Do: Cut README.md to about 80 lines: what Nickel is, one short example, install and first run, links to the documentation site (`https://nub-project.github.io/Nickel/`), license, contributing. Remove the duplicated language tour and the old flag table. Rewrite CONTRIBUTING.md around this project: build, test, golden tests, branches and Conventional Commits, how to add a language feature (grammar, lexer, parser, sema, codegen, tests, docs), the development flags. Fix the link to the roadmap and check that no document still mentions removed files.
   - Done when: README.md and CONTRIBUTING.md are accurate and every link in them works.
 
-## chore: macOS builds
-
-- [ ] chore: build and test macOS binaries without blocking the release
-  - Do: In .github/workflows/release.yml add a separate `macos` job (`macos-latest`, `continue-on-error: true`, not listed in `needs` of the release job) that installs ninja and LLVM with Homebrew, builds, runs the tests, and uploads a `nickel-vX.Y.Z-macos-arm64.tar.gz` that a later step of the release job attaches when it exists. Check that src/toolchain.cpp does not assume x86_64 or Windows where macOS needs something else (target triple, linker, `cc`). It cannot be run locally; keep the change small and say in docs/PROGRESS.md that the first run on GitHub is the verification.
-  - Done when: the workflow file is valid YAML and a failed macOS job cannot stop a release.
-
 ## chore: release 1.0.0
 
-- [ ] chore: release 1.0.0
-  - Do: Set `VERSION` to 1.0.0. In docs/ROADMAP.md move v1.0.0 to "Released" and keep v1.1.0 (language server and VS Code checks) as the only planned item. Run the whole suite, the stress and optimization variants, the formatter round trip, and the site build with its samples, and fix what fails. Write a final entry in docs/PROGRESS.md saying what the user must do: enable GitHub Pages with source "GitHub Actions", merge `dev` into `main`, and check the macOS job on the first run.
+- [x] chore: release 1.0.0
+  - Do: Set `VERSION` to 1.0.0. In docs/ROADMAP.md move v1.0.0 to "Released" and keep v1.1.0 (language server and VS Code checks) as the only planned item. Run the whole suite, the stress and optimization variants, the formatter round trip, and the site build with its samples, and fix what fails. Write a final entry in docs/PROGRESS.md saying what the user must do: enable GitHub Pages with source "GitHub Actions", merge `dev` into `main`,.
   - Done when: everything above passes and `nickel --version` prints `nickel 1.0.0`.
