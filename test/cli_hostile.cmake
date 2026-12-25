@@ -56,6 +56,17 @@ if(out MATCHES "${escape}")
   message(FATAL_ERROR "a control character reached the output")
 endif()
 
+# The same for the two-byte controls, and for a name that only reaches a usage error.
+string(ASCII 194 155 csi)
+file(WRITE "${work}/csi.nl" "'' // ${csi}2J\n")
+nickel(1 csi.nl --check)
+expect("// ?2J")
+file(WRITE "${work}/csi.nl" "import { a } from \"./${csi}2J.nl\";\n")
+nickel(1 csi.nl --check)
+expect("cannot open './?2J.nl'")
+nickel(2 format "${escape}[2J")
+expect("no such file or folder ?[2J")
+
 # A link in a folder must not make format rewrite a file outside it.
 if(NOT WIN32)
   file(MAKE_DIRECTORY "${work}/folder")
@@ -67,4 +78,10 @@ if(NOT WIN32)
   if(NOT outside STREQUAL "print( 1 );\n")
     message(FATAL_ERROR "format rewrote a file through a link: ${outside}")
   endif()
+
+  # A file name is as untrusted as the file.
+  file(MAKE_DIRECTORY "${work}/names")
+  file(WRITE "${work}/names/${escape}[2J.nl" "print( 1 );\n")
+  nickel(1 format --check names)
+  expect("names/?[2J.nl")
 endif()

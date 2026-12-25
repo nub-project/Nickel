@@ -26,12 +26,22 @@
 using Sources = std::unordered_map<std::string, std::string>;
 
 // Control characters in a file or its name must not reach the terminal as commands. One for one, so the caret stays.
-static std::string printable(std::string text)
+static std::string printable(const std::string &text)
 {
-    for (char &c : text)
-        if ((static_cast<unsigned char>(c) < 32 && c != '\t') || c == 127)
-            c = '?';
-    return text;
+    std::string result;
+    for (size_t i = 0; i < text.size(); ++i)
+    {
+        unsigned char c = text[i];
+        // U+0080 to U+009F, which some terminals obey too.
+        if (c == 0xC2 && i + 1 < text.size() && (static_cast<unsigned char>(text[i + 1]) & 0xE0) == 0x80)
+        {
+            result += '?';
+            ++i;
+        }
+        else
+            result += (c < 32 && c != '\t') || c == 127 ? '?' : text[i];
+    }
+    return result;
 }
 
 // The source line and a caret under the column, which the lexer counts in characters.
@@ -111,7 +121,7 @@ static const char *helpText = "Usage: nickel <file.nl> [option]\n"
 
 static int usageError(const std::string &reason)
 {
-    std::cerr << "nickel: " << reason << "; try nickel --help\n";
+    std::cerr << "nickel: " << printable(reason) << "; try nickel --help\n";
     return 2;
 }
 
@@ -146,7 +156,7 @@ struct FormatRun
             in.open(path, std::ios::binary);
         if ((!standardInput && !in) || !readAll(standardInput ? std::cin : in, source))
         {
-            std::cerr << "Cannot open " << name << "\n";
+            std::cerr << "Cannot open " << printable(name) << "\n";
             failed = true;
             return;
         }
@@ -169,7 +179,7 @@ struct FormatRun
         {
             if (result != source)
             {
-                std::cout << name << '\n';
+                std::cout << printable(name) << '\n';
                 wouldChange = true;
             }
         }
@@ -182,7 +192,7 @@ struct FormatRun
             out.close();
             if (!out)
             {
-                std::cerr << "Cannot write " << name << "\n";
+                std::cerr << "Cannot write " << printable(name) << "\n";
                 failed = true;
             }
         }
@@ -334,7 +344,7 @@ struct TestCount
 
     void fail(const std::string &name, const std::string &message)
     {
-        std::cout << "FAIL " << name << ": " << message << '\n';
+        std::cout << "FAIL " << printable(name) << ": " << message << '\n';
         ++failed;
     }
 };
@@ -512,7 +522,7 @@ static int drive(const std::vector<std::string> &args)
         std::ifstream file(pathFromUtf8(path), std::ios::binary);
         if (!file)
         {
-            std::cerr << "Cannot open " << path << "\n";
+            std::cerr << "Cannot open " << printable(path) << "\n";
             return 1;
         }
         std::string source((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
@@ -576,7 +586,7 @@ int main(int argc, char *argv[])
     }
     catch (const std::exception &error) // the file system refusing a path, a missing temporary directory
     {
-        std::cerr << "nickel: " << error.what() << '\n';
+        std::cerr << "nickel: " << printable(error.what()) << '\n';
         return 1;
     }
 }
