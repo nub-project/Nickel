@@ -20,6 +20,13 @@ tar -xzf nickel-vX.Y.Z-linux-x64.tar.gz
 sudo cp nickel-vX.Y.Z-linux-x64/nickel /usr/local/bin/
 ```
 
+The same page has builds for ARM (`linux-arm64`), and packages for Debian and Fedora based systems that install the dependencies for you:
+
+```sh
+sudo apt-get install ./nickel-vX.Y.Z-linux-x64.deb
+sudo dnf install ./nickel-vX.Y.Z-linux-x64.rpm
+```
+
 ## Windows
 
 1. Install [LLVM](https://releases.llvm.org/) for `clang`.
