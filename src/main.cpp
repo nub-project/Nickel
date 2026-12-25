@@ -182,7 +182,7 @@ struct FormatRun
             return;
         }
 
-        std::string result = format(source, editorConfigOptions(path));
+        std::string result = ::format(source, editorConfigOptions(path));
         if (check)
         {
             if (result != source)
