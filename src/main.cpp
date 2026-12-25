@@ -25,6 +25,15 @@
 
 using Sources = std::unordered_map<std::string, std::string>;
 
+// Control characters in a file or its name must not reach the terminal as commands. One for one, so the caret stays.
+static std::string printable(std::string text)
+{
+    for (char &c : text)
+        if ((static_cast<unsigned char>(c) < 32 && c != '\t') || c == 127)
+            c = '?';
+    return text;
+}
+
 // The source line and a caret under the column, which the lexer counts in characters.
 static void printExcerpt(const std::string &source, int line, int col)
 {
@@ -52,7 +61,7 @@ static void printExcerpt(const std::string &source, int line, int col)
     }
     if (column < col)
         padding.append(col - column, ' ');
-    std::cerr << shown << '\n' << padding << "^\n";
+    std::cerr << printable(shown) << '\n' << padding << "^\n";
 }
 
 // A null sources keeps each diagnostic on one line.
@@ -62,11 +71,11 @@ static int report(const std::string &file, const std::vector<Diagnostic> &errors
     {
         if (d.line == 0)
         {
-            std::cerr << d.message << '\n';
+            std::cerr << printable(d.message) << '\n';
             continue;
         }
         const std::string &name = d.file.empty() ? file : d.file;
-        std::cerr << name << ':' << d.line << ':' << d.col << ": error: " << d.message << '\n';
+        std::cerr << printable(name) << ':' << d.line << ':' << d.col << ": error: " << printable(d.message) << '\n';
         if (!sources)
             continue;
         auto source = sources->find(name);

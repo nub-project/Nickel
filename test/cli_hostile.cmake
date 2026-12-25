@@ -45,3 +45,13 @@ endforeach()
 file(WRITE "${work}/m600.nl" "export func f() { }\n")
 nickel(1 m0.nl --check)
 expect("imports are nested too deeply")
+
+# Control characters would let a file rewrite the terminal that shows its errors.
+string(ASCII 27 escape)
+file(WRITE "${work}/escape.nl" "import { a } from \"./${escape}[2J.nl\"; // ${escape}]0;title\n")
+nickel(1 escape.nl --check)
+expect("cannot open './?[2J.nl'")
+expect("// ?]0;title")
+if(out MATCHES "${escape}")
+  message(FATAL_ERROR "a control character reached the output")
+endif()
