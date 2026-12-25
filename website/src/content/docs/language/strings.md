@@ -1,52 +1,94 @@
 ---
-title: Strings and text
-description: UTF-8 strings, characters, templates and escapes.
+title: Strings and characters
+description: UTF-8 text, templates, escapes and the common string tasks.
 sidebar:
-  order: 6
+  order: 5
 ---
 
-A string is a sequence of Unicode characters stored as UTF-8. It is always valid: input that is not is repaired with U+FFFD.
+Strings hold Unicode text. Lengths and positions count characters, so Cyrillic or emoji behave like Latin letters.
 
-`len()`, `s[i]`, `substring` and `indexOf` count characters; `byteLen()` counts bytes.
-
-```nl
+```nl run
 string greeting = "Привіт";
-print(greeting.len());
-print(greeting.byteLen());
-char first = greeting[0];
-print(first);
+
+print(greeting.len(), " characters, ", greeting.byteLen(), " bytes");
+print(greeting[0]);
 print(substring(greeting, 0, 3));
 ```
 
-This prints 6, 12, `П` and `При`. `s[i]` is read-only and reading it walks the text from the start.
-
-`+` joins two strings and `+=` appends. `== != < > <= >=` compare by code point.
-
-## Templates
-
-A template is written in backquotes, may span lines, and converts each `${expression}` to text.
-
-```nl
-int count = 3;
-print(`count = ${count}, next = ${count + 1}`);
+```text
+6 characters, 12 bytes
+П
+При
 ```
 
-## Escapes
+`greeting[0]` is a `char`. Characters can be read by index but not changed: build a new string instead. Indexing walks the text from the start, so to visit every character of a long string, split it once with `split(s, "")`.
+
+## Building text
+
+A template is written in backquotes. Each `${expression}` is converted to text, and the template may span lines.
+
+```nl run
+int items = 3;
+float price = 2.5;
+print(`${items} items, ${items * price} total`);
+```
+
+```text
+3 items, 7.5 total
+```
+
+`+` and `+=` join strings. Both sides must be strings, so put numbers in a template or pass them through `toString`.
+
+## Common tasks
+
+The helpers are functions: `trim(s)`, not `s.trim()`.
+
+```nl run
+string line = "  Ann;Bob;Cid  ";
+
+string[] names = split(trim(line), ";");
+print(names);
+print(join(names, " and "));
+print(contains(line, "Bob"), " ", indexOf(line, "Bob"));
+print(replace("2024-01-05", "-", "."));
+print(toUpper("привіт"), " ", toLower("ΣΑΣ"));
+```
+
+```text
+["Ann", "Bob", "Cid"]
+Ann and Bob and Cid
+true 6
+2024.01.05
+ПРИВІТ σασ
+```
+
+The full list is in [string functions](/Nickel/standard-library/strings/).
+
+Strings compare with `== != < > <= >=`, ordered by code point. That is not dictionary order for every language.
+
+## Characters and escapes
+
+A `char` is written in single quotes. Its methods answer questions about it:
+
+```nl run
+int digits = 0;
+for (var c in split("a1b22", "")) {
+    if (c[0].isDigit()) { digits++; }
+}
+print(digits);
+```
+
+```text
+3
+```
 
 | Escape | Meaning |
 | --- | --- |
 | `\n` `\t` `\r` | line feed, tab, carriage return |
-| `\\` `\"` `\'` | the character itself |
-| `\0` | the zero character (only in a `char`) |
+| `\\` | a backslash |
+| `\"` `\'` | quotes, in `"..."` and `'...'` |
+| `` \` `` `\$` | backquote and dollar, in templates only |
+| `\0` | the zero character, in a `char` only |
 | `\u{X}` | the character with code point X, 1 to 6 hex digits |
 
-In a template, `` \` `` and `\$` are escapes too.
-
-```nl
-char smile = '\u{1F600}';
-print("line one\nline two ", smile);
-```
-
-## Helpers
-
-`trim`, `split`, `join`, `replace`, `contains` and others are [built-in functions](/Nickel/standard-library/strings/): write `trim(s)`, not `s.trim()`.
+Text coming from outside (input, files, C functions) is always valid UTF-8: bytes that are not are replaced with U+FFFD.

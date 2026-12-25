@@ -1,40 +1,93 @@
 ---
-title: Values and types
-description: The basic types and their literals.
+title: Values, variables and types
+description: The basic types, var and const, conversions and scopes.
 sidebar:
   order: 1
 ---
 
-| Type | Values | Zero value |
-| --- | --- | --- |
-| `int` | 64-bit signed integers | `0` |
-| `float` | 64-bit floating point | `0.0` |
-| `bool` | `true`, `false` | `false` |
-| `string` | Unicode text | `""` |
-| `char` | one Unicode code point | `'\0'` |
+Every variable has one type, fixed when it is declared. You write the type, or let `var` take it from the value.
 
-A variable declared without a value holds the zero value of its type.
-
-```nl
-int count = 42;
-int mask = 0xFF;
-int bits = 0b1010;
-float ratio = 1.5;
-bool done = false;
-char letter = 'ї';
+```nl run
+int users = 42;
+float ratio = 0.75;
+bool ready = true;
+char grade = 'A';
 string city = "Київ";
-print(count, " ", mask, " ", bits, " ", ratio, " ", done, " ", letter, " ", city);
+var label = "users in " + city;     // a string
+
+print(label, ": ", users, " ", ratio, " ", ready, " ", grade);
 ```
 
-A decimal literal must fit in `int`. A hexadecimal or binary literal is a 64-bit pattern, so `0xFFFFFFFFFFFFFFFF` is `-1`. A `float` literal has digits on both sides of the point and no exponent.
+```text
+users in Київ: 42 0.75 true A
+```
 
-An `int` can be used where a `float` is expected. To read a number from text, use `toInt` or `toFloat`; both throw when the text is not a number.
+| Type | Holds | Without a value |
+| --- | --- | --- |
+| `int` | a 64-bit signed integer | `0` |
+| `float` | a 64-bit floating point number | `0.0` |
+| `bool` | `true` or `false` | `false` |
+| `char` | one Unicode code point | `'\0'` |
+| `string` | [text](/Nickel/language/strings/) | `""` |
 
-```nl
-float total = 3;
-int parsed = toInt("120");
+A variable declared without a value holds the value in the last column, so `int total;` is 0. `var` always needs a value, and it cannot be `null` or `[]`, because neither says what the type is.
+
+## Writing numbers
+
+Integers can be decimal, hexadecimal (`0xFF`) or binary (`0b1010`). A decimal literal has to fit in `int`; the other two are bit patterns, so `0xFFFFFFFFFFFFFFFF` is `-1`. A float needs digits on both sides of the point (`1.5`, not `.5`) and has no exponent form.
+
+## Converting
+
+An `int` is accepted wherever a `float` is expected. Everything else is explicit.
+
+```nl run
+float total = 3;                    // int to float
+int age = toInt("120");             // text to number
 float price = toFloat("9.5");
-print(total + price, " ", parsed);
+string text = toString(age) + "!";  // value to text
+
+print(total / 2, " ", price + age, " ", text);
+print(7 / 2, " ", 7 / 2.0);
 ```
 
-Other types are [arrays and lists](/Nickel/language/arrays-and-lists/), [classes](/Nickel/language/classes/), [structs](/Nickel/language/structs/), [interfaces](/Nickel/language/interfaces/), [enums](/Nickel/language/enums/), [function types](/Nickel/language/function-values/) and [nullable types](/Nickel/language/nullable-types/).
+```text
+1.5 129.5 120!
+3 3.5
+```
+
+The last line shows the rule that surprises people: dividing two integers gives an integer. Make one side a float to keep the fraction. There is no conversion from `float` to `int`.
+
+`toInt` and `toFloat` throw when the text is not a number, with a [catchable error](/Nickel/language/errors/).
+
+## Constants
+
+`const` fixes what a name refers to. It does not freeze the value behind it: a constant list can still grow.
+
+```nl run
+const var names = ["Ann"];
+names.push("Bob");
+print(names);
+```
+
+```text
+["Ann", "Bob"]
+```
+
+Writing `names = [];` here is a compile error: `cannot assign to the constant 'names'`.
+
+## Scopes
+
+A name lives from its declaration to the closing brace around it. A name declared outside every function is visible in the whole file, though a variable can only be used after its declaration.
+
+Nickel has no shadowing. While a name is visible you cannot declare it again, not in an inner block and not as a parameter:
+
+```text
+int x = 1;
+func f(int x) { }    // error: 'x' is already declared
+```
+
+This also applies to some built-in functions: `print`, `len`, `push`, `pop`, `input`, `toString`, `substring`, `indexOf` and the others listed in the [grammar](/Nickel/reference/grammar/) cannot be used as your own names.
+
+## Other types
+
+Built on these are [arrays and lists](/Nickel/language/arrays-and-lists/), [classes](/Nickel/language/classes/), [structs](/Nickel/language/structs/), [enums](/Nickel/language/enums/), [function types](/Nickel/language/functions/) and [nullable types](/Nickel/language/nullable-types/).

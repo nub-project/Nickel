@@ -1,39 +1,104 @@
 ---
-title: Functions
-description: Declaring and calling functions.
+title: Functions, lambdas and closures
+description: Declaring functions, passing them around and capturing variables.
 sidebar:
-  order: 5
+  order: 4
 ---
 
-The result type follows `->`. A function without it (or with `-> void`) returns nothing.
+A function declares the type of every parameter, and the result after `->`. Leave the arrow out when it returns nothing.
 
-```nl
-func add(int a, int b) -> int {
-    return a + b;
+```nl run
+func rectangle(int width, int height) -> int {
+    return width * height;
 }
 
-func greet(string name) {
-    print("Hi, ", name);
+func report(string label, int value) {
+    print(label, " = ", value);
 }
 
-greet("Ann");
-print(add(2, 3));
+report("area", rectangle(3, 4));
 ```
 
-Functions may be called before they are declared, and can be recursive. Runaway recursion throws the catchable error `stack overflow`.
-
-```nl
-func forever(int n) -> int {
-    return forever(n + 1) + 1;
-}
-
-try {
-    print(forever(0));
-} catch (string e) {
-    print(e);
-}
+```text
+area = 12
 ```
 
-A function reads the top-level variables of its file. Reading one before its declaration has run throws a catchable error.
+The order of declarations does not matter: a function can be called above its definition, and two functions can call each other. A function can read the top-level variables of its file. Recursion that never ends throws `stack overflow`, which can be caught.
 
-See also [generics](/Nickel/language/generics/) and [function types and lambdas](/Nickel/language/function-values/).
+Functions have no default parameter values and no overloading by name; only [constructors](/Nickel/language/classes/) can be declared several times.
+
+## Functions as values
+
+The type of a function is written `func(int, int) -> int`. The name of your own top-level function is a value of that type, so you can pass it on.
+
+```nl run
+func double(int x) -> int { return x * 2; }
+
+func twice(func(int) -> int f, int value) -> int {
+    return f(f(value));
+}
+
+print(twice(double, 5));
+```
+
+```text
+20
+```
+
+Built-in functions, generic functions and methods are not values. Wrap one in a lambda when you need to pass it.
+
+## Lambdas
+
+A lambda is a function written in place. `(x) => expression` returns the expression; `(x) => { ... }` is a block with its own `return`.
+
+```nl run
+int[] prices = [30, 5, 18];
+
+var cheap = prices.filter((p) => p < 20);
+var labels = prices.map((p) => `${p} UAH`);
+prices.sortBy((a, b) => a - b);
+
+print(cheap);
+print(labels);
+print(prices);
+```
+
+```text
+[5, 18]
+["30 UAH", "5 UAH", "18 UAH"]
+[5, 18, 30]
+```
+
+You can leave out the parameter types when the place expects a particular function type, as `filter` does. With `var` there is nothing to take them from, so write them: `var square = (int n) => n * n;`.
+
+## Closures
+
+A lambda keeps access to the variables around it. It shares them with the surrounding code instead of copying them, even after that code has returned.
+
+```nl run
+func makeCounter() -> func() -> int {
+    int count = 0;
+    return () => {
+        count++;
+        return count;
+    };
+}
+
+func() -> int next = makeCounter();
+next();
+print(next());
+
+int limit = 10;
+var below = (int x) => x < limit;
+limit = 3;
+print(below(5));
+```
+
+```text
+2
+false
+```
+
+In a `for`-`in` loop each pass has its own loop variable. A C-style `for` has one variable for the whole loop, which every lambda made inside it shares.
+
+Two limits: a lambda cannot use `this` of a struct, and a captured variable that the lambda assigns is not [narrowed](/Nickel/language/nullable-types/) from `T?`.

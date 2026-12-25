@@ -1,47 +1,87 @@
 ---
 title: Arrays and lists
-description: Fixed-length arrays and growable lists.
+description: Lists that grow, arrays of fixed length, and how they are shared.
 sidebar:
-  order: 7
+  order: 6
 ---
 
-`int[3]` is an array with a fixed length that is part of the type. `int[]` is a list that grows with `push` and shrinks with `pop`.
+Use a list, `int[]`, unless the number of elements is part of the problem, such as the 7 days of a week. Then use an array, `int[7]`, whose length is part of the type and never changes.
 
-```nl
-int[3] scores = [90, 75, 60];
-string[] names = ["Ann", "Bob"];
-names.push("Cid");
-names.pop();
-scores[1] += 5;
+```nl run
+string[] tasks = ["write", "test"];
+tasks.push("ship");
+tasks[0] = "design";
+print(tasks, " ", tasks.len());
 
-for (int i = 0; i < scores.len(); i++) {
-    print(scores[i]);
+tasks.pop();
+print(tasks);
+
+int[7] rainfall;              // seven zeros
+rainfall[2] = 5;
+print(rainfall);
+```
+
+```text
+["design", "test", "ship"] 3
+["design", "test"]
+[0, 0, 5, 0, 0, 0, 0]
+```
+
+The type of `[1, 2]` comes from where it is used. With `var` or no declared type it is a list.
+
+## Lists are shared
+
+A list is a reference. Assigning it or passing it to a function hands over the same list, and changes are visible to everyone who holds it.
+
+```nl run
+func addGuest(string[] guests) {
+    guests.push("Zoe");
 }
-print(names, " ", scores);
+
+string[] party = ["Ann"];
+addGuest(party);
+print(party);
 ```
 
-Without a declared type, `[ ... ]` is a list of the first element's type.
-
-Arrays and lists are references: assigning one or passing it to a function shares the same data. `==` does not compare them.
-
-```nl
-int[] a = [1];
-int[] b = a;
-b.push(2);
-print(a);
+```text
+["Ann", "Zoe"]
 ```
 
-The leftmost bracket is the outermost: `int[2][]` is an array of two lists.
+To get an independent copy, make a new list: `var copy = party.map((g) => g);`. `==` does not compare the contents of lists.
 
-An index out of range and `pop` on an empty list are runtime errors that can be [caught](/Nickel/language/errors/).
+## Nested lists
 
-```nl
-int[] xs = [1, 2];
+Read brackets from left to right, outermost first: `int[2][]` is an array of two lists.
+
+```nl run
+int[][] triangle = [];
+for (int size = 1; size <= 3; size++) {
+    int[] row = [];
+    for (int i = 0; i < size; i++) { row.push(size); }
+    triangle.push(row);
+}
+print(triangle);
+```
+
+```text
+[[1], [2, 2], [3, 3, 3]]
+```
+
+## Out of range
+
+Reading or writing past the end stops the program unless you catch it. So does `pop` on an empty list.
+
+```nl run
+int[] xs = [1];
 try {
     print(xs[5]);
-} catch (string e) {
-    print(e);
+} catch (string problem) {
+    print(problem);
 }
 ```
 
-Lists have [methods](/Nickel/standard-library/lists/) such as `sort`, `contains`, `map` and `filter`.
+```text
+index 5 out of range for length 1
+```
+
+For searching, sorting, mapping and filtering, see [collections](/Nickel/standard-library/collections/).

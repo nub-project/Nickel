@@ -1,15 +1,15 @@
 ---
 title: Control flow
-description: if, while, for, for-in and switch.
+description: if, loops, switch statements and switch expressions.
 sidebar:
-  order: 4
+  order: 3
 ---
 
-Braces are required around every body.
+Conditions go in parentheses, bodies go in braces, and a condition must be a `bool`. `if (count)` does not compile; write `if (count != 0)`.
 
-## if
+## if, elif, else
 
-```nl
+```nl run
 int score = 72;
 if (score >= 90) {
     print("great");
@@ -20,50 +20,83 @@ if (score >= 90) {
 }
 ```
 
+```text
+passed
+```
+
 ## Loops
 
-```nl
-int i = 0;
-while (i < 3) {
-    i++;
-}
+Use `for`-`in` to visit every element of a list, a C-style `for` when you need the index, and `while` when the end is not known in advance.
 
-for (int j = 0; j < 10; j++) {
-    if (j == 2) { continue; }
-    if (j == 5) { break; }
-    print(j);
-}
-
+```nl run
 for (var name in ["Ann", "Bob"]) {
     print(name);
 }
+
+for (int i = 0; i < 10; i++) {
+    if (i == 1) { continue; }   // skip this one
+    if (i == 3) { break; }      // stop the loop
+    print(i);
+}
+
+int n = 40;
+while (n % 2 == 0) {
+    n /= 2;
+}
+print(n);
+```
+
+```text
+Ann
+Bob
+0
+2
+5
 ```
 
 ## switch
 
-`switch` compares one value with the values of each `case` from the top and runs the first equal one. Only that block runs: there is no fall-through. It works on `int`, `char`, `string`, `bool` and enums, and `default` comes last.
+A `switch` compares one value against each `case` in order and runs the block of the first that is equal. It never falls through, so there is no `break` to forget. One case can list several values.
 
-```nl
-string command = "stop";
-switch (command) {
-    case "go", "start": { print("moving"); }
-    case "stop": { print("stopped"); }
-    default: { print("unknown"); }
+```nl run
+func react(string command) {
+    switch (command) {
+        case "go", "start": { print("moving"); }
+        case "stop": { print("stopped"); }
+        default: { print("what is ", command, "?"); }
+    }
 }
+
+react("start");
+react("jump");
 ```
 
-A `switch` on an [enum](/Nickel/language/enums/) without `default` must name every value.
+```text
+moving
+what is jump?
+```
+
+It works on `int`, `char`, `string`, `bool` and [enums](/Nickel/language/enums/). `default` comes last.
 
 ## switch expressions
 
-As an expression, each arm is one expression and arms are separated by commas. It must be complete: with `default`, or with every value of an enum.
+When the goal is to pick a value, write `switch` as an expression. Each arm is a single expression, and the arms are separated by commas.
 
-```nl
-int sides = 4;
-var shape = switch (sides) {
-    case 3: "triangle",
-    case 4: "square",
-    default: "polygon"
-};
-print(shape);
+```nl run
+for (int sides = 3; sides <= 5; sides++) {
+    var shape = switch (sides) {
+        case 3: "triangle",
+        case 4: "square",
+        default: "polygon"
+    };
+    print(sides, ": ", shape);
+}
 ```
+
+```text
+3: triangle
+4: square
+5: polygon
+```
+
+An expression must always produce a value, so it needs `default` unless it names every value of an enum. All arms must have the same type.

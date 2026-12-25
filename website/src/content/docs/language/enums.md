@@ -1,26 +1,63 @@
 ---
 title: Enums
-description: A type with a fixed list of names.
+description: A fixed set of choices, checked by the compiler.
 sidebar:
-  order: 14
+  order: 10
 ---
 
-```nl
-enum Light { Red, Yellow, Green }
+Use an enum when a value is one of a few known choices. A misspelled string compiles and fails quietly; a misspelled enum value does not compile.
 
-func advice(Light light) -> string {
-    return switch (light) {
-        case Light.Red: "stop",
-        case Light.Yellow: "slow down",
-        case Light.Green: "go"
+```nl run
+enum Status { Draft, Review, Published }
+
+Status status = Status.Draft;
+print(status);
+print(status == Status.Published);
+```
+
+```text
+Draft
+false
+```
+
+## The compiler checks your switches
+
+A `switch` over an enum without `default` must handle every value:
+
+```nl run
+enum Status { Draft, Review, Published }
+
+func nextStep(Status status) -> string {
+    return switch (status) {
+        case Status.Draft: "write",
+        case Status.Review: "wait",
+        case Status.Published: "share"
     };
 }
 
-for (var light in [Light.Red, Light.Green]) {
-    print(light, ": ", advice(light));
+for (var status in [Status.Draft, Status.Published]) {
+    print(status, " -> ", nextStep(status));
 }
 ```
 
-A value is written `Light.Red` and prints as its name. Values are compared with `==` and `!=`; they have no numbers and no `<`, but `compareTo` follows the declaration order. An enum variable without a value starts as the first name.
+```text
+Draft -> write
+Published -> share
+```
 
-A `switch` without `default` must name every value, so adding a value shows you every place to update.
+Add `Archived` to the enum and this function stops compiling, with `this switch does not cover Archived`. The compiler then shows you each place that needs a decision. A `default` arm would hide them, so leave it out when you want the check.
+
+## What else they do
+
+An enum variable declared without a value holds the first name. Values have no numbers and no `<`, but `compareTo` follows the order of declaration, which also makes a list of them sortable:
+
+```nl
+enum Size { Small, Medium, Large }
+
+Size size;
+print(size, " ", size.compareTo(Size.Large) < 0);
+Size[] sizes = [Size.Large, Size.Small];
+sizes.sort();
+```
+
+Enum values can be keys of a [`Map`](/Nickel/standard-library/collections/).

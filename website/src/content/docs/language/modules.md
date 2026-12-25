@@ -1,44 +1,53 @@
 ---
 title: Modules
-description: Splitting a program into files.
+description: Splitting a program into files with export and import.
 sidebar:
-  order: 9
+  order: 14
 ---
 
-`export` makes a `func`, `class`, `struct`, `interface`, `enum`, `const` or `extern func` visible to other files. `import` names what you take, optionally under a new name with `as`.
+Each `.nl` file is a module. Nothing leaves a file unless it is marked `export`, and nothing is visible unless it is imported by name.
 
-`geometry.nl`:
-
-```nl-fragment
-export struct Point {
-    public float x;
-    public float y;
-}
-
-export func origin() -> Point {
-    return Point { x: 0, y: 0 };
-}
-```
-
-`main.nl`:
+A program in two files, `price.nl`:
 
 ```nl-fragment
-import { Point, origin as zero } from "./geometry.nl";
+export const float VAT = 0.2;
 
-Point p = zero();
-print(p.x);
+export func withVat(float net) -> float {
+    return net + net * VAT;
+}
+
+func round2(float x) -> float { return x; }   // private to this file
 ```
 
-A path that starts with `./` or `../` is a file relative to the importing one and ends in `.nl`. Any other path is a [standard library module](/Nickel/standard-library/):
+and `main.nl`:
 
-```nl
-import { sqrt } from "std/math";
+```nl-fragment
+import { withVat, VAT as taxRate } from "./price.nl";
 
-print(sqrt(16));
+print(withVat(100), " at ", taxRate);
+```
+
+`nickel main.nl` compiles both into one executable. You name only the main file.
+
+## Paths
+
+A path starting with `./` or `../` is a file, relative to the file that imports it, and ends in `.nl`. Any other path names a [standard library module](/Nickel/standard-library/):
+
+```nl run
+import { sqrt, PI } from "std/math";
+
+print(sqrt(16), " ", PI > 3);
+```
+
+```text
+4 true
 ```
 
 ## Rules
 
-- A module is loaded once, however often it is imported. An import cycle is an error.
-- Statements may appear at the top level only in the main file. Other files hold imports and declarations.
-- An imported name is not exported on.
+- `func`, `class`, `struct`, `interface`, `enum`, `const` and `extern func` can be exported. Variables cannot.
+- Only the main file has statements that run. Other files hold declarations, and their variable initializers run first.
+- A module is loaded once, however many files import it.
+- Two files cannot import each other, directly or through others.
+- What a file imports is not exported onward. Import it from where it is declared.
+- `as` renames on the way in, which resolves clashes between two modules.

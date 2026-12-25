@@ -1,32 +1,48 @@
 ---
 title: Structs
-description: Value types.
+description: Values that are copied, and when to prefer them over classes.
 sidebar:
-  order: 12
+  order: 8
 ---
 
-A struct is a value type: assigning, passing, returning and storing it copies it. Inside arrays, lists and fields it sits inline.
+A struct looks like a class but behaves like a number: assigning it, passing it or storing it makes a copy.
 
-```nl
+```nl run
 struct Point {
-    public float x;
-    public float y;
+    public int x;
+    public int y;
 
-    public func moveBy(float dx) { this.x += dx; }
+    public func moveRight(int by) { this.x += by; }
 }
 
-Point a = Point { x: 1, y: 2 };
-Point b = a;
-b.moveBy(10);
-print(a.x, " ", b.x);
-print(a == b);
+Point start = Point { x: 1, y: 2 };
+Point end = start;
+end.moveRight(10);
+
+print(start.x, " ", end.x);
+print(start == end);
 ```
 
-This prints `1 11` and `false`.
+```text
+1 11
+false
+```
 
-- A struct has fields, methods, constructors and static members and may implement interfaces.
-- It cannot extend or be extended, and cannot contain itself (use `Point?` for that).
-- `==` and `!=` compare field by field; the fields must be numbers, `bool`, `char`, `string`, enums, structs or class references.
-- A struct declared without a value is zero-valued, unless a field is a class reference.
-- A `const` struct cannot have a field changed.
-- Converting a struct to an interface copies it into a heap object.
+`moveRight` changed `end` only. `==` compares structs field by field.
+
+The same copying applies inside lists. `points[0]` hands you the element in place when you assign to a field or call a method on it, while `Point p = points[0];` gives you a separate copy.
+
+## Struct or class
+
+| Choose a struct when | Choose a class when |
+| --- | --- |
+| it is a small value: a point, a date, money | it has an identity: an account, a connection |
+| two with equal fields are the same thing | two with equal fields are still different things |
+| changes should stay local | several places must see the changes |
+| you need no inheritance | you need `extends` |
+
+## What structs can and cannot do
+
+A struct has fields, methods, constructors and static members, and may implement [interfaces](/Nickel/language/inheritance/#interfaces). Converting one to an interface copies it.
+
+It cannot extend another type or be extended. It cannot contain itself; use `Point?` for a field that refers to the same type. A `const` struct cannot have its fields changed. A struct with a field of a class type has no zero value, so it must be initialized.
