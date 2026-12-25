@@ -26,7 +26,7 @@ passed
 
 ## Loops
 
-Use `for`-`in` to visit every element of a list, a C-style `for` when you need the index, and `while` when the end is not known in advance.
+Use `for`-`in` to visit every element of a list or every character of a string, a C-style `for` when you need the index, and `while` when the end is not known in advance.
 
 ```nl run
 for (var name in ["Ann", "Bob"]) {

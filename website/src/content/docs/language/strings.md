@@ -5,7 +5,7 @@ sidebar:
   order: 5
 ---
 
-Strings hold Unicode text. Lengths and positions count characters, so Cyrillic or emoji behave like Latin letters.
+Strings hold Unicode text. Lengths and positions count code points, so a Cyrillic letter counts as one, like a Latin letter. A symbol that Unicode builds from several code points, such as a family emoji, counts as several.
 
 ```nl run
 string greeting = "Привіт";
@@ -21,7 +21,7 @@ print(substring(greeting, 0, 3));
 При
 ```
 
-`greeting[0]` is a `char`. Characters can be read by index but not changed: build a new string instead. Indexing walks the text from the start, so to visit every character of a long string, split it once with `split(s, "")`.
+`greeting[0]` is a `char`. Characters can be read by index but not changed: build a new string instead. Indexing walks the text from the start, so to visit every character, use `for`-`in` instead of an index.
 
 ## Building text
 
@@ -72,8 +72,8 @@ A `char` is written in single quotes. Its methods answer questions about it:
 
 ```nl run
 int digits = 0;
-for (var c in split("a1b22", "")) {
-    if (c[0].isDigit()) { digits++; }
+for (var c in "a1b22") {
+    if (c.isDigit()) { digits++; }
 }
 print(digits);
 ```

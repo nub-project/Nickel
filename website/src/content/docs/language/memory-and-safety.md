@@ -15,7 +15,7 @@ The collector frees memory only. A file stays open until you call `close()`, so 
 
 ## What is checked
 
-A mistake ends in a message and never in corrupted memory. The compiler rejects type errors and unhandled `null`. While the program runs, these are caught and can be handled with `try`:
+The compiler rejects type errors and unhandled `null`. While the program runs, these raise errors that you can handle with `try`, so none of them corrupts memory:
 
 - an index outside an array, list or string,
 - integer overflow and division by zero,

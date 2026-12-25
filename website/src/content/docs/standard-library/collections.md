@@ -84,11 +84,11 @@ true 2
 | `remove(key) -> bool` | delete; true if it was there |
 | `len()`, `clear()` | size; empty it |
 | `keys()`, `values()` | copies as lists |
-| `entries()` | a list of structs with `key` and `value` |
+| `entries() -> Entry<K, V>[]` | a list of structs with `key` and `value` |
 
 ## Set
 
-A `Set` keeps each item once, which makes it the tool for "have I seen this?".
+A `Set` keeps each item once, so it answers "have I seen this?".
 
 ```nl run
 Set<string> seen = new Set<string>();

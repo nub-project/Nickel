@@ -16,7 +16,9 @@ hero:
       variant: minimal
 ---
 
-```nl
+Nickel checks types and `null` before your program runs, frees memory for you and builds a native executable. It suits command line tools and other programs where you want those checks without managing memory by hand.
+
+```nl run
 Map<string, int> counts = new Map<string, int>();
 for (var word in ["to", "be", "or", "not", "to", "be"]) {
     counts.put(word, (counts.get(word) ?? 0) + 1);
@@ -25,3 +27,16 @@ for (var entry in counts.entries()) {
     print(`${entry.key}: ${entry.value}`);
 }
 ```
+
+```text
+to: 2
+be: 2
+or: 1
+not: 1
+```
+
+The program counts words with the built-in `Map`, which keeps its keys in the order they were added.
+
+- [Language tour](/Nickel/language/): the whole language on one page.
+- [Tutorial](/Nickel/getting-started/tutorial/): build a program with a file, error handling and tests.
+- [Standard library](/Nickel/standard-library/): what you get without writing it yourself.

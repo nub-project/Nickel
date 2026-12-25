@@ -24,7 +24,7 @@ for (var item in stock.entries()) {
 pear has run out
 ```
 
-Pick the path that suits you:
+Where to start:
 
 1. [Install Nickel](/Nickel/getting-started/installation/), then [write a first program](/Nickel/getting-started/first-program/).
 2. Follow the [tutorial](/Nickel/getting-started/tutorial/) to build a small program with a file, a `Map`, error handling and tests.

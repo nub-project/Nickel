@@ -12,8 +12,7 @@ string password = "Sesame 9";
 int upper = 0;
 int digits = 0;
 int spaces = 0;
-for (var piece in split(password, "")) {
-    char c = piece[0];
+for (var c in password) {
     if (c.isUpper()) { upper++; }
     if (c.isDigit()) { digits++; }
     if (c.isWhitespace()) { spaces++; }

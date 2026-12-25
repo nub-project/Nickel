@@ -70,7 +70,7 @@ try {
 }
 ```
 
-## When the compiler says no
+## Compile errors
 
 Errors name the file, the line and the column, and mark the spot:
 

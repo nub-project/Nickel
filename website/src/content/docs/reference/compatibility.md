@@ -9,7 +9,7 @@ sidebar:
 
 A program that compiles and runs on one 1.x release keeps doing so on every later one.
 
-It covers the syntax, the behaviour of programs, the documented standard library and the documented command line. So you can upgrade within 1.x without editing code.
+It covers the syntax, the behaviour of programs, the documented standard library and the documented command line.
 
 It does not cover the wording of error messages, development flags missing from `--help`, or the exact code the optimizer produces. Do not build program logic on the text of a runtime error.
 

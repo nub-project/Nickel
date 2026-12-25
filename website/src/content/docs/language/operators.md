@@ -62,7 +62,7 @@ integer overflow
 -9223372036854775808
 ```
 
-Hashing and random number code usually wants wrapping. For that, `int` has [`wrappingAdd`, `wrappingSub` and `wrappingMul`](/Nickel/standard-library/chars-and-numbers/).
+Hashing and random number generators often need the result to wrap around. For that, `int` has [`wrappingAdd`, `wrappingSub` and `wrappingMul`](/Nickel/standard-library/chars-and-numbers/).
 
 ## Bit operations
 

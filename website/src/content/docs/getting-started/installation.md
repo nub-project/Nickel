@@ -13,7 +13,7 @@ Nickel does not ship its own linker. It writes LLVM IR, then calls `clang` and a
 sudo apt-get install clang build-essential
 ```
 
-This gives you `clang` (version 15 or later) and `cc`. Then download `nickel-vX.Y.Z-linux-x64.tar.gz` from the [releases page](https://github.com/nub-project/Nickel/releases) and unpack it:
+Nickel needs `clang` 15 or later. Some older distributions ship an earlier one, so check with `clang --version`. Then download `nickel-vX.Y.Z-linux-x64.tar.gz` from the [releases page](https://github.com/nub-project/Nickel/releases) and unpack it:
 
 ```sh
 tar -xzf nickel-vX.Y.Z-linux-x64.tar.gz
@@ -29,9 +29,16 @@ sudo cp nickel-vX.Y.Z-linux-x64/nickel /usr/local/bin/
 
 ## Check that it works
 
+Save this line as `check.nl` in a text editor:
+
+```nl
+print("ready");
+```
+
+Then run:
+
 ```sh
 nickel --version
-echo 'print("ready");' > check.nl
 nickel check.nl
 ```
 

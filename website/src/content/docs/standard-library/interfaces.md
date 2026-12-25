@@ -5,7 +5,7 @@ sidebar:
   order: 4
 ---
 
-The library asks for three abilities. Numbers, `bool`, `char`, strings and enums have them already; your classes and structs opt in.
+Sorting, hash collections and printing rely on three interfaces. Numbers, `bool`, `char`, strings and enums implement them already. Your classes and structs add `implements`.
 
 | Interface | Methods to write | Gives you |
 | --- | --- | --- |

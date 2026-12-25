@@ -37,8 +37,9 @@ The compiler also needs `clang` (LLVM 15 or later) and a C compiler in `PATH`: `
 
 ## First run
 
+Save `print("Hello!");` as `hello.nl`, then:
+
 ```sh
-echo 'print("Hello!");' > hello.nl
 nickel hello.nl            # build and run
 nickel hello.nl -o hello   # build an executable
 ```

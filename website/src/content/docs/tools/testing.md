@@ -5,7 +5,7 @@ sidebar:
   order: 3
 ---
 
-Testing is part of the toolchain. Put tests in files ending in `.test.nl`, next to the code they test.
+Put tests in files ending in `.test.nl`, next to the code they test.
 
 `cart.nl`:
 

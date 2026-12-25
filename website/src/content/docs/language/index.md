@@ -5,7 +5,7 @@ sidebar:
   order: 0
 ---
 
-This page walks through the language quickly. Each section links to the page that explains it in full. If you know C#, TypeScript or Python, most of it will look familiar, and [the differences](#differences-that-catch-people-out) are worth a minute.
+Each section here links to the page that explains it in full. If you know C#, TypeScript or Python, most of the syntax is familiar; [the differences](#differences-that-catch-people-out) are listed at the end.
 
 ## Values and variables
 

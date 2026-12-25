@@ -18,7 +18,7 @@ food,85
 oops
 ```
 
-One expense is a small bundle of two values, which makes it a good [struct](/Nickel/language/structs/):
+One expense is two values that belong together, so we declare a [struct](/Nickel/language/structs/):
 
 ```nl-fragment
 struct Expense {

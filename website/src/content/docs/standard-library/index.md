@@ -42,4 +42,4 @@ print("double: ", toString(n * 2), ", letter: ", charFromCodePoint(65));
 double: 84, letter: A
 ```
 
-A function or type of your own with the same name as a library class or function hides the built-in one, so new additions to the library do not break old programs.
+You cannot declare a function or variable named after one of these functions (`print`, `input`, `toInt` and the rest of the [reserved built-ins](/Nickel/reference/grammar/#reserved-words)). Core library names such as `Map`, `Set`, `Comparable` or `assert` are different: your own declaration hides them.

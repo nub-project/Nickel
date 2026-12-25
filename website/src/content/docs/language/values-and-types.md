@@ -55,7 +55,7 @@ print(7 / 2, " ", 7 / 2.0);
 3 3.5
 ```
 
-The last line shows the rule that surprises people: dividing two integers gives an integer. Make one side a float to keep the fraction. There is no conversion from `float` to `int`.
+Dividing two integers gives an integer, so make one side a float to keep the fraction. There is no conversion from `float` to `int`.
 
 `toInt` and `toFloat` throw when the text is not a number, with a [catchable error](/Nickel/language/errors/).
 
@@ -86,7 +86,7 @@ int x = 1;
 func f(int x) { }    // error: 'x' is already declared
 ```
 
-This also applies to some built-in functions: `print`, `len`, `push`, `pop`, `input`, `toString`, `substring`, `indexOf` and the others listed in the [grammar](/Nickel/reference/grammar/) cannot be used as your own names.
+This also applies to some built-in functions: `print`, `len`, `push`, `pop`, `input`, `toString`, `substring`, `indexOf` and the others listed in the [grammar](/Nickel/reference/grammar/#reserved-words) cannot be declared as your own functions, variables or types. They can still name a field or a method.
 
 ## Other types
 

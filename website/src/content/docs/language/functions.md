@@ -25,7 +25,7 @@ area = 12
 
 The order of declarations does not matter: a function can be called above its definition, and two functions can call each other. A function can read the top-level variables of its file. Recursion that never ends throws `stack overflow`, which can be caught.
 
-Functions have no default parameter values and no overloading by name; only [constructors](/Nickel/language/classes/) can be declared several times.
+Parameters have no default values. Two functions, or two methods of a class, cannot share a name; only [constructors](/Nickel/language/classes/#constructor-or-literal) can be declared several times.
 
 ## Functions as values
 
