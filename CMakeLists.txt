@@ -46,7 +46,9 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
 endif()
 # Ship binaries that do not depend on a libstdc++ DLL or .so found on the user's machine.
 if(WIN32)
-  target_link_options(nickel PRIVATE -static)
+  # Code nested up to the parser's limit needs as much stack as Linux gives by default.
+  set(NICKEL_STACK -Wl,--stack,8388608)
+  target_link_options(nickel PRIVATE -static ${NICKEL_STACK})
 elseif(UNIX AND NOT APPLE)
   target_link_options(nickel PRIVATE -static-libstdc++ -static-libgcc)
 endif()
@@ -108,6 +110,11 @@ add_golden_test(check_test_blocks_ordinary_file test/modules/test_blocks/ordinar
 add_golden_test(check_test_blocks_imported_file test/modules/test_blocks/ordinary_import.nl --check test/modules/test_blocks/imported_file.check)
 add_golden_test(check_test_blocks_duplicate test/modules/test_blocks/duplicate.test.nl --check test/modules/test_blocks/duplicate.check)
 add_golden_test(check_test_blocks_name test/modules/test_blocks/name.test.nl --check test/modules/test_blocks/name.check)
+# Inputs that once crashed the compiler front end, found by tools/fuzz.
+foreach(name deep_parens long_chain unknown_type_member import_bad_utf8 duplicate_declaration super_without_base)
+  add_golden_test(check_fuzz_${name} test/fuzz/${name}.nl --check test/fuzz/${name}.check)
+endforeach()
+
 add_golden_test(check_test_blocks_body test/modules/test_blocks/body.test.nl --check test/modules/test_blocks/body.check)
 add_golden_test(check_test_blocks_import test/modules/test_blocks/import.nl --check test/modules/test_blocks/import.check)
 add_golden_test(check_test_blocks_run test/modules/test_blocks/valid.test.nl "" test/modules/test_blocks/run.check)
@@ -301,6 +308,7 @@ add_test(NAME cli_program_args
     -P ${CMAKE_SOURCE_DIR}/test/cli_program_args.cmake)
 add_golden_test(run_overflow test/run/overflow.nl "" test/run/overflow.expected)
 add_golden_test(run_stack_overflow test/run/stack_overflow.nl "" test/run/stack_overflow.expected)
+add_golden_test(run_huge_array test/run/huge_array.nl "" test/run/huge_array.expected)
 add_golden_test(run_tail_recursion test/run/tail_recursion.nl "" test/run/tail_recursion.expected)
 add_golden_test(run_to_string test/run/to_string.nl "" test/run/to_string.expected)
 add_golden_test(check_tostring test/sema/errors_tostring.nl --check test/golden/sema_tostring.check)
@@ -356,7 +364,7 @@ function(add_optimization_test prefix original input expected)
 endfunction()
 
 foreach(level O0 O3)
-  foreach(name ${stress_tests} stack_overflow tail_recursion overflow)
+  foreach(name ${stress_tests} stack_overflow tail_recursion overflow huge_array)
     add_optimization_test(opt_${level} ${name} test/run/${name}.nl test/run/${name}.expected -${level})
   endforeach()
   add_optimization_test(opt_${level} modules_generic_types test/modules/generic_types/main.nl
@@ -380,6 +388,45 @@ set_tests_properties(opt_O2_stress_unit_tests PROPERTIES ENVIRONMENT NL_GC_STRES
 
 # `cmake --build build --target bench` builds every program in bench/ at -O0 and -O2, then times them one at a time.
 file(GLOB NICKEL_BENCH_FILES CONFIGURE_DEPENDS bench/*.nl)
+option(NICKEL_BUILD_FUZZ "Build the fuzzers in tools/fuzz" OFF)
+if(NICKEL_BUILD_FUZZ)
+  include(CheckCXXSourceCompiles)
+  set(CMAKE_REQUIRED_FLAGS -fsanitize=address,undefined)
+  set(CMAKE_REQUIRED_LINK_OPTIONS -fsanitize=address,undefined)
+  check_cxx_source_compiles("int main() { return 0; }" NICKEL_HAS_SANITIZERS)
+  add_executable(fuzz_frontend_tool tools/fuzz/frontend.cpp src/lexer.cpp src/ast.cpp src/parser.cpp src/sema.cpp
+    src/monomorph.cpp src/loader.cpp)
+  target_include_directories(fuzz_frontend_tool PRIVATE src ${CMAKE_BINARY_DIR}/generated)
+  target_compile_options(fuzz_frontend_tool PRIVATE -O1 -g)
+  target_compile_definitions(fuzz_frontend_tool PRIVATE _GLIBCXX_ASSERTIONS)
+  if(NICKEL_HAS_SANITIZERS)
+    target_compile_options(fuzz_frontend_tool PRIVATE -fsanitize=address,undefined -fno-sanitize-recover=all)
+    target_link_options(fuzz_frontend_tool PRIVATE -fsanitize=address,undefined)
+  elseif(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+    target_compile_options(fuzz_frontend_tool PRIVATE -fsanitize=undefined -fsanitize-undefined-trap-on-error)
+  endif()
+  if(WIN32)
+    target_link_options(fuzz_frontend_tool PRIVATE -static ${NICKEL_STACK})
+  endif()
+  add_test(NAME fuzz_frontend
+    COMMAND fuzz_frontend_tool ${CMAKE_SOURCE_DIR}/test ${CMAKE_BINARY_DIR}/fuzz --count 4000)
+  set_tests_properties(fuzz_frontend PROPERTIES TIMEOUT 120)
+
+  add_executable(fuzz_programs_tool tools/fuzz/programs.cpp src/lexer.cpp src/ast.cpp src/parser.cpp src/sema.cpp
+    src/monomorph.cpp src/loader.cpp src/codegen.cpp src/toolchain.cpp)
+  target_include_directories(fuzz_programs_tool PRIVATE src ${CMAKE_BINARY_DIR}/generated)
+  target_compile_options(fuzz_programs_tool PRIVATE -O1 -g)
+  if(NICKEL_HAS_SANITIZERS)
+    target_compile_definitions(fuzz_programs_tool PRIVATE NICKEL_FUZZ_SANITIZERS)
+  endif()
+  if(WIN32)
+    target_link_options(fuzz_programs_tool PRIVATE -static ${NICKEL_STACK})
+  endif()
+  add_test(NAME fuzz_programs
+    COMMAND fuzz_programs_tool ${CMAKE_SOURCE_DIR}/test/run ${CMAKE_BINARY_DIR}/fuzz-programs --count 60)
+  set_tests_properties(fuzz_programs PROPERTIES TIMEOUT 900)
+endif()
+
 set(NICKEL_BENCH_DIR ${CMAKE_BINARY_DIR}/bench-programs)
 file(MAKE_DIRECTORY ${NICKEL_BENCH_DIR})
 set(NICKEL_BENCH_PROGRAMS "")

@@ -460,6 +460,7 @@ class Analyzer
     std::vector<Diagnostic> errors_;
     std::unordered_set<std::string> builtins_;
     std::unordered_set<const ClassDecl *> accepted_;
+    std::unordered_set<const FuncDecl *> rejected_; // duplicates: their types stay unresolved, so no body check
     std::unordered_map<std::string, std::string> visibleFuncs_;       // name in this file -> program-wide name
     std::unordered_map<std::string, std::string> visibleClasses_;     // likewise
     std::unordered_map<std::string, std::string> visibleEnums_;       // likewise
@@ -815,6 +816,15 @@ class Analyzer
         return resolveTypeArgs(type.args, type.name, at);
     }
 
+    // A type whose class was never found keeps the written name, and nothing may be looked up in it.
+    bool mentionsUnknown(const Type &type) const
+    {
+        if ((type.kind == TypeKind::Class || type.kind == TypeKind::Struct) && !classes_.count(type.name))
+            return true;
+        return (type.elem && mentionsUnknown(*type.elem)) ||
+               std::any_of(type.args.begin(), type.args.end(), [&](const Type &arg) { return mentionsUnknown(arg); });
+    }
+
     // Resolves the type arguments written after a class name and checks that their number is the declared one.
     template <class Node> bool resolveTypeArgs(std::vector<Type> &args, const std::string &className, const Node &at)
     {
@@ -850,6 +860,8 @@ class Analyzer
     std::string whyNotSatisfied(const Type &arg, const Type &bound, const BoundMap &scope) const
     {
         const Type *view = nullptr;
+        if (mentionsUnknown(arg))
+            return "";
         if (isPrimitiveLike(arg))
         {
             bool core = false;
@@ -1456,7 +1468,7 @@ class Analyzer
                 clash = clash || seen.name == field.name;
             if (clash)
                 error(at, "field '" + field.name + "' is declared twice in '" + cls.name + "'");
-            else if (resolveType(field.type, at))
+            if (resolveType(field.type, at) && !clash)
             {
                 info.staticFields.push_back(field);
                 if (field.isFinal)
@@ -1468,6 +1480,7 @@ class Analyzer
             if (info.methodReturns.count(method.name))
             {
                 error(at, "method '" + method.name + "' is declared twice in '" + cls.name + "'");
+                rejected_.insert(&method);
                 continue;
             }
             for (const Param &field : info.fields)
@@ -1524,6 +1537,7 @@ class Analyzer
             classTaken(func.name) || scopes_[0].count(func.name))
         {
             error(at, "function '" + func.name + "' is already declared");
+            rejected_.insert(&func);
             return;
         }
         typeParams_.clear();
@@ -2110,7 +2124,7 @@ class Analyzer
 
     void checkFunction(FuncDecl &n, const Stmt &s, const Type *self)
     {
-        if (n.isExtern || n.isAbstract)
+        if (n.isExtern || n.isAbstract || rejected_.count(&n))
             return;
         currentRet_ = n.ret;
         typeParams_ = self ? classParams_ : std::unordered_set<std::string>{};
@@ -2150,6 +2164,8 @@ class Analyzer
         if (expected)
             expected_ = *expected;
         Type type = std::visit([&](auto &node) { return infer(node, e); }, e.node);
+        if (mentionsUnknown(type))
+            type = Type::Error;
         e.type = type;
         return type;
     }
@@ -2615,12 +2631,13 @@ class Analyzer
     {
         std::string baseName = currentClass_.empty() ? "" : classes_.at(currentClass_).base;
         const ClassInfo *base = baseName.empty() ? nullptr : &classes_.at(baseName);
-        if (&e != allowedSuper_ || !base->hasConstructor)
+        if (&e != allowedSuper_ || !base || !base->hasConstructor)
         {
             for (ExprPtr &arg : n.args)
                 valueOf(*arg);
             error(e, &e != allowedSuper_ ? "super(...) can only be the first statement of a constructor"
-                                         : "'" + shortName(baseName) + "' has no constructor to call");
+                     : !base ? "'" + shortName(currentClass_) + "' has no base class"
+                             : "'" + shortName(baseName) + "' has no constructor to call");
             return Type::Void;
         }
         Type baseType = objectType(baseName);

@@ -1,0 +1,3 @@
+test/fuzz/duplicate_declaration.nl:1:1: error: unknown type 'Missing'
+test/fuzz/duplicate_declaration.nl:1:1: error: method 'f' is declared twice in 'A'
+test/fuzz/duplicate_declaration.nl:6:1: error: function 'g' is already declared

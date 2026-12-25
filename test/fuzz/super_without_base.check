@@ -1,0 +1,1 @@
+test/fuzz/super_without_base.nl:2:28: error: 'A' has no base class
