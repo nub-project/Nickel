@@ -52,6 +52,7 @@ void nl_uncaught(void)
 }
 
 static char *copy_string(const char *text);
+static char *valid_utf8(const char *text, size_t length);
 
 // A static string, so that throwing it needs no memory; the collector ignores pointers outside its blocks.
 static char out_of_memory[] = "out of memory";
@@ -77,7 +78,8 @@ static void raise(const char *format, ...)
     va_start(args, format);
     vsnprintf(buffer, sizeof buffer, format, args);
     va_end(args);
-    char *message = copy_string(buffer);
+    // A message cut to fit the buffer may end inside a character.
+    char *message = valid_utf8(buffer, strlen(buffer));
     if (!message)
         return;
     nl_error_tag = -1;
