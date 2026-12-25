@@ -275,7 +275,7 @@ Releases 0.9.0 to 1.0.0. Behaviour of each feature is in docs/SPEC.md, hard deci
 
 ## feat: fuzzing
 
-- [ ] test: add a mutation fuzzer for the lexer, parser and checker
+- [x] test: add a mutation fuzzer for the lexer, parser and checker
   - Do: `tools/fuzz/frontend.cpp` built only with the CMake option `NICKEL_BUILD_FUZZ` (default OFF): it takes every `.nl` file under test/ as a seed, applies deterministic mutations from a fixed seed (flip, delete, duplicate or splice bytes and lines, truncate, insert random and invalid UTF-8, swap tokens, deeply nest brackets and blocks), and runs lexer, parser, loader and sema in the same process with a time and recursion limit per input; any crash, hang, or sanitizer report fails. Register `fuzz_frontend` (a few thousand inputs, under a minute). Fix every defect it finds in the compiler, such as unbounded recursion on deep nesting, one `fix:` commit each, and keep each minimized input as a regression test.
   - Done when: `fuzz_frontend` passes with the fixed seed, and a run with a different seed (env or argument) for 100000 inputs finds nothing.
   - Check: `cmake -S . -B build-fuzz -G Ninja -DNICKEL_BUILD_FUZZ=ON && cmake --build build-fuzz && ctest --test-dir build-fuzz -R fuzz_frontend --no-tests=error`
