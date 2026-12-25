@@ -283,7 +283,7 @@ Releases 0.9.0 to 1.0.0. Behaviour of each feature is in docs/SPEC.md, hard deci
   - Do: `tools/fuzz/programs.cpp` (same option) mutates the programs in test/run, builds those that pass the checker with the real toolchain, runs them with a timeout and a memory limit, and fails if one dies from a signal or sanitizer report instead of ending normally or with a Nickel runtime error. Register `fuzz_programs` with a small fixed number of inputs. Fix every defect found in codegen or rt.c, one `fix:` commit each with a regression test.
   - Done when: `fuzz_programs` passes and a longer run with another seed finds nothing.
   - Check: `cmake -S . -B build-fuzz -G Ninja -DNICKEL_BUILD_FUZZ=ON && cmake --build build-fuzz && ctest --test-dir build-fuzz -R fuzz_programs --no-tests=error`
-- [ ] chore: run the fuzzers under AddressSanitizer
+- [x] chore: run the fuzzers under AddressSanitizer
   - Do: In .github/workflows/sanitize.yml add a job that builds with `-DNICKEL_BUILD_FUZZ=ON` and AddressSanitizer plus UBSan (the same `NL_CFLAGS` settings as the existing job) and runs the `fuzz_` tests. It cannot be run locally on Windows; read the existing job closely and keep the YAML minimal.
   - Done when: the workflow file is valid YAML and mirrors the existing job.
 
