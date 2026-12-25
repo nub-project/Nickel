@@ -1,20 +1,22 @@
 ---
 title: Built-in interfaces
-description: Comparable, Hashable and Stringable.
+description: Make your types sortable, usable as keys and printable.
 sidebar:
-  order: 7
+  order: 4
 ---
 
-| Interface | Methods | Used by |
+The library asks for three abilities. Numbers, `bool`, `char`, strings and enums have them already; your classes and structs opt in.
+
+| Interface | Methods to write | Gives you |
 | --- | --- | --- |
-| `Comparable<T>` | `compareTo(T other) -> int` | `sort()`, bounds |
-| `Hashable<T>` | `hashCode() -> int`, `equals(T other) -> bool` | `Map`, `Set` |
-| `Stringable` | `toString() -> string` | `assertEqual` messages, bounds |
+| `Comparable<T>` | `compareTo(T other) -> int` | `sort()` |
+| `Hashable<T>` | `hashCode() -> int`, `equals(T other) -> bool` | `Map` keys and `Set` items |
+| `Stringable` | `toString() -> string` | readable `assertEqual` failures, generic printing |
 
-`int`, `float`, `bool`, `char`, `string` and enums satisfy all three. Classes and structs write `implements`.
+## Sorting your own type
 
-```nl
-struct Version implements Comparable<Version>, Stringable {
+```nl run
+struct Version implements Comparable<Version> {
     public int major;
     public int minor;
 
@@ -26,9 +28,39 @@ struct Version implements Comparable<Version>, Stringable {
     public func toString() -> string { return `${this.major}.${this.minor}`; }
 }
 
-Version[] versions = [Version { major: 1, minor: 2 }, Version { major: 0, minor: 9 }];
-versions.sort();
-print(versions[0]);
+Version[] releases = [Version { major: 1, minor: 2 }, Version { major: 0, minor: 9 }];
+releases.sort();
+for (var release in releases) { print(release); }
 ```
 
-A declaration of your own named like a core interface, class or function hides the built-in one.
+```text
+0.9
+1.2
+```
+
+## Using your own type as a key
+
+Two keys are the same when `equals` says so, and equal keys must give the same `hashCode`. Combine the hashes of the fields that `equals` compares.
+
+```nl run
+struct Cell implements Hashable<Cell> {
+    public int row;
+    public int column;
+
+    public func hashCode() -> int {
+        return this.row.hashCode().wrappingMul(31).wrappingAdd(this.column.hashCode());
+    }
+
+    public func equals(Cell other) -> bool {
+        return this.row == other.row && this.column == other.column;
+    }
+}
+
+Set<Cell> visited = new Set<Cell>();
+visited.add(Cell { row: 1, column: 2 });
+print(visited.has(Cell { row: 1, column: 2 }));
+```
+
+```text
+true
+```

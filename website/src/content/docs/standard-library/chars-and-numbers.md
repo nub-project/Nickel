@@ -1,50 +1,77 @@
 ---
 title: char and number methods
-description: Methods on char, int and the other basic types.
+description: Questions about characters, comparison and hashing, wrapping arithmetic and bits.
 sidebar:
   order: 3
 ---
 
-## All basic types and enums
+## Characters
 
-`int`, `float`, `bool`, `char`, `string` and enums have:
+```nl run
+string password = "Sesame 9";
+int upper = 0;
+int digits = 0;
+int spaces = 0;
+for (var piece in split(password, "")) {
+    char c = piece[0];
+    if (c.isUpper()) { upper++; }
+    if (c.isDigit()) { digits++; }
+    if (c.isWhitespace()) { spaces++; }
+}
+print(upper, " ", digits, " ", spaces);
+```
 
-| Method | Behaviour |
+```text
+1 1 1
+```
+
+| Method | True or result |
 | --- | --- |
-| `compareTo(y) -> int` | Negative, zero or positive. A `NaN` float orders last and equals itself. |
+| `isLetter()`, `isUpper()`, `isLower()` | for letters of the scripts listed under [case conversion](/Nickel/standard-library/strings/#case-conversion) |
+| `isDigit()` | a decimal digit of any script |
+| `isWhitespace()` | any white space |
+| `codePoint() -> int` | the number of the character |
+
+`charFromCodePoint` goes the other way, so shifting letters looks like this:
+
+```nl run
+char letter = 'a';
+print(charFromCodePoint(letter.codePoint() + 1));
+```
+
+```text
+b
+```
+
+## Methods every basic type has
+
+`int`, `float`, `bool`, `char`, `string` and enums share four methods. Generic code and the collections rely on them.
+
+| Method | Result |
+| --- | --- |
+| `compareTo(y) -> int` | negative, zero or positive |
 | `equals(y) -> bool` | |
 | `hashCode() -> int` | |
 | `toString() -> string` | |
 
-```nl
-int n = 5;
-print(n.compareTo(9), " ", n.equals(5), " ", n.toString());
-```
+A `NaN` float sorts after every number and equals itself in `compareTo`.
 
-## int
+## Integer methods
 
-| Method | Behaviour |
+Ordinary arithmetic [throws on overflow](/Nickel/language/operators/#integer-arithmetic). These do not, or work on the bits.
+
+| Method | Result |
 | --- | --- |
-| `wrappingAdd(y)`, `wrappingSub(y)`, `wrappingMul(y)`, `wrappingNeg()` | Arithmetic that wraps instead of throwing. |
-| `shiftRightUnsigned(n)` | Shift filling with zeros; throws when `n` is outside 0 to 63. |
-| `rotateLeft(n)`, `rotateRight(n)` | Rotation; `n` is taken modulo 64. |
-| `bitCount()` | Number of one bits. |
+| `wrappingAdd(y)`, `wrappingSub(y)`, `wrappingMul(y)`, `wrappingNeg()` | the low 64 bits of the result |
+| `shiftRightUnsigned(n)` | shift that fills with zeros; `n` from 0 to 63 |
+| `rotateLeft(n)`, `rotateRight(n)` | rotation; `n` is taken modulo 64 |
+| `bitCount()` | number of one bits |
 
-```nl
+```nl run
 int x = 255;
-print(x.bitCount(), " ", x.rotateLeft(8), " ", x.wrappingNeg(), " ", x.shiftRightUnsigned(4));
+print(x.bitCount(), " ", x.rotateLeft(8), " ", (-1).shiftRightUnsigned(60));
 ```
 
-## char
-
-| Method | Behaviour |
-| --- | --- |
-| `isLetter()`, `isUpper()`, `isLower()` | Know the letters of the blocks listed under [case mapping](/Nickel/standard-library/strings/). |
-| `isDigit()` | True for every Unicode decimal digit. |
-| `isWhitespace()` | True for every Unicode white space character. |
-| `codePoint() -> int` | The code point. |
-
-```nl
-char c = 'Я';
-print(c.isLetter(), " ", c.isUpper(), " ", c.isDigit(), " ", c.codePoint());
+```text
+8 65280 15
 ```

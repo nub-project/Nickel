@@ -1,37 +1,59 @@
 ---
 title: std/math
-description: Mathematical constants and functions.
+description: Constants, rounding, powers and trigonometry.
 sidebar:
-  order: 8
+  order: 5
 ---
 
-## float
+Import the names you use.
 
-| Name | Behaviour |
+```nl run
+import { sqrt, floor, PI } from "std/math";
+
+func distance(float x, float y) -> float {
+    return sqrt(x * x + y * y);
+}
+
+print(distance(3, 4));
+print(floor(PI * 100) / 100);
+```
+
+```text
+5
+3.14
+```
+
+`floor`, `ceil` and `round` return a `float`. There is no conversion to `int`.
+
+## Functions on float
+
+| Name | Result |
 | --- | --- |
-| `PI`, `E` | Constants. |
-| `sqrt(x)` | Square root. |
-| `pow(base, exponent)` | Power. |
-| `exp(x)`, `log(x)` | Exponential and natural logarithm. |
-| `sin(x)`, `cos(x)`, `tan(x)` | Trigonometry, in radians. |
-| `floor(x)`, `ceil(x)`, `round(x)` | Rounding; the result is a `float`. |
-| `abs(x)`, `min(a, b)`, `max(a, b)` | |
+| `PI`, `E` | the constants |
+| `sqrt(x)` | square root |
+| `pow(base, exponent)` | power |
+| `exp(x)`, `log(x)` | exponential, natural logarithm |
+| `sin(x)`, `cos(x)`, `tan(x)` | trigonometry, in radians |
+| `floor(x)`, `ceil(x)`, `round(x)` | down, up, to nearest |
+| `abs(x)`, `min(a, b)`, `max(a, b)` | absolute value, smaller, larger |
 
-## int
+## Functions on int
 
-| Name | Behaviour |
+The integer versions have their own names, so `int` values stay `int`.
+
+| Name | Result |
 | --- | --- |
-| `absInt(x)`, `minInt(a, b)`, `maxInt(a, b)` | |
-| `sign(x)` | `-1`, `0` or `1`. |
-| `powInt(base, exponent)` | Throws for a negative exponent. |
+| `absInt(x)` | absolute value |
+| `minInt(a, b)`, `maxInt(a, b)` | smaller, larger |
+| `sign(x)` | `-1`, `0` or `1` |
+| `powInt(base, exponent)` | power; throws for a negative exponent |
 
-```nl
-import { PI, E, sqrt, pow, exp, log, sin, cos, tan, floor, ceil, round, abs, min, max } from "std/math";
-import { absInt, minInt, maxInt, sign, powInt } from "std/math";
+```nl run
+import { absInt, maxInt, powInt } from "std/math";
 
-print(sqrt(2), " ", pow(2, 0.5), " ", exp(1), " ", log(E));
-print(sin(PI), " ", cos(0), " ", tan(0));
-print(floor(2.5), " ", ceil(2.5), " ", round(2.5));
-print(abs(-1.5), " ", min(1, 2), " ", max(1, 2));
-print(absInt(-3), " ", minInt(1, 2), " ", maxInt(1, 2), " ", sign(-9), " ", powInt(2, 10));
+print(absInt(-7), " ", maxInt(3, 9), " ", powInt(2, 10));
+```
+
+```text
+7 9 1024
 ```

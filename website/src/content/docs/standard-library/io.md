@@ -2,55 +2,82 @@
 title: std/io
 description: Reading and writing files.
 sidebar:
-  order: 9
+  order: 6
 ---
 
-Every failure throws an `IoError`, a class with a `message` field.
+For small files, read or write everything in one call.
 
-| Name | Behaviour |
-| --- | --- |
-| `readFile(path) -> string` | The whole file. |
-| `writeFile(path, text)` | Creates or replaces. |
-| `appendFile(path, text)` | Appends. |
-| `exists(path) -> bool` | |
-| `removeFile(path)` | Deletes a file. |
-| `File.open(path, mode) -> File` | Mode `"r"`, `"w"` or `"a"`. |
-
-## File
-
-| Method | Behaviour |
-| --- | --- |
-| `readLine() -> string?` | The next line without its break, `null` at the end. |
-| `readAll() -> string` | The rest of the file. |
-| `write(text)`, `writeLine(text)` | |
-| `close()` | A second call does nothing. Using a closed file throws. |
-
-Nothing closes a file for you. Open it before the `try`, so `finally` never sees a file that failed to open.
-
-```nl
-import { File, IoError, readFile, writeFile, appendFile, exists, removeFile } from "std/io";
+```nl run
+import { readFile, writeFile, appendFile, exists, removeFile } from "std/io";
 
 writeFile("notes.txt", "one\n");
 appendFile("notes.txt", "two\n");
-print(readFile("notes.txt"));
+print(split(trim(readFile("notes.txt")), "\n"));
+removeFile("notes.txt");
+print(exists("notes.txt"));
+```
 
-File file = File.open("notes.txt", "r");
+```text
+["one", "two"]
+false
+```
+
+## Line by line
+
+For large files, open a `File` and read one line at a time. `readLine` returns `null` at the end.
+
+```nl run
+import { File, writeFile } from "std/io";
+
+writeFile("log.txt", "ok\nfail\nok\n");
+
+File file = File.open("log.txt", "r");
+int failures = 0;
 try {
     string? line = file.readLine();
     while (line != null) {
-        print(line);
+        if (line == "fail") { failures++; }
         line = file.readLine();
     }
 } finally {
     file.close();
 }
+print(failures);
+```
 
-removeFile("notes.txt");
-print(exists("notes.txt"));
+```text
+1
+```
+
+Open the file before the `try`. If opening fails, there is nothing to close.
+
+## When something goes wrong
+
+Every failure is an `IoError` with a `message`: a missing file, no permission, use of a closed file.
+
+```nl
+import { readFile, IoError } from "std/io";
 
 try {
-    print(readFile("missing.txt"));
+    print(readFile("settings.txt"));
 } catch (IoError e) {
-    print(e.message);
+    print("cannot load settings: ", e.message);
 }
 ```
+
+## Reference
+
+| Name | What it does |
+| --- | --- |
+| `readFile(path) -> string` | the whole file |
+| `writeFile(path, text)` | create or replace |
+| `appendFile(path, text)` | add at the end |
+| `exists(path) -> bool` | |
+| `removeFile(path)` | delete |
+| `File.open(path, mode) -> File` | mode `"r"`, `"w"` or `"a"` |
+| `file.readLine() -> string?` | next line without the line break |
+| `file.readAll() -> string` | the rest of the file |
+| `file.write(text)`, `file.writeLine(text)` | |
+| `file.close()` | closing twice does nothing |
+
+Text is read and written as UTF-8. Relative paths start from the folder the program is run in.

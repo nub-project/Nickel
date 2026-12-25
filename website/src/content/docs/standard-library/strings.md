@@ -1,40 +1,51 @@
 ---
 title: String functions
-description: Built-in functions and methods on strings.
+description: Every built-in function and method on strings.
 sidebar:
-  order: 2
+  order: 1
 ---
 
-Positions and lengths count characters, not bytes.
+All positions and lengths count characters. How strings work is explained in [strings and characters](/Nickel/language/strings/).
 
-| Name | Behaviour |
-| --- | --- |
-| `s.len() -> int` | Number of characters. |
-| `s.byteLen() -> int` | Number of UTF-8 bytes. |
-| `substring(s, start, count) -> string` | Part of `s`; throws when out of range. |
-| `indexOf(s, needle) -> int` | Position of `needle`, or `-1`. |
-| `repeat(s, times) -> string` | `s` written `times` times. |
-| `contains(s, needle) -> bool` | Whether `needle` occurs. |
-| `startsWith(s, prefix) -> bool` | |
-| `endsWith(s, suffix) -> bool` | |
-| `trim(s) -> string` | Removes Unicode white space at both ends. |
-| `replace(s, old, new) -> string` | Replaces every occurrence, left to right; an empty `old` changes nothing. |
-| `split(s, separator) -> string[]` | Adjacent separators give empty elements; an empty separator splits into characters. |
-| `join(parts, separator) -> string` | |
-| `toUpper(s) -> string` | |
-| `toLower(s) -> string` | |
+```nl run
+string path = "docs/guide.md";
 
-`len` and `byteLen` also work with `?.` on a `string?`.
-
-```nl
-string raw = "  one,two,three  ";
-string[] parts = split(trim(raw), ",");
-print(join(parts, " | "));
-print(replace("aaa", "a", "b"), " ", repeat("-", 3));
-print(contains(raw, "two"), " ", startsWith(raw, "  "), " ", endsWith(raw, "x"));
-print(toUpper("привіт"), " ", indexOf("banana", "na"));
+print(endsWith(path, ".md"), " ", startsWith(path, "docs/"));
+var parts = split(path, "/");
+print(parts[parts.len() - 1]);
+print(substring(path, 0, indexOf(path, "/")));
+print(repeat("=", 10));
 ```
 
-## Case mapping
+```text
+true true
+guide.md
+docs
+==========
+```
 
-`toUpper` and `toLower` map each character on its own, with no context rules. They change Basic Latin, Latin-1, Latin Extended-A, B and Additional, Greek, Cyrillic and Armenian. Other characters, and those whose mapping is more than one character (such as `ß`), stay as they are.
+## Reference
+
+| Name | Result |
+| --- | --- |
+| `s.len() -> int` | number of characters |
+| `s.byteLen() -> int` | number of UTF-8 bytes |
+| `substring(s, start, count) -> string` | `count` characters from `start`; throws when out of range |
+| `indexOf(s, needle) -> int` | first position of `needle`, or `-1` |
+| `contains(s, needle) -> bool` | whether `needle` occurs |
+| `startsWith(s, prefix) -> bool` | |
+| `endsWith(s, suffix) -> bool` | |
+| `trim(s) -> string` | without white space at both ends |
+| `replace(s, old, new) -> string` | every occurrence replaced, left to right; an empty `old` changes nothing |
+| `split(s, separator) -> string[]` | the pieces; an empty separator gives single characters |
+| `join(parts, separator) -> string` | the pieces put together |
+| `repeat(s, times) -> string` | `s` written `times` times |
+| `toUpper(s) -> string`, `toLower(s) -> string` | case changed |
+
+`len` and `byteLen` are methods and work with `?.` on a `string?`. The rest are functions.
+
+`split` keeps empty pieces: `split("a,,b", ",")` has three elements, and splitting an empty string gives one empty element.
+
+## Case conversion
+
+`toUpper` and `toLower` convert one character at a time, without language rules. They cover Latin (including Latin-1 and the extended blocks), Greek, Cyrillic and Armenian. Other characters stay as they are, and so do those that would become two characters, such as `ß` in upper case.
