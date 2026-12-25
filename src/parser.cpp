@@ -3,6 +3,8 @@
 #include "utf8.hpp"
 
 #include <algorithm>
+#include <cmath>
+#include <cstdlib>
 #include <set>
 #include <stdexcept>
 
@@ -1443,8 +1445,14 @@ class Parser
                 fail(token, "integer literal is too large");
             }
         case TokenKind::FloatLiteral:
+        {
             advance();
-            return makeExpr(token, FloatLit{std::stod(token.text)});
+            // A value too small for a float rounds towards zero; std::stod would throw for it.
+            double value = std::strtod(token.text.c_str(), nullptr);
+            if (std::isinf(value))
+                fail(token, "float literal is too large");
+            return makeExpr(token, FloatLit{value});
+        }
         case TokenKind::StringLiteral:
             advance();
             return makeExpr(token, StringLit{token.text});
