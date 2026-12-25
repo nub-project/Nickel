@@ -16,6 +16,7 @@ struct Symbol
     bool isConst = false;
     std::string symbol; // program-wide global name of an imported constant, empty for the file's own variables
     bool *captured = nullptr; // the flag of the local declaration, set when a lambda uses the variable
+    int declared = -1;        // in Analyzer::declarations_, only when an index is wanted
 };
 
 // What a file offers to the files that import it.
@@ -30,6 +31,7 @@ struct Export
     } kind;
     std::string symbol;
     Type type = Type::Error; // Const only
+    int declared = -1;       // Const only
 };
 
 // "m1.Point" is the program-wide name of a class; people see "Point".
@@ -440,7 +442,7 @@ bool returns(const Block &block)
 class Analyzer
 {
   public:
-    explicit Analyzer(Project &project) : project_(project), exports_(project.modules.size())
+    Analyzer(Project &project, SymbolIndex *index) : project_(project), index_(index), exports_(project.modules.size())
     {
         for (const auto &entry : funcs_)
             builtins_.insert(entry.first);
@@ -455,6 +457,15 @@ class Analyzer
 
   private:
     Project &project_;
+    SymbolIndex *index_;
+    struct Declared
+    {
+        SymbolIndex::Location at;
+        std::string hover;
+    };
+    std::vector<Declared> declarations_;
+    // By program-wide name: "f:" functions, "t:" classes and enums, "m:Owner.name" members.
+    std::unordered_map<std::string, int> declaredAs_;
     size_t module_ = 0;
     std::string prefix_; // of the module being checked
     std::string file_;
@@ -535,6 +546,58 @@ class Analyzer
     };
     std::vector<PendingBounds> pendingBounds_;
     std::string currentClass_;           // program-wide name of the class whose method is being checked, or empty
+
+    // A name the compiler made up starts with '.' and is not in the source.
+    void refer(Pos at, const std::string &name, int declared)
+    {
+        if (index_ && declared >= 0 && at.line && name[0] != '.')
+            index_->references.push_back({{file_, at.line, at.col},
+                                          name,
+                                          declarations_[declared].hover,
+                                          declarations_[declared].at});
+    }
+
+    void refer(Pos at, const std::string &name, const std::string &key)
+    {
+        if (auto found = declaredAs_.find(key); found != declaredAs_.end())
+            refer(at, name, found->second);
+    }
+
+    int declare(Pos at, const std::string &name, std::string hover)
+    {
+        if (!index_ || !at.line)
+            return -1;
+        declarations_.push_back({{file_, at.line, at.col}, std::move(hover)});
+        int id = static_cast<int>(declarations_.size()) - 1;
+        refer(at, name, id);
+        return id;
+    }
+
+    void declare(Pos at, const std::string &name, std::string hover, const std::string &key)
+    {
+        if (int id = declare(at, name, std::move(hover)); id >= 0)
+            declaredAs_[key] = id;
+    }
+
+    static std::string signature(const std::string &name, const FuncDecl &func)
+    {
+        std::string text = "func " + name;
+        for (size_t i = 0; i < func.typeParams.size(); ++i)
+            text += (i ? ", " : "<") + func.typeParams[i].name;
+        if (!func.typeParams.empty())
+            text += ">";
+        text += "(";
+        for (size_t i = 0; i < func.params.size(); ++i)
+            text += (i ? ", " : "") + typeName(func.params[i].type) + " " + func.params[i].name;
+        text += ")";
+        return func.ret == Type::Void ? text : text + " -> " + typeName(func.ret);
+    }
+
+    static std::string fieldText(const std::string &owner, const Param &field, bool isStatic)
+    {
+        return std::string(isStatic ? "static " : "") + (field.isFinal ? "final " : "") + typeName(field.type) + " " +
+               owner + "." + field.name;
+    }
 
     template <class Node> void error(const Node &at, std::string message)
     {
@@ -751,7 +814,8 @@ class Analyzer
     }
 
     template <class Node>
-    void declareVar(const std::string &name, Type type, const Node &at, bool isConst = false, bool *captured = nullptr)
+    void declareVar(const std::string &name, Type type, const Node &at, Pos nameAt, bool isConst = false,
+                    bool *captured = nullptr)
     {
         narrowed_.erase(name);
         if (name == "this")
@@ -763,7 +827,8 @@ class Analyzer
         else if (funcTaken(name))
             error(at, "'" + name + "' is already the name of a function");
         else
-            scopes_.back()[name] = {type, isConst, "", captured};
+            scopes_.back()[name] = {type, isConst, "", captured,
+                                    declare(nameAt, name, (isConst ? "const " : "") + typeName(type) + " " + name)};
     }
 
     // Replaces the class names a type mentions with their program-wide names.
@@ -802,6 +867,7 @@ class Analyzer
         if (auto en = visibleEnums_.find(type.name); en != visibleEnums_.end())
         {
             bool nullable = type.nullable;
+            refer(type.at, type.name, "t:" + en->second);
             type = Type::enumType(en->second).withNullable(nullable);
             return true;
         }
@@ -811,6 +877,7 @@ class Analyzer
             error(at, "unknown type '" + type.name + "'");
             return false;
         }
+        refer(type.at, type.name, "t:" + visible->second);
         type.name = visible->second;
         if (auto it = classes_.find(type.name); it != classes_.end() && it->second.isStruct)
             type.kind = TypeKind::Struct;
@@ -1020,7 +1087,8 @@ class Analyzer
         for (StmtPtr &item : mod.program.items)
             if (auto *var = std::get_if<VarDecl>(&item->node); var && var->exported)
                 if (const Symbol *symbol = findSymbol(var->name))
-                    exports_[module_][var->name] = {Export::Kind::Const, prefix_ + var->name, symbol->type};
+                    exports_[module_][var->name] = {Export::Kind::Const, prefix_ + var->name, symbol->type,
+                                                    symbol->declared};
     }
 
     bool assignable(const Type &to, const Type &from) const
@@ -1155,6 +1223,15 @@ class Analyzer
                 continue;
             }
             const Export &item = found->second;
+            const std::string key = (item.kind == Export::Kind::Func ? "f:" : "t:") + item.symbol;
+            for (Pos at : {import.namesAt[i], import.localsAt[i]})
+            {
+                const std::string &written = at.col == import.namesAt[i].col ? exportedName : name;
+                if (item.kind == Export::Kind::Const)
+                    refer(at, written, item.declared);
+                else
+                    refer(at, written, key);
+            }
             if (item.kind == Export::Kind::Func)
                 visibleFuncs_[name] = item.symbol;
             else if (item.kind == Export::Kind::Class)
@@ -1162,7 +1239,7 @@ class Analyzer
             else if (item.kind == Export::Kind::Enum)
                 visibleEnums_[name] = item.symbol;
             else
-                scopes_[0][name] = {item.type, true, item.symbol};
+                scopes_[0][name] = {item.type, true, item.symbol, nullptr, item.declared};
         }
     }
 
@@ -1180,6 +1257,10 @@ class Analyzer
                 error(at, "'" + member + "' is listed twice in the enum '" + en.name + "'");
         if (en.members.empty())
             error(at, "the enum '" + en.name + "' has no values");
+        declare(en.nameAt, en.name, "enum " + en.name, "t:" + prefix_ + en.name);
+        for (size_t i = 0; i < en.members.size(); ++i)
+            declare(en.membersAt[i], en.members[i], en.name + "." + en.members[i],
+                    "m:" + prefix_ + en.name + "." + en.members[i]);
         visibleEnums_[en.name] = prefix_ + en.name;
         enums_[prefix_ + en.name] = en.members;
         if (en.exported)
@@ -1213,6 +1294,9 @@ class Analyzer
             error(at, "'" + cls.name + "' is already declared");
             return;
         }
+        declare(cls.nameAt, cls.name,
+                (cls.isStruct ? "struct " : cls.isInterface ? "interface " : "class ") + cls.name,
+                "t:" + prefix_ + cls.name);
         visibleClasses_[cls.name] = prefix_ + cls.name;
         classes_[prefix_ + cls.name].isInterface = cls.isInterface;
         classes_[prefix_ + cls.name].isStruct = cls.isStruct;
@@ -1417,6 +1501,7 @@ class Analyzer
                 error(at, "unknown class '" + cls.base + "'");
             else if (resolveTypeArgs(cls.baseArgs, base->second, at))
             {
+                refer(cls.baseAt, cls.base, "t:" + base->second);
                 info.base = base->second;
                 info.baseArgs = cls.baseArgs;
             }
@@ -1437,6 +1522,7 @@ class Analyzer
             std::vector<Type> args = i < cls.interfaceArgs.size() ? cls.interfaceArgs[i] : std::vector<Type>{};
             if (!resolveTypeArgs(args, found->second, at))
                 continue;
+            refer(cls.interfacesAt[i], name, "t:" + found->second);
             implemented.push_back(found->second);
             implementedArgs.push_back(std::move(args));
         }
@@ -1454,7 +1540,11 @@ class Analyzer
             if (clash)
                 error(at, "field '" + field.name + "' is declared twice in '" + cls.name + "'");
             else if (resolveType(field.type, at))
+            {
+                declare(field.at, field.name, fieldText(cls.name, field, false),
+                        "m:" + prefix_ + cls.name + "." + field.name);
                 info.fields.push_back(field);
+            }
         }
         std::unordered_set<std::string> classParams = std::move(typeParams_);
         typeParams_.clear(); // a static member belongs to no instantiation
@@ -1470,6 +1560,8 @@ class Analyzer
                 error(at, "field '" + field.name + "' is declared twice in '" + cls.name + "'");
             if (resolveType(field.type, at) && !clash)
             {
+                declare(field.at, field.name, fieldText(cls.name, field, true),
+                        "m:" + prefix_ + cls.name + "." + field.name);
                 info.staticFields.push_back(field);
                 if (field.isFinal)
                     finalStatics_.insert(prefix_ + cls.name + "." + field.name);
@@ -1494,6 +1586,8 @@ class Analyzer
                 ok = resolveType(p.type, at) && ok;
                 params.push_back(p.type);
             }
+            declare(method.nameAt, method.name, signature(cls.name + "." + method.name, method),
+                    "m:" + prefix_ + cls.name + "." + method.name);
             info.methodParams[method.name] = std::move(params);
             info.methodAccess[method.name] = method.access;
             if (method.isAbstract && !cls.isInterface)
@@ -1567,6 +1661,7 @@ class Analyzer
             if (!allowed)
                 error(at, "extern functions can only use int, float and string");
         }
+        declare(func.nameAt, func.name, signature(func.name, func), "f:" + prefix_ + func.name);
         funcs_[prefix_ + func.name] = std::move(sig);
         visibleFuncs_[func.name] = prefix_ + func.name;
         if (inCore_)
@@ -1616,7 +1711,7 @@ class Analyzer
                 error(*n.init, "'for' ... 'in' needs a string, an array or a list but got " + quote(init));
                 n.type = Type::Error;
             }
-            declareVar(n.name, n.type, s, n.isConst, &n.captured);
+            declareVar(n.name, n.type, s, n.nameAt, n.isConst, &n.captured);
             return;
         }
         resolveType(n.type, s);
@@ -1639,7 +1734,7 @@ class Analyzer
                               ? "a field of " + typeName(n.type) + " cannot be null, add '= ...'"
                               : "its elements would start as null, write the element type "
                                 "with a '?' or add '= ...'"));
-        declareVar(n.name, n.type, s, n.isConst, &n.captured);
+        declareVar(n.name, n.type, s, n.nameAt, n.isConst, &n.captured);
         if (nonNullInit)
             narrow(n.name);
     }
@@ -1776,7 +1871,7 @@ class Analyzer
         scopes_.emplace_back();
         lambdas_.push_back({scopes_.size() - 1, &n});
         for (Param &p : n.params)
-            declareVar(p.name, p.type, e, false, &p.captured);
+            declareVar(p.name, p.type, e, p.at, false, &p.captured);
 
         bool failed = false;
         if (n.value && ret)
@@ -1978,7 +2073,7 @@ class Analyzer
                 handled.push_back(clause.type);
             }
             scopes_.emplace_back();
-            declareVar(clause.name, clause.type, s, false, &clause.captured);
+            declareVar(clause.name, clause.type, s, clause.nameAt, false, &clause.captured);
             narrowed_ = atHandlers;
             checkBlock(clause.body);
             scopes_.pop_back();
@@ -2145,7 +2240,7 @@ class Analyzer
         if (self)
             scopes_.back()["this"] = {*self, true, "", &n.capturesThis};
         for (Param &p : n.params)
-            declareVar(p.name, p.type, s, false, &p.captured);
+            declareVar(p.name, p.type, s, p.at, false, &p.captured);
         for (StmtPtr &stmt : n.body.stmts)
             checkStmt(*stmt);
         scopes_.pop_back();
@@ -2280,10 +2375,15 @@ class Analyzer
                 return Type::Error;
             }
             n.enumValue = static_cast<int>(at - names.begin());
+            refer({n.base->line, n.base->col}, id->name, "t:" + enumName);
+            refer(n.nameAt, n.name, "m:" + enumName + "." + n.name);
             return Type::enumType(enumName);
         }
         if (auto *id = std::get_if<Ident>(&n.base->node); id && !find(id->name) && visibleClasses_.count(id->name))
+        {
+            refer({n.base->line, n.base->col}, id->name, "t:" + visibleClasses_.at(id->name));
             return inferStaticField(n, e, visibleClasses_.at(id->name));
+        }
         Type base = valueOf(*n.base);
         if (base == Type::Error)
             return Type::Error;
@@ -2305,6 +2405,7 @@ class Analyzer
         FieldRef found = findField(base.name, n.name);
         if (found.field)
         {
+            refer(n.nameAt, n.name, "m:" + found.owner + "." + n.name);
             Type type = fieldType(base, found, e);
             return n.optional ? type.withNullable(true) : type;
         }
@@ -2395,6 +2496,7 @@ class Analyzer
                                      accessName(field.access));
                     checkStaticReach(e, owner);
                     n.staticSymbol = owner + "." + n.name;
+                    refer(n.nameAt, n.name, "m:" + n.staticSymbol);
                     return field.type;
                 }
         error(e, "class '" + shortName(className) + "' has no static field '" + n.name + "'");
@@ -2408,6 +2510,7 @@ class Analyzer
         if (!found.info && hasStaticField(className, n.callee))
         {
             Member member{std::move(n.args[0]), n.callee};
+            member.nameAt = n.nameAt;
             n.target = makeTarget(e, std::move(member));
             n.target->type = inferStaticField(std::get<Member>(n.target->node), *n.target, className);
             n.args.erase(n.args.begin());
@@ -2424,6 +2527,7 @@ class Analyzer
             return Type::Error;
         }
         checkStaticReach(e, found.owner);
+        refer(n.nameAt, n.callee, "m:" + found.owner + "." + n.callee);
         n.args.erase(n.args.begin());
         n.method = false;
         n.symbol = found.owner + "." + n.callee;
@@ -2456,6 +2560,7 @@ class Analyzer
             error(e, "unknown type '" + n.name + "'");
             return Type::Error;
         }
+        refer({e.line, e.col}, n.name, "t:" + visible->second);
         n.name = visible->second;
         if (!resolveTypeArgs(n.typeArgs, n.name, e))
         {
@@ -2493,6 +2598,8 @@ class Analyzer
         {
             FieldRef found = findField(n.name, init.name);
             const Param *field = found.field;
+            if (field)
+                refer({init.line, init.col}, init.name, "m:" + found.owner + "." + init.name);
             Type fieldType = field ? substitute(field->type, bindingsFor(result, found.owner)) : Type::Error;
             Type value = valueOf(*init.value, field ? &fieldType : nullptr);
             if (!field)
@@ -2525,6 +2632,7 @@ class Analyzer
             error(e, "unknown type '" + n.name + "'");
             return Type::Error;
         }
+        refer(n.nameAt, n.name, "t:" + visible->second);
         n.name = visible->second;
         if (!resolveTypeArgs(n.typeArgs, n.name, e))
         {
@@ -2665,7 +2773,9 @@ class Analyzer
         const Type *type = find(n.name);
         if (!type)
             return inferFunctionName(n, e);
-        n.symbol = findSymbol(n.name)->symbol;
+        const Symbol &symbol = *findSymbol(n.name);
+        refer({e.line, e.col}, n.name, symbol.declared);
+        n.symbol = symbol.symbol;
         capture(n.name, e);
         return type->nullable && narrowed_.count(n.name) ? type->withNullable(false) : *type;
     }
@@ -2710,6 +2820,7 @@ class Analyzer
         }
         if (sig.ret == Type::Error || std::find(sig.params.begin(), sig.params.end(), Type::Error) != sig.params.end())
             return Type::Error;
+        refer({e.line, e.col}, n.name, "f:" + visible->second);
         n.symbol = visible->second;
         n.isFunction = true;
         return Type::function(sig.params, sig.ret);
@@ -3095,6 +3206,7 @@ class Analyzer
             error(e, kindName(lookupFrom) + " '" + shortName(lookupFrom) + "' has no method '" + n.callee + "'");
             return Type::Error;
         }
+        refer(n.nameAt, n.callee, "m:" + found.owner + "." + n.callee);
         const ClassInfo &info = *found.info;
         if (info.staticMethods.count(n.callee))
             error(e, "'" + n.callee + "' is static, call it as " + shortName(found.owner) + "." + n.callee + "(...)");
@@ -3155,7 +3267,10 @@ class Analyzer
             }
             if (auto *id = std::get_if<Ident>(&n.args[0]->node);
                 id && !n.isSuper && !find(id->name) && visibleClasses_.count(id->name))
+            {
+                refer({n.args[0]->line, n.args[0]->col}, id->name, "t:" + visibleClasses_.at(id->name));
                 return inferStaticCall(n, e, visibleClasses_.at(id->name));
+            }
             receiver = valueOf(*n.args[0]);
             const Type *bound = receiver->kind == TypeKind::Param && typeParams_.count(receiver->name) &&
                                         paramBounds_.count(receiver->name)
@@ -3197,6 +3312,7 @@ class Analyzer
                         }
                         // The receiver is checked and may have been rewritten, so it is not checked again.
                         Member member{std::move(n.args[0]), n.callee};
+                        refer(n.nameAt, n.callee, "m:" + found.owner + "." + n.callee);
                         n.target = makeTarget(e, std::move(member));
                         n.target->type = fieldType(*receiver, found, e);
                         n.args.erase(n.args.begin());
@@ -3334,6 +3450,7 @@ class Analyzer
         }
 
         const FuncSig &sig = it->second;
+        refer(n.method || coreSymbol ? n.nameAt : Pos{e.line, e.col}, n.callee, "f:" + it->first);
         if (coreSymbol)
             n.symbol = *coreSymbol;
         else if (!builtins_.count(n.callee) || visible->second != n.callee)
@@ -3447,7 +3564,7 @@ class Analyzer
 
 } // namespace
 
-std::vector<Diagnostic> analyze(Project &project)
+std::vector<Diagnostic> analyze(Project &project, SymbolIndex *index)
 {
-    return Analyzer(project).run();
+    return Analyzer(project, index).run();
 }
