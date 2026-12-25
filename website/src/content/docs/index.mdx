@@ -7,16 +7,16 @@ hero:
   image:
     file: ../../assets/icon.png
   actions:
-    - text: Install
-      link: https://github.com/nub-project/Nickel/releases
-      icon: external
     - text: Get started
       link: /Nickel/getting-started/
       icon: right-arrow
+    - text: Install
+      link: https://github.com/nub-project/Nickel/releases
+      icon: external
       variant: minimal
 ---
 
-Nickel checks types and `null` before your program runs, frees memory for you and builds a native executable. It suits command line tools and other programs where you want those checks without managing memory by hand.
+import { Card, CardGrid } from '@astrojs/starlight/components';
 
 ```nl run
 Map<string, int> counts = new Map<string, int>();
@@ -35,8 +35,17 @@ or: 1
 not: 1
 ```
 
-The program counts words with the built-in `Map`, which keeps its keys in the order they were added.
-
-- [Language tour](/Nickel/language/): the whole language on one page.
-- [Tutorial](/Nickel/getting-started/tutorial/): build a program with a file, error handling and tests.
-- [Standard library](/Nickel/standard-library/): what you get without writing it yourself.
+<CardGrid>
+  <Card title="Checked before it runs" icon="approve-check">
+    Types and `null` are checked at compile time.
+  </Card>
+  <Card title="Native executables" icon="rocket">
+    The compiler emits LLVM IR and `clang` turns it into a program for Linux or Windows.
+  </Card>
+  <Card title="No manual memory" icon="setting">
+    A garbage collector frees what the program no longer uses.
+  </Card>
+  <Card title="Tools built in" icon="puzzle">
+    `nickel format` formats source files and `nickel test` runs tests.
+  </Card>
+</CardGrid>

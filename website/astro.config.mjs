@@ -10,6 +10,7 @@ export default defineConfig({
 			title: 'Nickel',
 			logo: { src: './src/assets/icon.png' },
 			favicon: '/favicon.png',
+			customCss: ['./src/styles/custom.css'],
 			social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/nub-project/Nickel' }],
 			// Shiki has no Nickel grammar; TypeScript is the closest one.
 			expressiveCode: { shiki: { langAlias: { nl: 'typescript', 'nl-fragment': 'typescript' } } },
