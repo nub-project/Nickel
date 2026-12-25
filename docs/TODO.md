@@ -314,7 +314,7 @@ Releases 0.9.0 to 1.0.0. Behaviour of each feature is in docs/SPEC.md, hard deci
 
 ## feat: documentation site
 
-- [ ] feat: create the Astro Starlight site and the GitHub Pages workflow
+- [x] feat: create the Astro Starlight site and the GitHub Pages workflow
   - Do: `website/` as an Astro project with the Starlight theme (use `npm create astro` style defaults with the latest stable versions, commit package-lock.json). Configure `site: "https://nikitaberezhnyj.github.io"` and `base: "/Nickel"`, the logo and favicon from assets/icon.png, a sidebar with the sections Getting started, Language, Standard library, Tools, Reference, and a splash landing page with the language in one sentence, a short example and an install link. Add `.github/workflows/docs.yml`: build the site on pushes and pull requests, deploy to GitHub Pages (`actions/upload-pages-artifact` and `actions/deploy-pages`) only on pushes to `main`. Keep .gitignore entries for `node_modules`, `dist` and `.astro`.
   - Done when: the site builds with no warnings about missing pages and the workflow is valid.
   - Check: `npm --prefix website ci && npm --prefix website run build`
