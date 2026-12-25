@@ -205,6 +205,7 @@ Constants, classes and modules
     main file; other files hold imports, declarations and variable or constant declarations. func, class, struct,
     interface, enum, const and extern func can be exported.
   - extern func declares a C function the linker resolves; it is meant for the standard library.
+    A returned string is copied and repaired like input; a null pointer is an error.
   - test "name" { ... } is a test block: a function with no parameters and no result that sees the declarations of its
     file and its imports. It may appear only at the top level of a file named *.test.nl, and the names in a file are
     unique string literals. 'test' is not reserved: it starts a block only at the top level when a string literal

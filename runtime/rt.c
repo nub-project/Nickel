@@ -495,6 +495,17 @@ char *nl_input(void)
     return valid_utf8(buffer, strlen(buffer));
 }
 
+// A string returned by a foreign C function may be NULL, malformed or in a buffer it reuses, so it is copied.
+char *nl_extern_string(const char *text)
+{
+    if (!text)
+    {
+        raise("extern function returned null");
+        return dummy_text;
+    }
+    return valid_utf8(text, strlen(text));
+}
+
 // The program's arguments without its own name.
 static char **program_args;
 static int64_t program_arg_count;
