@@ -391,6 +391,10 @@ static int32_t decode_utf8(const char *text, int *size)
             return 0xFFFD;
         point = (point << 6) | (p[i] & 0x3F);
     }
+    // Overlong forms, surrogates and values past the last code point.
+    static const int32_t smallest[] = {0, 0x80, 0x800, 0x10000};
+    if (point < smallest[extra] || (point >= 0xD800 && point <= 0xDFFF) || point > 0x10FFFF)
+        return 0xFFFD;
     *size = extra + 1;
     return point;
 }

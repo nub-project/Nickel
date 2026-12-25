@@ -292,7 +292,7 @@ add_golden_test(check_closures_errors test/sema/closures_errors.nl --check test/
 add_golden_test(run_modules_function_values test/modules/function_values/main.nl "" test/modules/function_values/main.expected)
 
 # The same programs again with a collection before every allocation, which exposes any value the collector forgets.
-set(stress_tests gc arrays classes inheritance text error_objects try_catch nullable structs structs_inline switch_expr static_members abstract_final constructors_overload interfaces_extend wrapping primitive_methods generic_functions generic_types bounds builtin_interfaces core_library list_sort map set function_values closures list_function_methods unicode_escapes case_mapping char_methods string_helpers string_split_join io_runtime std_io std_io_errors std_os std_random assertions out_of_memory error_utf8 extern_strings)
+set(stress_tests gc arrays classes inheritance text error_objects try_catch nullable structs structs_inline switch_expr static_members abstract_final constructors_overload interfaces_extend wrapping primitive_methods generic_functions generic_types bounds builtin_interfaces core_library list_sort map set function_values closures list_function_methods unicode_escapes case_mapping char_methods string_helpers string_split_join io_runtime std_io std_io_errors std_os std_random assertions out_of_memory error_utf8 extern_strings utf8_strict)
 foreach(name ${stress_tests})
   add_golden_test(stress_${name} test/run/${name}.nl "" test/run/${name}.expected)
   set_tests_properties(stress_${name} PROPERTIES ENVIRONMENT NL_GC_STRESS=1)
@@ -313,6 +313,7 @@ add_test(NAME cli_program_args
     -P ${CMAKE_SOURCE_DIR}/test/cli_program_args.cmake)
 add_golden_test(run_error_utf8 test/run/error_utf8.nl "" test/run/error_utf8.expected)
 add_golden_test(run_extern_strings test/run/extern_strings.nl "" test/run/extern_strings.expected)
+add_golden_test(run_utf8_strict test/run/utf8_strict.nl "" test/run/utf8_strict.expected)
 add_golden_test(run_out_of_memory test/run/out_of_memory.nl "" test/run/out_of_memory.expected)
 add_golden_test(run_overflow test/run/overflow.nl "" test/run/overflow.expected)
 add_golden_test(run_stack_overflow test/run/stack_overflow.nl "" test/run/stack_overflow.expected)
