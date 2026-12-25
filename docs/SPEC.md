@@ -100,5 +100,3 @@ These were settled before this round and stay as they are.
 
 - v0.8.0 is complete on `dev` (`VERSION` is 0.8.0); all 141 tests pass on Windows.
 - `website/src/content/docs/reference/grammar.md` is the complete description of the language.
-- `README.md` repeats a lot of the language tour and documents the old flags; it is shortened in v1.0.0.
-- `CONTRIBUTING.md` is generic fork instructions without any project rules.

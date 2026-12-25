@@ -22,8 +22,8 @@ Options come from the `.editorconfig` files going up from each file (for standar
 | Key | Default | Other values |
 | --- | --- | --- |
 | `indent_style` | `space` | `tab` |
-| `indent_size` | `4` | a number |
-| `tab_width` | width of a tab | a number |
+| `indent_size` | `4` | a number, or `tab` to use `tab_width` |
+| `tab_width` | not set | a number; used with `indent_style = tab` or `indent_size = tab` |
 | `max_line_length` | `120` | a number, `off` |
 | `end_of_line` | `lf` | `crlf` |
 | `insert_final_newline` | `true` | `false` |
