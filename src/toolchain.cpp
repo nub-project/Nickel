@@ -27,20 +27,18 @@ const char *runtimeSource =
 #include "runtime_source.inc"
     ;
 
-// The command line in the encoding the C library expects: UTF-16 on Windows, so Cyrillic paths survive.
-using Native = fs::path::string_type;
-
-Native native(const std::string &utf8)
-{
-    return pathFromUtf8(utf8).native();
-}
-
 #ifdef _WIN32
 const char *cCompiler = "gcc";
 const std::vector<std::string> libraries; // MinGW's C library already contains the math functions
 // The IR carries no target triple. Windows needs the MinGW one so the object links with MinGW's gcc.
 // -Wno-override-module: clang gives triple-less IR the host triple first, then warns when --target replaces it.
 const std::vector<std::string> irFlags = {"-Wno-override-module", "--target=x86_64-w64-windows-gnu"};
+
+// UTF-16, the encoding the wide C library functions expect, so Cyrillic paths survive.
+std::wstring native(const std::string &utf8)
+{
+    return pathFromUtf8(utf8).native();
+}
 
 // The spawned program splits its command line by the C runtime rules: backslashes are literal unless before a quote.
 std::wstring argument(const std::wstring &text)
@@ -104,7 +102,7 @@ const char *cCompiler = "cc";
 const std::vector<std::string> libraries = {"-lm"}; // extern functions from std/math live in libm
 const std::vector<std::string> irFlags = {"-Wno-override-module", "-fPIC"};
 
-int shell(const Native &command)
+int shell(const std::string &command)
 {
     int status = std::system(command.c_str());
     return WIFEXITED(status) ? WEXITSTATUS(status) : 1;
