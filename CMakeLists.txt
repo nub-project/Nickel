@@ -166,6 +166,7 @@ add_golden_test(check_optional_target test/parser/optional_target.nl --check tes
 add_golden_test(run_core_names test/modules/core_names/main.nl "" test/modules/core_names/main.expected)
 add_golden_test(check_this_name test/parser/this_name.nl --check test/golden/parser_this_name.check)
 add_golden_test(check_repeated_modifiers test/parser/repeated_modifiers.nl --check test/golden/parser_repeated_modifiers.check)
+add_golden_test(check_nul_in_string test/sema/nul_in_string.nl --check test/golden/sema_nul_in_string.check)
 add_golden_test(check_ok test/sema/ok.nl --check test/golden/sema_ok.check)
 add_golden_test(check_errors test/sema/errors.nl --check test/golden/sema_errors.check)
 add_golden_test(run_features test/run/features.nl "" test/run/features.expected)
