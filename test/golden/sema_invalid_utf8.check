@@ -1,0 +1,4 @@
+test/sema/invalid_utf8.nl:1:12: error: a string literal must be valid UTF-8
+test/sema/invalid_utf8.nl:2:13: error: a string literal must be valid UTF-8
+test/sema/invalid_utf8.nl:3:12: error: a string literal must be valid UTF-8
+test/sema/invalid_utf8.nl:4:19: error: a string literal must be valid UTF-8

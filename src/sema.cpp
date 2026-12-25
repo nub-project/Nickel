@@ -1,4 +1,5 @@
 #include "sema.hpp"
+#include "utf8.hpp"
 
 #include <algorithm>
 #include <optional>
@@ -2184,7 +2185,12 @@ class Analyzer
 
     Type infer(IntLit &, const Expr &) { return Type::Int; }
     Type infer(FloatLit &, const Expr &) { return Type::Float; }
-    Type infer(StringLit &, const Expr &) { return Type::String; }
+    Type infer(StringLit &n, const Expr &e)
+    {
+        if (!isValidUtf8(n.value))
+            error(e, "a string literal must be valid UTF-8");
+        return Type::String;
+    }
 
     // The type whose methods a value prints through: its own for an object, the bound for a type parameter.
     std::optional<Type> textView(const Type &t) const

@@ -152,6 +152,7 @@ add_golden_test(check_function_types test/sema/function_types.nl --check test/go
 add_golden_test(check_function_types_errors test/sema/function_types_errors.nl --check test/golden/sema_function_types_errors.check)
 add_golden_test(check_lambdas test/sema/lambdas.nl --check test/golden/sema_lambdas.check)
 add_golden_test(check_lambdas_errors test/sema/lambdas_errors.nl --check test/golden/sema_lambdas_errors.check)
+add_golden_test(check_invalid_utf8 test/sema/invalid_utf8.nl --check test/golden/sema_invalid_utf8.check)
 add_golden_test(check_ok test/sema/ok.nl --check test/golden/sema_ok.check)
 add_golden_test(check_errors test/sema/errors.nl --check test/golden/sema_errors.check)
 add_golden_test(run_features test/run/features.nl "" test/run/features.expected)

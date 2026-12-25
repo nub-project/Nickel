@@ -18,8 +18,20 @@ inline int32_t decodeUtf8(const std::string &text, size_t at, size_t &size)
             return 0xFFFD;
         point = (point << 6) | (next & 0x3F);
     }
+    // Overlong forms, surrogates and values past the last code point.
+    static const int32_t smallest[] = {0, 0x80, 0x800, 0x10000};
+    if (point < smallest[extra] || (point >= 0xD800 && point <= 0xDFFF) || point > 0x10FFFF)
+        return 0xFFFD;
     size = extra + 1;
     return point;
+}
+
+inline bool isValidUtf8(const std::string &text)
+{
+    for (size_t at = 0, size; at < text.size(); at += size)
+        if (decodeUtf8(text, at, size) == 0xFFFD && size == 1)
+            return false;
+    return true;
 }
 
 inline size_t utf8Length(const std::string &text)

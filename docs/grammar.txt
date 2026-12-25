@@ -87,7 +87,7 @@ Notes
     literal must fit in int. A hexadecimal or binary literal is a 64-bit pattern, so 0xFFFFFFFFFFFFFFFF is -1 and
     0x8000000000000000 is the smallest int. A missing digit, a digit of another base and too many digits are errors.
   - A string is a sequence of characters (Unicode code points) stored as UTF-8, and is always valid: input that is not is
-    repaired with U+FFFD. len, s[i], substring and indexOf count characters. + joins two strings, += appends. A template
+    repaired with U+FFFD; a literal that is not valid UTF-8 is an error. len, s[i], substring and indexOf count characters. + joins two strings, += appends. A template
     literal is always a string:
     each ${expression} is converted to text, so `n = ${n}` works for any type. Escapes in templates: \` and \$.
   - \u{X} in a string, char or template literal is the character with that code point: 1 to 6 hexadecimal digits, at most
