@@ -299,7 +299,7 @@ Releases 0.9.0 to 1.0.0. Behaviour of each feature is in docs/SPEC.md, hard deci
 - [x] fix: harden the compiler driver
   - Do: Review src/toolchain.cpp, src/loader.cpp, src/main.cpp and src/pathutil.hpp for what a hostile source file, path, file name or environment variable could do: shell quoting of paths and the `NL_CFLAGS` variable passed to clang and the C compiler, predictable or shared temporary names, symbolic links in import paths, import paths that escape the project, huge files and deep nesting. Fix what is exploitable, and write each finding with its decision in docs/PROGRESS.md. Add regression tests for each fix.
   - Done when: each finding is fixed or recorded as accepted with a reason, and the suite passes.
-- [ ] fix: harden the runtime and the file API
+- [x] fix: harden the runtime and the file API
   - Do: Review runtime/rt.c and lib/*.nl for: size arithmetic that can overflow in allocation, list growth and string building, out-of-bounds reads in UTF-8 handling, the collector's header and root handling, the file table (stale or negative handles, use after close), environment and argument handling, `extern func` string lifetimes. Fix what can corrupt memory or leak files, and add a test for each fix.
   - Done when: each finding is fixed or recorded as accepted with a reason, and the suite passes.
 - [ ] docs: describe the security model in SECURITY.md
