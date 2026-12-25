@@ -10,25 +10,9 @@ namespace
 
 constexpr int maxDepth = 32;
 
-template <class N> N copyNode(const N &n);
 Block copyBlock(const Block &b);
-
-ExprPtr copyExpr(const ExprPtr &e)
-{
-    if (!e)
-        return nullptr;
-    auto out = std::make_unique<Expr>(Expr{IntLit{0}, e->line, e->col, e->type});
-    out->node = std::visit([](const auto &n) -> decltype(out->node) { return copyNode(n); }, e->node);
-    return out;
-}
-
-std::vector<ExprPtr> copyExprs(const std::vector<ExprPtr> &list)
-{
-    std::vector<ExprPtr> out;
-    for (const ExprPtr &e : list)
-        out.push_back(copyExpr(e));
-    return out;
-}
+ExprPtr copyExpr(const ExprPtr &e);
+std::vector<ExprPtr> copyExprs(const std::vector<ExprPtr> &list);
 
 template <class N> N copyNode(const N &n)
 {
@@ -72,6 +56,24 @@ template <class N> N copyNode(const N &n)
         return {n.params, copyExpr(n.value), copyBlock(n.body), n.captures};
     else
         return n;
+}
+
+
+ExprPtr copyExpr(const ExprPtr &e)
+{
+    if (!e)
+        return nullptr;
+    auto out = std::make_unique<Expr>(Expr{IntLit{0}, e->line, e->col, e->type});
+    out->node = std::visit([](const auto &n) -> decltype(out->node) { return copyNode(n); }, e->node);
+    return out;
+}
+
+std::vector<ExprPtr> copyExprs(const std::vector<ExprPtr> &list)
+{
+    std::vector<ExprPtr> out;
+    for (const ExprPtr &e : list)
+        out.push_back(copyExpr(e));
+    return out;
 }
 
 StmtPtr copyStmt(const StmtPtr &s)
