@@ -1079,6 +1079,12 @@ char *nl_replace(const char *text, const char *old, const char *replacement)
     if (old_length)
         for (const char *p = strstr(text, old); p; p = strstr(p + old_length, old))
             ++count;
+    // The size in bytes must not wrap around to a small block.
+    if (count && new_length > SIZE_MAX / 4 / count)
+    {
+        raise_out_of_memory();
+        return NULL;
+    }
     char *result = nl_alloc(strlen(text) - count * old_length + count * new_length + 1);
     if (!result)
         return NULL;
@@ -1371,7 +1377,14 @@ char *nl_join(const NlList *list, const char *separator)
     char *const *parts = (char *const *)list->data;
     size_t separator_length = strlen(separator), total = 0;
     for (int64_t i = 0; i < list->length; ++i)
+    {
         total += strlen(parts[i]) + (i ? separator_length : 0);
+        if (total > SIZE_MAX / 4)
+        {
+            raise_out_of_memory();
+            return NULL;
+        }
+    }
     char *result = nl_alloc(total + 1);
     if (!result)
         return NULL;
