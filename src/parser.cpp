@@ -355,6 +355,15 @@ class Parser
         return advance();
     }
 
+    // At a modifier keyword.
+    void setModifier(bool &flag)
+    {
+        const Token &token = advance();
+        if (flag)
+            errors_.push_back({token.line, token.col, "'" + token.text + "' is written twice", ""});
+        flag = true;
+    }
+
     // A name being declared. Sema rejects 'this' for variables itself; every other declaration is checked here.
     std::string declaredName(const std::string &what)
     {
@@ -798,7 +807,7 @@ class Parser
     {
         ClassDecl node;
         while (check(TokenKind::KwAbstract) || check(TokenKind::KwFinal))
-            (advance().kind == TokenKind::KwAbstract ? node.isAbstract : node.isFinal) = true;
+            setModifier(check(TokenKind::KwAbstract) ? node.isAbstract : node.isFinal);
         if (!check(TokenKind::KwClass) && !check(TokenKind::KwInterface) && !check(TokenKind::KwStruct))
             fail(peek(), "expected 'class' but found " + describe(peek()));
         const Token &keyword = advance();
@@ -854,14 +863,14 @@ class Parser
             bool isOverride = false, isFinal = false, isAbstract = false, isStatic = false;
             for (;;)
             {
-                if (match(TokenKind::KwStatic))
-                    isStatic = true;
-                else if (match(TokenKind::KwOverride))
-                    isOverride = true;
-                else if (match(TokenKind::KwFinal))
-                    isFinal = true;
-                else if (match(TokenKind::KwAbstract))
-                    isAbstract = true;
+                if (check(TokenKind::KwStatic))
+                    setModifier(isStatic);
+                else if (check(TokenKind::KwOverride))
+                    setModifier(isOverride);
+                else if (check(TokenKind::KwFinal))
+                    setModifier(isFinal);
+                else if (check(TokenKind::KwAbstract))
+                    setModifier(isAbstract);
                 else
                     break;
             }
