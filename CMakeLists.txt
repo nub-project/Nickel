@@ -46,7 +46,9 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
 endif()
 # Ship binaries that do not depend on a libstdc++ DLL or .so found on the user's machine.
 if(WIN32)
-  target_link_options(nickel PRIVATE -static)
+  # Code nested up to the parser's limit needs as much stack as Linux gives by default.
+  set(NICKEL_STACK -Wl,--stack,8388608)
+  target_link_options(nickel PRIVATE -static ${NICKEL_STACK})
 elseif(UNIX AND NOT APPLE)
   target_link_options(nickel PRIVATE -static-libstdc++ -static-libgcc)
 endif()
@@ -108,6 +110,11 @@ add_golden_test(check_test_blocks_ordinary_file test/modules/test_blocks/ordinar
 add_golden_test(check_test_blocks_imported_file test/modules/test_blocks/ordinary_import.nl --check test/modules/test_blocks/imported_file.check)
 add_golden_test(check_test_blocks_duplicate test/modules/test_blocks/duplicate.test.nl --check test/modules/test_blocks/duplicate.check)
 add_golden_test(check_test_blocks_name test/modules/test_blocks/name.test.nl --check test/modules/test_blocks/name.check)
+# Inputs that once crashed the compiler front end, found by tools/fuzz.
+foreach(name deep_parens long_chain)
+  add_golden_test(check_fuzz_${name} test/fuzz/${name}.nl --check test/fuzz/${name}.check)
+endforeach()
+
 add_golden_test(check_test_blocks_body test/modules/test_blocks/body.test.nl --check test/modules/test_blocks/body.check)
 add_golden_test(check_test_blocks_import test/modules/test_blocks/import.nl --check test/modules/test_blocks/import.check)
 add_golden_test(check_test_blocks_run test/modules/test_blocks/valid.test.nl "" test/modules/test_blocks/run.check)
@@ -398,7 +405,7 @@ if(NICKEL_BUILD_FUZZ)
     target_compile_options(fuzz_frontend_tool PRIVATE -fsanitize=undefined -fsanitize-undefined-trap-on-error)
   endif()
   if(WIN32)
-    target_link_options(fuzz_frontend_tool PRIVATE -static)
+    target_link_options(fuzz_frontend_tool PRIVATE -static ${NICKEL_STACK})
   endif()
   add_test(NAME fuzz_frontend
     COMMAND fuzz_frontend_tool ${CMAKE_SOURCE_DIR}/test ${CMAKE_BINARY_DIR}/fuzz --count 4000)

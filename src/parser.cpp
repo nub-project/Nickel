@@ -13,6 +13,14 @@ struct Abort
 {
 };
 
+// Not an Abort: neither recovery nor a failed guess may continue from it.
+struct TooDeep
+{
+};
+
+// The tree is walked recursively by every later pass, so its height is bounded here.
+constexpr int MaxDepth = 500;
+
 struct InfixInfo
 {
     int lbp; // left binding power: how strongly the operator pulls the left operand
@@ -124,19 +132,25 @@ class Parser
     ParseResult run()
     {
         Program program;
-        while (!check(TokenKind::Eof))
+        try
         {
-            size_t start = pos_;
-            try
+            while (!check(TokenKind::Eof))
             {
-                program.items.push_back(parseItem());
+                size_t start = pos_;
+                try
+                {
+                    program.items.push_back(parseItem());
+                }
+                catch (Abort &)
+                {
+                    synchronize();
+                    if (pos_ == start)
+                        advance();
+                }
             }
-            catch (Abort &)
-            {
-                synchronize();
-                if (pos_ == start)
-                    advance();
-            }
+        }
+        catch (TooDeep &)
+        {
         }
         checkTypeParamNames(program);
         std::stable_sort(errors_.begin(), errors_.end(), [](const Diagnostic &a, const Diagnostic &b)
@@ -151,6 +165,40 @@ class Parser
     int forEachCount_ = 0;
     int testCount_ = 0;
     std::vector<Diagnostic> errors_;
+    int depth_ = 0; // how deep in the tree the node being parsed is
+    int peak_ = 0;  // the deepest node of the innermost subtree being measured
+
+    // One level down for as long as it lives, measuring the subtree parsed under it.
+    struct Level
+    {
+        Parser &parser;
+        int outerPeak;
+        explicit Level(Parser &p) : parser(p), outerPeak(p.peak_)
+        {
+            p.peak_ = ++p.depth_;
+            p.checkDepth();
+        }
+        ~Level()
+        {
+            --parser.depth_;
+            parser.peak_ = std::max(parser.peak_, outerPeak);
+        }
+    };
+
+    void checkDepth()
+    {
+        if (peak_ <= MaxDepth)
+            return;
+        errors_.push_back({peek().line, peek().col, "the code is nested too deeply", ""});
+        throw TooDeep{};
+    }
+
+    // A loop made the subtree parsed so far a child of a new node.
+    void wrap()
+    {
+        ++peak_;
+        checkDepth();
+    }
 
     struct Mark
     {
@@ -376,6 +424,7 @@ class Parser
     // an array of two lists of int.
     Type parseType()
     {
+        Level level(*this);
         if (check(TokenKind::KwFunc))
         {
             Type type = parseFunctionType();
@@ -396,6 +445,7 @@ class Parser
         std::vector<std::pair<long long, bool>> dimensions; // length (0 means a list) and whether it is followed by ?
         while (match(TokenKind::LBracket))
         {
+            wrap();
             if (match(TokenKind::RBracket))
             {
                 dimensions.push_back({0, match(TokenKind::Question)});
@@ -880,6 +930,7 @@ class Parser
 
     Block parseBlock()
     {
+        Level level(*this);
         expect(TokenKind::LBrace, "'{'");
         Block block;
         while (!check(TokenKind::RBrace) && !check(TokenKind::Eof))
@@ -1130,6 +1181,7 @@ class Parser
     // Pratt loop: keep absorbing operators whose binding power is at least minBp.
     ExprPtr parseExpression(int minBp = 0)
     {
+        Level level(*this);
         if (startsLambda())
             return parseLambda();
         ExprPtr lhs = parsePrefix();
@@ -1140,6 +1192,7 @@ class Parser
             if (!info || info->lbp < minBp)
                 break;
             advance();
+            wrap();
             ExprPtr rhs = parseExpression(info->rightAssoc ? info->lbp : info->lbp + 1);
             if (isAssignOp(op.kind))
             {
@@ -1214,6 +1267,10 @@ class Parser
             if (check(TokenKind::Lt) && std::holds_alternative<Ident>(expr->node))
                 tryTypeArgs(typeArgs, TokenKind::LParen);
             const Token &token = peek();
+            if (token.kind == TokenKind::LParen || token.kind == TokenKind::Dot ||
+                token.kind == TokenKind::QuestionDot || token.kind == TokenKind::LBracket ||
+                token.kind == TokenKind::PlusPlus || token.kind == TokenKind::MinusMinus)
+                wrap();
             if (token.kind == TokenKind::LParen)
             {
                 auto *callee = std::get_if<Ident>(&expr->node);

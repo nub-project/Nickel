@@ -262,6 +262,10 @@ Generics
     the class and its subclasses, and cannot use the type parameters.
   - Instantiations that nest more than 32 deep are an error.
 
+Limits
+  - Blocks, expressions and types may nest 500 deep. Every operator, call, index and '.' of a chain counts as a level,
+    as in a + b + c or x.trim().trim(). Deeper code is the error 'the code is nested too deeply'.
+
 Files (import from "std/io")
   - readFile(path) -> string, writeFile(path, text), appendFile(path, text), exists(path) -> bool and removeFile(path).
   - File.open(path, mode) with mode "r", "w" or "a" gives a File with readLine() -> string? (null at the end, without the
