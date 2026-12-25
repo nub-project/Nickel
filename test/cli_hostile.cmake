@@ -1,0 +1,47 @@
+# Source files and folders that somebody else wrote.
+set(work "${BIN}/cli_hostile_test")
+file(REMOVE_RECURSE "${work}")
+file(MAKE_DIRECTORY "${work}")
+
+function(nickel expected)
+  execute_process(COMMAND ${NICKEL} ${ARGN} WORKING_DIRECTORY "${work}"
+    RESULT_VARIABLE code OUTPUT_VARIABLE out ERROR_VARIABLE err)
+  if(NOT code EQUAL expected)
+    message(FATAL_ERROR "nickel ${ARGN} exited with ${code} instead of ${expected}: ${out}${err}")
+  endif()
+  set(out "${out}${err}" PARENT_SCOPE)
+endfunction()
+
+function(expect text)
+  string(FIND "${out}" "${text}" at)
+  if(at EQUAL -1)
+    message(FATAL_ERROR "expected '${text}' in: ${out}")
+  endif()
+endfunction()
+
+# Diagnostics quote the source line, so an import must not reach files that are not source.
+file(WRITE "${work}/secret.txt" "hunter2 'token\n")
+file(WRITE "${work}/reads.nl" "import { a } from \"./secret.txt\";\n")
+nickel(1 reads.nl --check)
+expect("only .nl files can be imported")
+if(out MATCHES "hunter2")
+  message(FATAL_ERROR "the imported file was shown: ${out}")
+endif()
+if(NOT WIN32)
+  file(CREATE_LINK secret.txt "${work}/link.nl" SYMBOLIC)
+  file(WRITE "${work}/links.nl" "import { a } from \"./link.nl\";\n")
+  nickel(1 links.nl --check)
+  expect("only .nl files can be imported")
+  if(out MATCHES "hunter2")
+    message(FATAL_ERROR "the linked file was shown: ${out}")
+  endif()
+endif()
+
+# The loader recurses once per file of a chain.
+foreach(i RANGE 0 599)
+  math(EXPR next "${i} + 1")
+  file(WRITE "${work}/m${i}.nl" "import { f } from \"./m${next}.nl\";\n")
+endforeach()
+file(WRITE "${work}/m600.nl" "export func f() { }\n")
+nickel(1 m0.nl --check)
+expect("imports are nested too deeply")

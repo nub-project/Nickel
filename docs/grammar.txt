@@ -269,6 +269,8 @@ Generics
 Limits
   - Blocks, expressions and types may nest 500 deep. Every operator, call, index and '.' of a chain counts as a level,
     as in a + b + c or x.trim().trim(). Deeper code is the error 'the code is nested too deeply'.
+  - A file imported by path must have the .nl extension, also when it is a symbolic link to another file. A chain of
+    imports may be 500 files long; a longer one is the error 'imports are nested too deeply'.
 
 Files (import from "std/io")
   - readFile(path) -> string, writeFile(path, text), appendFile(path, text), exists(path) -> bool and removeFile(path).
