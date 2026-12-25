@@ -194,8 +194,11 @@ static std::vector<std::filesystem::path> sourceFiles(const std::filesystem::pat
     std::vector<std::filesystem::path> files;
     for (const auto &entry : std::filesystem::recursive_directory_iterator(
              folder, std::filesystem::directory_options::skip_permission_denied))
-        if (entry.is_regular_file() && entry.path().extension() == ".nl")
+    {
+        std::error_code broken; // a link that leads to itself
+        if (entry.is_regular_file(broken) && entry.path().extension() == ".nl")
             files.push_back(entry.path());
+    }
     std::sort(files.begin(), files.end());
     return files;
 }
@@ -257,7 +260,8 @@ static int runFormat(const std::vector<std::string> &args)
                 run.file(path, given, false);
             else
                 for (const std::filesystem::path &file : sourceFiles(given))
-                    run.file(genericUtf8Of(file), file, false);
+                    if (!std::filesystem::is_symlink(file)) // it may lead out of the folder
+                        run.file(genericUtf8Of(file), file, false);
         }
     return run.failed || run.wouldChange ? 1 : 0;
 }
