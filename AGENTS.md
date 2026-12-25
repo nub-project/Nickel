@@ -36,4 +36,4 @@ A statically typed, compiled language: a C++20 compiler that emits LLVM IR text,
 - A Nickel block in the documentation is tagged `nl` (type-checked), `nl run` (also run; the next block is tagged `text` and holds its exact output) or `nl-fragment` (not a whole program, skipped).
 - `extern func` takes and returns only `int`, `float` and `string`.
 - Format C++ with `.clang-format`. Write English everywhere in the repository.
-- The compiler needs `clang` and a C compiler. On Windows `clang` may not be in `PATH`; the driver falls back to `C:\Program Files\LLVM\bin`. AddressSanitizer runs only in the Linux CI job.
+- The compiler needs `clang` and a C compiler. On Windows `clang` may not be in `PATH`; the driver falls back to `C:\Program Files\LLVM\bin`. AddressSanitizer runs only on Linux, in the `check` job of the release workflow.

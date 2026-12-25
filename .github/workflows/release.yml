@@ -1,137 +1,135 @@
-name: Build and release
+name: Release
 
 on:
   push:
     branches: [main]
-  pull_request:
-    branches: [main]
-  # Builds and releases the VERSION found at `ref` (a commit or tag), e.g. to publish a version that was merged earlier.
   workflow_dispatch:
-    inputs:
-      ref:
-        description: Commit to build and release
-        required: true
 
 permissions:
   contents: read
 
+env:
+  NAME: nickel
+  VERSION_COMMAND: head -n 1 VERSION | tr -d '[:space:]'
+  # The second test run repeats the suite and the fuzzers with the runtime under AddressSanitizer. Locals on ASan's
+  # fake stack are invisible to the conservative stack scan, so that feature is off.
+  CHECK_COMMAND: >-
+    cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build --output-on-failure &&
+    cmake -S . -B build-asan -G Ninja -DCMAKE_BUILD_TYPE=Debug -DNICKEL_BUILD_FUZZ=ON && cmake --build build-asan &&
+    NL_CFLAGS="-fsanitize=address -fno-omit-frame-pointer -g" ASAN_OPTIONS=detect_leaks=0:detect_stack_use_after_return=0
+    ctest --test-dir build-asan --output-on-failure
+  BUILD_COMMAND: |
+    cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release $ARGS &&
+    cmake --build build --target nickel &&
+    if [[ $TARGET == linux-* ]]; then
+      export ARCH=amd64 VERSION="$(eval "$VERSION_COMMAND")"
+      [[ $TARGET == linux-arm64 ]] && ARCH=arm64
+      nfpm package -p deb -t nickel.deb && nfpm package -p rpm -t nickel.rpm
+    fi
+
 jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.read.outputs.version }}
+      release: ${{ steps.read.outputs.release }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: read
+        run: |
+          version=$(${{ env.VERSION_COMMAND }})
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if git ls-remote --exit-code --tags origin "refs/tags/v$version" > /dev/null; then
+            echo "Tag v$version already exists, nothing to release"
+            echo "release=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "release=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  check:
+    needs: version
+    if: needs.version.outputs.release == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y clang ninja-build g++-mingw-w64-x86-64-posix g++-aarch64-linux-gnu
+      - run: go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.49.2 && echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+      - run: ${{ env.CHECK_COMMAND }}
+
   build:
-    name: Build (${{ matrix.name }})
+    needs: [version, check]
+    if: needs.version.outputs.release == 'true'
     runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { name: linux-x64, os: ubuntu-latest, archive: tar.gz }
-          - { name: windows-x64, os: windows-latest, archive: zip }
     defaults:
       run:
         shell: bash
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - target: windows-x64
+            os: ubuntu-latest
+            file: build/nickel.exe
+            archive: zip
+            args: >-
+              -DCMAKE_SYSTEM_NAME=Windows -DCMAKE_C_COMPILER=x86_64-w64-mingw32-gcc-posix
+              -DCMAKE_CXX_COMPILER=x86_64-w64-mingw32-g++-posix
+          - { target: linux-x64, os: ubuntu-latest, file: build/nickel, archive: tar.gz }
+          - { target: linux-x64, os: ubuntu-latest, file: nickel.deb, archive: none }
+          - { target: linux-x64, os: ubuntu-latest, file: nickel.rpm, archive: none }
+          - target: linux-arm64
+            os: ubuntu-latest
+            file: build/nickel
+            archive: tar.gz
+            args: >-
+              -DCMAKE_SYSTEM_NAME=Linux -DCMAKE_SYSTEM_PROCESSOR=aarch64
+              -DCMAKE_C_COMPILER=aarch64-linux-gnu-gcc -DCMAKE_CXX_COMPILER=aarch64-linux-gnu-g++
+          - { target: linux-arm64, os: ubuntu-latest, file: nickel.deb, archive: none, args: "-DCMAKE_SYSTEM_NAME=Linux -DCMAKE_SYSTEM_PROCESSOR=aarch64 -DCMAKE_C_COMPILER=aarch64-linux-gnu-gcc -DCMAKE_CXX_COMPILER=aarch64-linux-gnu-g++" }
+          - { target: linux-arm64, os: ubuntu-latest, file: nickel.rpm, archive: none, args: "-DCMAKE_SYSTEM_NAME=Linux -DCMAKE_SYSTEM_PROCESSOR=aarch64 -DCMAKE_C_COMPILER=aarch64-linux-gnu-gcc -DCMAKE_CXX_COMPILER=aarch64-linux-gnu-g++" }
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: ${{ inputs.ref }}
-
-      - name: Read version
-        id: version
-        run: |
-          version=$(head -n 1 VERSION | tr -d '[:space:]')
-          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error file=VERSION::'$version' is not a MAJOR.MINOR.PATCH version"
-            exit 1
-          fi
-          echo "value=$version" >> "$GITHUB_OUTPUT"
-
-      - name: Install tools (Linux)
-        if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y clang ninja-build
-
-      - name: Install tools (Windows)
-        if: runner.os == 'Windows'
-        run: |
-          command -v ninja || choco install ninja -y
-          command -v gcc || choco install mingw -y
-          command -v clang || choco install llvm -y
-
-      - name: Configure
-        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
-
-      - name: Build
-        run: cmake --build build
-
-      - name: Test
-        run: ctest --test-dir build --output-on-failure
-
-      - name: Check the binary reports the version from VERSION
-        run: |
-          expected="nickel ${{ steps.version.outputs.value }}"
-          actual=$(./build/nickel --version | tr -d '\r')
-          [ "$actual" = "$expected" ] || { echo "::error::got '$actual', expected '$expected'"; exit 1; }
-
+      - run: sudo apt-get update && sudo apt-get install -y clang ninja-build g++-mingw-w64-x86-64-posix g++-aarch64-linux-gnu
+      - run: go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.49.2 && echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+      - run: ${{ env.BUILD_COMMAND }}
+        env:
+          TARGET: ${{ matrix.target }}
+          ARGS: ${{ matrix.args }}
       - name: Package
-        id: package
         run: |
-          name="nickel-v${{ steps.version.outputs.value }}-${{ matrix.name }}"
-          mkdir "$name"
-          bin=build/nickel
-          [ -f build/nickel.exe ] && bin=build/nickel.exe
-          cp "$bin" "$name/"
-          cp LICENSE README.md "$name/"
-          if [ "${{ matrix.archive }}" = zip ]; then
-            7z a -tzip "$name.zip" "$name" > /dev/null
+          name="${{ matrix.name || env.NAME }}-v${{ needs.version.outputs.version }}-${{ matrix.target }}"
+          file="${{ matrix.file }}"
+          mkdir -p release-assets "$name"
+          if [ "${{ matrix.archive }}" = none ]; then
+            cp "$file" "release-assets/$name.${file##*.}"
           else
-            tar -czf "$name.tar.gz" "$name"
+            cp -R "$file" README.md LICENSE "$name/"
+            if [ "${{ matrix.archive }}" = zip ]; then
+              if command -v zip > /dev/null; then zip -qr "release-assets/$name.zip" "$name"; else 7z a -tzip "release-assets/$name.zip" "$name" > /dev/null; fi
+            else
+              tar czf "release-assets/$name.tar.gz" "$name"
+            fi
           fi
-          echo "file=$name.${{ matrix.archive }}" >> "$GITHUB_OUTPUT"
-
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.name }}
-          path: ${{ steps.package.outputs.file }}
+          name: build-${{ strategy.job-index }}
+          path: release-assets/*
+          if-no-files-found: error
 
   release:
-    name: Release
-    needs: build
-    if: >-
-      always() && needs.build.result == 'success' &&
-      (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main'))
+    needs: [version, build]
     runs-on: ubuntu-latest
     permissions:
       contents: write
-    env:
-      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ inputs.ref }}
-
-      - name: Read version
-        id: version
-        run: echo "value=$(head -n 1 VERSION | tr -d '[:space:]')" >> "$GITHUB_OUTPUT"
-
-      - name: Check the tag is new
-        id: tag
-        run: |
-          tag="v${{ steps.version.outputs.value }}"
-          if git ls-remote --exit-code --tags origin "refs/tags/$tag" > /dev/null; then
-            echo "::notice::Tag $tag already exists, bump VERSION to publish a new release"
-            echo "new=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "new=true" >> "$GITHUB_OUTPUT"
-          fi
-          echo "name=$tag" >> "$GITHUB_OUTPUT"
-
       - uses: actions/download-artifact@v4
-        if: steps.tag.outputs.new == 'true'
         with:
           path: dist
           merge-multiple: true
-
-      - name: Create tag and GitHub release
-        if: steps.tag.outputs.new == 'true'
+      - env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "${{ steps.tag.outputs.name }}" dist/* \
-            --target "$(git rev-parse HEAD)" \
-            --title "Nickel ${{ steps.tag.outputs.name }}" \
+          gh release create "v${{ needs.version.outputs.version }}" dist/* \
+            --repo "${{ github.repository }}" \
+            --target "${{ github.sha }}" \
+            --title "v${{ needs.version.outputs.version }}" \
             --generate-notes

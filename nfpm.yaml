@@ -1,0 +1,13 @@
+name: nickel
+arch: ${ARCH}
+version: ${VERSION}
+maintainer: Nickel maintainers <noreply@github.com>
+description: Compiler for the Nickel programming language
+homepage: https://github.com/nub-project/Nickel
+license: MIT
+depends:
+  - clang
+  - gcc
+contents:
+  - src: build/nickel
+    dst: /usr/bin/nickel

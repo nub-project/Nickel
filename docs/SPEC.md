@@ -57,13 +57,12 @@ Each release is a group of features in `docs/TODO.md`. Decisions marked **(plann
 ### v1.0.0, stable
 
 - `-O0` to `-O3`; the default is `-O2`. The test suite also runs at the other levels and under `NL_GC_STRESS=1`. Benchmarks in `bench/` with `cmake --build build --target bench`.
-- A mutation fuzzer for the lexer, parser, checker and generated programs, run in the sanitizer CI job; every crash it finds is fixed.
+- A mutation fuzzer for the lexer, parser, checker and generated programs, run under AddressSanitizer before a release; every crash it finds is fixed.
 - Running out of memory is a catchable error (`out of memory`) instead of ending the program. This was left open in v0.7.0 and is assigned here (planned).
 - A security review of the driver, runtime and file API, written up in `SECURITY.md`.
 - The grammar, reserved words and built-ins audited against the compiler, then frozen.
-- A documentation site, Astro with the Starlight theme, in `website/`, deployed to GitHub Pages by `.github/workflows/docs.yml` on pushes to `main`: getting started, language reference, standard library reference, tools, grammar, the compatibility promise. Code samples in it are checked by the compiler.
+- A documentation site, Astro with the Starlight theme, in `website/`, deployed to GitHub Pages by `.github/workflows/pages.yml` on pushes to `main`: getting started, language reference, standard library reference, tools, grammar, the compatibility promise. Code samples in it are checked by the compiler.
 - Compatibility promise: a program that compiles and runs on 1.x keeps doing so on every later 1.y. The syntax, the semantics, the documented standard library and the documented command line are covered; error message wording, development flags and the `-O` output are not.
-- macOS release builds in a separate job that cannot block a release.
 
 ## Language design (decided)
 
