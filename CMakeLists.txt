@@ -398,4 +398,5 @@ foreach(bench_file ${NICKEL_BENCH_FILES})
       COMMAND ${CMAKE_COMMAND} -E time ${program})
   endforeach()
 endforeach()
-add_custom_target(bench ${NICKEL_BENCH_RUNS} DEPENDS ${NICKEL_BENCH_PROGRAMS} USES_TERMINAL VERBATIM)
+add_custom_target(bench ${NICKEL_BENCH_RUNS} DEPENDS ${NICKEL_BENCH_PROGRAMS}
+  COMMENT "Timing the benchmarks" USES_TERMINAL VERBATIM)
