@@ -2,7 +2,7 @@
 struct Named
 {
     public string name;
-    public int[] values;
+    public int[50000] values; // too big for whatever room is left
 }
 
 string[] keep;

@@ -289,7 +289,7 @@ Releases 0.9.0 to 1.0.0. Behaviour of each feature is in docs/SPEC.md, hard deci
 
 ## feat: out of memory
 
-- [ ] feat: make running out of memory a catchable error
+- [x] feat: make running out of memory a catchable error
   - Do: When an allocation fails after a forced collection, throw the catchable error `out of memory` instead of exiting. Allocate the error value at startup so throwing it needs no memory. Add the environment variable `NL_HEAP_LIMIT=<bytes>` (documented in docs/grammar.txt) that makes the runtime treat that many live bytes as the limit, which is how the test triggers the error deterministically. Test `run_out_of_memory` (catch it, free the memory by dropping references, and allocate again).
   - Done when: the test passes in normal and stress mode and the program can continue after catching.
   - Check: `cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build -R run_out_of_memory --no-tests=error`
