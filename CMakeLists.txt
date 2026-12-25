@@ -111,7 +111,7 @@ add_golden_test(check_test_blocks_imported_file test/modules/test_blocks/ordinar
 add_golden_test(check_test_blocks_duplicate test/modules/test_blocks/duplicate.test.nl --check test/modules/test_blocks/duplicate.check)
 add_golden_test(check_test_blocks_name test/modules/test_blocks/name.test.nl --check test/modules/test_blocks/name.check)
 # Inputs that once crashed the compiler front end, found by tools/fuzz.
-foreach(name deep_parens long_chain unknown_type_member import_bad_utf8 duplicate_declaration)
+foreach(name deep_parens long_chain unknown_type_member import_bad_utf8 duplicate_declaration super_without_base)
   add_golden_test(check_fuzz_${name} test/fuzz/${name}.nl --check test/fuzz/${name}.check)
 endforeach()
 

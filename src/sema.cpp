@@ -2623,12 +2623,13 @@ class Analyzer
     {
         std::string baseName = currentClass_.empty() ? "" : classes_.at(currentClass_).base;
         const ClassInfo *base = baseName.empty() ? nullptr : &classes_.at(baseName);
-        if (&e != allowedSuper_ || !base->hasConstructor)
+        if (&e != allowedSuper_ || !base || !base->hasConstructor)
         {
             for (ExprPtr &arg : n.args)
                 valueOf(*arg);
             error(e, &e != allowedSuper_ ? "super(...) can only be the first statement of a constructor"
-                                         : "'" + shortName(baseName) + "' has no constructor to call");
+                     : !base ? "'" + shortName(currentClass_) + "' has no base class"
+                             : "'" + shortName(baseName) + "' has no constructor to call");
             return Type::Void;
         }
         Type baseType = objectType(baseName);
