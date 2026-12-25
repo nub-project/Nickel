@@ -1,5 +1,15 @@
-Nickel grammar (EBNF).  ""  terminal,  []  optional,  {}  zero or more,  |  alternative
+---
+title: Grammar
+description: The complete grammar and language notes.
+sidebar:
+  order: 1
+---
 
+Notation: `""` terminal, `[]` optional, `{}` zero or more, `|` alternative.
+
+## Productions
+
+```text
 program       : { item } EOF
 
 item          : import | export | function_decl | class_decl | struct_decl | interface_decl | enum_decl | extern_decl | test_block | statement
@@ -89,8 +99,11 @@ array_literal : "[" [ expression { "," expression } ] "]"
 switch_expr   : "switch" "(" expression ")" "{" switch_arm { "," switch_arm } [ "," ] "}"
 switch_arm    : case_label ":" expression
 template      : "`" { TEMPLATE_TEXT | "${" expression "}" } "`"
+```
 
-Tokens
+## Tokens
+
+```text
   - Spaces, tabs and line breaks only separate tokens. // starts a comment to the end of the line, /* */ is a block
     comment and does not nest. A byte order mark at the start of a file is skipped.
   - IDENT starts with an ASCII letter, _ or any character outside ASCII, and continues with those and ASCII digits. A name
@@ -107,8 +120,11 @@ Tokens
   - A template is in backquotes and may span lines. ${ starts an expression; a $ not followed by { is itself. Its escapes
     are \n \t \r \0 \\ \` \$ and \u{X}.
   - A string cannot hold U+0000, so \0, \u{0} and a zero byte are errors in a STRING or a template; '\0' is a CHAR.
+```
 
-Reserved words
+## Reserved words
+
+```text
   - Keywords, which can never be names:
       abstract bool break case catch char class const constructor continue default elif else enum export extends extern
       false final finally float for func if implements import in int interface new null override private protected public
@@ -122,8 +138,11 @@ Reserved words
     can name a field or a method): gc indexOf input len memoryUsed pop print push repeat substring toFloat toInt toString
     toUpper toLower
   - Every other built-in and core library name may be declared again, and the declaration hides the built-in one.
+```
 
-Notes
+## Notes
+
+```text
   - Where a statement can be both a declaration and an expression, it is a declaration when it starts with a type and a
     name follows: Point p, Point[] ps, Box<int>? b. A statement that starts with switch is the statement form, and one
     that starts with { is a block.
@@ -141,22 +160,31 @@ Notes
     and static excludes override, final and abstract. A method has a body unless it is abstract, when it ends with ';'.
     Fields take only final and static; constructors and interface methods take neither these nor override or abstract,
     and interface methods take no access either. A struct cannot be abstract, final or extend anything.
+```
 
-Text
+## Text
+
+```text
   - A string is a sequence of characters (Unicode code points) stored as UTF-8, and is always valid: input that is not is
     repaired with U+FFFD. len, s[i], substring and indexOf count characters, s.byteLen() counts bytes. s[i] reads one
     character as a char and is read-only. + joins two strings, += appends. == != < > <= >= compare by code point.
   - A template is always a string: each ${expression} is converted to text, so `n = ${n}` works for any printable type.
+```
 
-Arrays and lists
+## Arrays and lists
+
+```text
   - int[3] is a fixed-length array, int[] a list that grows with push and shrinks with pop. The leftmost bracket is the
     outermost: int[2][] is an array of two lists. Arrays and lists are references: int[] b = a; and passing one to a
     function share the same data. == does not compare them.
   - The type of [ ... ] comes from where it is used: int[3] a = [1, 2, 3]; is an array, int[] a = [1, 2, 3]; a list, and
     float[] f = [1, 2.5]; converts each element. Without a declared type it is a list of the first element's type.
   - An index out of range and pop on an empty list are runtime errors.
+```
 
-Built-in functions
+## Built-in functions
+
+```text
   - print(values...) writes its arguments one after another, with nothing between them, and ends the line. input() ->
     string reads a line.
   - toString(x) -> string is what print writes for x. toInt(s) -> int and toFloat(s) -> float read a number and throw
@@ -173,8 +201,11 @@ Built-in functions
     whose mapping is more than one character (such as ß in toUpper), stay as they are.
   - charFromCodePoint(n) -> char throws when n is not a Unicode scalar value (negative, above 0x10FFFF or a surrogate).
   - assert(condition), assertEqual(expected, actual), assertNotEqual(a, b) and fail(message): see "Core library".
+```
 
-Built-in methods
+## Built-in methods
+
+```text
   - Built-in functions are not methods and methods are not functions: trim(s), not s.trim(); xs.push(1), not push(xs, 1).
   - String, array and list: len(). String: byteLen(). '?.' also works with these two on a value that may be null.
   - List: push(x), pop().
@@ -187,8 +218,11 @@ Built-in methods
     isLower know the letters of the blocks listed for toUpper and toLower and are false outside them; a titlecase letter
     such as \u{1C5} is neither upper nor lower case. isDigit is true for every Unicode decimal digit and isWhitespace for
     every Unicode white space character.
+```
 
-Errors
+## Errors
+
+```text
   - throw takes a string or an object of any class. try needs a catch, a finally or both. Each catch names the type it
     handles (string, or a class which also handles its subclasses); the first clause that fits takes the error, and an
     error that fits none keeps travelling outwards. A clause that an earlier one already covers is an error. Runtime
@@ -198,8 +232,11 @@ Errors
     "runtime error: message" and exit code 1.
   - A finally block runs on every way out of its try: normal end, catch, return, break, continue and errors. It cannot
     itself return, break or continue out of the block.
+```
 
-Constants, classes and enums
+## Constants, classes and enums
+
+```text
   - const needs a value and cannot be assigned again. It is shallow: const int[] xs still lets xs.push(1).
   - A class holds fields and methods; this is explicit. Point { x: 1 } builds an object, omitted fields are zero values.
     Classes are references, like arrays. A class value is never null unless its type is written with a ?.
@@ -261,8 +298,11 @@ Constants, classes and enums
     may be null. Converting a struct to an interface copies it into a heap object. A struct is zero-valued when
     declared without a value (unless a field is a class reference, which has no zero), and a const struct cannot have
     a field changed. A struct takes 8 bytes for its type tag plus 8 per field.
+```
 
-Modules
+## Modules
+
+```text
   - import { a, b as c } from "path"; names what another module exports. A path that starts with ./ or ../ is a file,
     relative to the importing one, and ends in .nl; any other is a standard library module: std/io, std/math, std/os,
     std/random or std/time. With 'as' only the new name is declared.
@@ -273,8 +313,11 @@ Modules
   - extern func declares a C function the linker resolves; it is meant for the standard library. It takes and returns only
     int, float and string, or returns nothing.
     A returned string is copied and repaired like input; a null pointer is an error.
+```
 
-Function values and var
+## Function values and var
+
+```text
   - func(int, string) -> bool is the type of a function; without '->' (or with -> void) it returns nothing. The result
     type takes everything after the arrow: func() -> int? returns int?, func() -> func(int) -> int returns a function.
     A function type that is itself nullable or an array element is parenthesized: (func(int) -> int)?,
@@ -297,22 +340,34 @@ Function values and var
     whole loop. A lambda may use 'this' of a class but not 'this' of a struct. To call itself, a lambda uses a variable
     that already holds a function: func(int) -> int f = (int n) => n; f = (int n) => { ... f(n - 1) ... };
   - var takes its type from the value: var n = 5; is an int. It needs a value, which cannot be null or empty [].
+```
 
-Defaults
+## Defaults
+
+```text
   - A variable declared without a value holds the zero value of its type: 0, 0.0, false, "", '\0'.
+```
 
-Program structure
+## Program structure
+
+```text
   - Statements outside functions run top to bottom when the program starts.
   - Functions may be called before they are declared; variables may be used only after their declaration.
+```
 
-Scopes
+## Scopes
+
+```text
   - File: names declared outside functions are visible in the whole file.
   - Function and block: a name is visible from its declaration to the end of the enclosing { }.
   - A for-loop variable lives only inside the loop.
   - A name may not be declared again while an outer declaration of it is visible (no shadowing),
     including function parameters versus file-level variables.
+```
 
-Generics
+## Generics
+
+```text
   - Functions, classes, structs and interfaces may have type parameters. Methods may not. A type parameter cannot be empty
     or repeated, or be named like a type.
   - In a type and after new, a '<' after a name always starts type arguments. In an expression it does only when the types
@@ -329,21 +384,30 @@ Generics
     instantiation (Box<int> and Box<string> each have their own made). They are written Box.made, can only be used inside
     the class and its subclasses, and cannot use the type parameters.
   - Instantiations that nest more than 32 deep are an error.
+```
 
-Limits
+## Limits
+
+```text
   - Blocks, expressions and types may nest 500 deep. Every operator, call, index and '.' of a chain counts as a level,
     as in a + b + c or x.f().f(). Deeper code is the error 'the code is nested too deeply'.
   - A file imported by path must have the .nl extension, also when it is a symbolic link to another file. A chain of
     imports may be 500 files long; a longer one is the error 'imports are nested too deeply'.
+```
 
-Math (import from "std/math")
+## Math (import from "std/math")
+
+```text
   - The constants PI and E.
   - sqrt(x), pow(base, exponent), sin(x), cos(x), tan(x), exp(x), log(x), floor(x), ceil(x), round(x), abs(x), min(a, b)
     and max(a, b) take and give float.
   - absInt(x), minInt(a, b), maxInt(a, b), sign(x) and powInt(base, exponent) (throws for a negative exponent) take and
     give int.
+```
 
-Files (import from "std/io")
+## Files (import from "std/io")
+
+```text
   - readFile(path) -> string, writeFile(path, text), appendFile(path, text), exists(path) -> bool and removeFile(path).
   - File.open(path, mode) with mode "r", "w" or "a" gives a File with readLine() -> string? (null at the end, without the
     line break), readAll() -> string, write(text), writeLine(text) and close(). A second close does nothing.
@@ -352,27 +416,39 @@ Files (import from "std/io")
       File file = File.open(path, "r");
       try { print(file.readAll()); }
       finally { file.close(); }
+```
 
-Process (import from "std/os")
+## Process (import from "std/os")
+
+```text
   - args() -> string[] is the program's arguments without its name: what follows -- in nickel file.nl -- a b, or what a
     built executable was given.
   - env(name) -> string? is an environment variable, null when it is not set.
   - exit(code) ends the program at once: printed output is flushed and no finally block runs.
   - Arguments and environment values that are not valid UTF-8 are repaired like input.
+```
 
-Time (import from "std/time")
+## Time (import from "std/time")
+
+```text
   - nowMillis() -> int is Unix time in milliseconds. It follows the system clock, which can be set back.
   - monotonicNanos() -> int never goes back. Its origin is arbitrary, so only differences mean anything.
   - sleep(ms) waits at least that many milliseconds; zero or less returns at once.
+```
 
-Random numbers (import from "std/random")
+## Random numbers (import from "std/random")
+
+```text
   - new Random(seed) gives the same sequence for the same int seed on every platform (xoshiro256** seeded through
     splitmix64). Random.create() is seeded from the clock. Not for secrets: the sequence is predictable.
   - r.nextInt(max) is in [0, max) and throws for max <= 0. r.nextRange(low, high) includes both ends and throws when
     low > high. r.nextFloat() is in [0, 1). r.nextBool().
   - shuffle(r, xs) puts a list in random order, in place. It is a function, since methods cannot be generic.
+```
 
-Core library
+## Core library
+
+```text
   - Built into every program, with no import. A declaration of your own with the name of a core class, function or
     interface hides it. The list methods are not names of their own, so a user's func sort does not affect xs.sort().
   - Its names are Comparable, Hashable, Stringable, Map, Set, Entry, AssertionError, assert, assertEqual, assertNotEqual
@@ -393,8 +469,11 @@ Core library
   - assert(condition), assertEqual(expected, actual), assertNotEqual(a, b) and fail(message) throw an AssertionError,
     which has a message and prints as it. The comparisons use ==. assertEqual shows both values when their type is
     Stringable and otherwise says that they differ; in a generic function, T needs the bound for them to be shown.
+```
 
-Formatting (nickel format <file-or-folder>...)
+## Formatting
+
+```text
   - Rewrites .nl files in place; folders are searched recursively. Only whitespace between tokens changes, so the syntax
     tree stays the same and comments are kept. A file that does not parse is reported and left alone.
   - --check rewrites nothing and lists the files that would change, --stdout prints one file, and '-' formats standard
@@ -404,8 +483,11 @@ Formatting (nickel format <file-or-folder>...)
     indent_style (space; or tab), indent_size (4), tab_width (the width of a tab), max_line_length (120; or off),
     end_of_line (lf; or crlf), insert_final_newline (true), trim_trailing_whitespace (true) and nickel_brace_style
     (same_line; or next_line).
+```
 
-Running tests (nickel test [<file-or-folder>...])
+## Running tests
+
+```text
   - test "name" { ... } is a test block: a function with no parameters and no result that sees the declarations of its
     file and its imports. It may appear only at the top level of a file named *.test.nl, and the names in a file are
     unique string literals. 'test' is not reserved: it starts a block only at the top level when a string literal
@@ -416,3 +498,4 @@ Running tests (nickel test [<file-or-folder>...])
   - A test passes when its block ends without an error. The output is "PASS name" or "FAIL name: message" for each test
     and then "N passed, M failed". The exit code is 1 when anything failed and 2 for a usage error; finding no tests is
     not an error.
+```

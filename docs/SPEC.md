@@ -99,6 +99,6 @@ These were settled before this round and stay as they are.
 ## Current state
 
 - v0.8.0 is complete on `dev` (`VERSION` is 0.8.0); all 141 tests pass on Windows.
-- `docs/grammar.txt` is the only description of the language. It is detailed but partly outdated (it says strings are byte sequences, and it points to `docs/ROADMAP.md` for modules). The audit task in v1.0.0 fixes it.
+- `website/src/content/docs/reference/grammar.md` is the complete description of the language.
 - `README.md` repeats a lot of the language tour and documents the old flags; it is shortened in v1.0.0.
 - `CONTRIBUTING.md` is generic fork instructions without any project rules.
