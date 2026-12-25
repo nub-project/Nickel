@@ -3,33 +3,37 @@ Nickel grammar (EBNF).  ""  terminal,  []  optional,  {}  zero or more,  |  alte
 program       : { item } EOF
 
 item          : import | export | function_decl | class_decl | struct_decl | interface_decl | enum_decl | extern_decl | test_block | statement
-test_block    : "test" STRING block
 import        : "import" "{" import_name { "," import_name } "}" "from" STRING ";"
 import_name   : IDENT [ "as" IDENT ]
 export        : "export" ( function_decl | class_decl | struct_decl | interface_decl | enum_decl | const_decl | extern_decl )
-extern_decl   : "extern" "func" IDENT "(" [ params ] ")" "->" ( type | "void" ) ";"
-class_decl    : [ "abstract" | "final" ] "class" IDENT [ type_params ] [ "extends" type_name ] [ "implements" type_name { "," type_name } ]
-                "{" { [ access ] ( field | static_field | method | constructor ) } "}"
-struct_decl   : "struct" IDENT [ type_params ] [ "implements" type_name { "," type_name } ]
-                "{" { [ access ] ( field | static_field | method | constructor ) } "}"
-method        : { "override" | "final" | "abstract" | "static" } "func" IDENT "(" [ params ] ")" [ "->" ( type | "void" ) ] ( block | ";" )
-static_field  : "static" [ "final" ] type IDENT [ "=" expression ] ";"
-enum_decl     : "enum" IDENT "{" IDENT { "," IDENT } [ "," ] "}"
-interface_decl: "interface" IDENT [ type_params ] [ "extends" type_name { "," type_name } ] "{" { "func" IDENT "(" [ params ] ")" [ "->" type ] ";" } "}"
-constructor   : "constructor" "(" [ params ] ")" block
-access        : "public" | "protected" | "private"
-field         : [ "final" ] type IDENT ";"
+extern_decl   : "extern" "func" IDENT "(" [ params ] ")" [ "->" result ] ";"
+test_block    : "test" STRING block
 
-function_decl : "func" IDENT [ type_params ] "(" [ params ] ")" [ "->" ( type | "void" ) ] block
+function_decl : "func" IDENT [ type_params ] "(" [ params ] ")" [ "->" result ] block
 type_params   : "<" type_param { "," type_param } ">"
 type_param    : IDENT [ "extends" type_name ]
-type_name     : IDENT [ type_args ]
 params        : param { "," param }
 param         : type IDENT
+result        : type | "void"
+
+class_decl    : [ "abstract" | "final" ] "class" IDENT [ type_params ] [ "extends" type_name ] [ "implements" type_names ] class_body
+struct_decl   : "struct" IDENT [ type_params ] [ "implements" type_names ] class_body
+type_names    : type_name { "," type_name }
+class_body    : "{" { [ access ] ( field | static_field | method | constructor ) } "}"
+access        : "public" | "protected" | "private"
+field         : [ "final" ] type IDENT ";"
+static_field  : ( "static" [ "final" ] | "final" "static" ) type IDENT [ "=" expression ] ";"
+method        : { "override" | "final" | "abstract" | "static" } "func" IDENT "(" [ params ] ")" [ "->" result ] ( block | ";" )
+constructor   : "constructor" "(" [ params ] ")" block
+interface_decl: "interface" IDENT [ type_params ] [ "extends" type_names ] "{" { interface_method } "}"
+interface_method : "func" IDENT "(" [ params ] ")" [ "->" result ] ";"
+enum_decl     : "enum" IDENT "{" IDENT { "," IDENT } [ "," ] "}"
 
 type          : func_type | ( base_type | "(" func_type ")" ) [ "?" ] { "[" [ INT ] "]" [ "?" ] }
-func_type     : "func" "(" [ type { "," type } ] ")" [ "->" ( type | "void" ) ]
+func_type     : "func" "(" [ type { "," type } ] ")" [ "->" result ]
 base_type     : "int" | "float" | "bool" | "string" | "char" | type_name
+type_name     : IDENT [ type_args ]
+type_args     : "<" type { "," type } ">"
 
 block         : "{" { statement } "}"
 
@@ -47,13 +51,14 @@ statement     : var_decl ";"
               | block
               | expression ";"
 
-var_decl      : ( type IDENT [ "=" expression ] ) | ( "var" IDENT "=" expression )
-const_decl    : "const" type IDENT "=" expression ";"
+var_decl      : type IDENT [ "=" expression ] | "var" IDENT "=" expression
+const_decl    : "const" ( type | "var" ) IDENT "=" expression ";"
 if_stmt       : "if" "(" expression ")" block { "elif" "(" expression ")" block } [ "else" block ]
 while_stmt    : "while" "(" expression ")" block
-switch_stmt   : "switch" "(" expression ")" "{" { ( "case" expression { "," expression } | "default" ) ":" block } "}"
 for_stmt      : "for" "(" [ var_decl | expression ] ";" [ expression ] ";" [ expression ] ")" block
               | "for" "(" ( type | "var" ) IDENT "in" expression ")" block
+switch_stmt   : "switch" "(" expression ")" "{" { case_label ":" block } "}"
+case_label    : "case" expression { "," expression } | "default"
 return_stmt   : "return" [ expression ] ";"
 try_stmt      : "try" block { "catch" "(" type IDENT ")" block } [ "finally" block ]
 
@@ -71,60 +76,117 @@ shift         : term { ( "<<" | ">>" ) term }
 term          : factor { ( "+" | "-" ) factor }
 factor        : unary { ( "*" | "/" | "%" ) unary }
 unary         : ( "-" | "!" | "~" ) unary | lambda | postfix
-postfix       : primary { [ type_args ] "(" [ arguments ] ")" | "[" expression "]" | ( "." | "?." ) IDENT [ "(" [ arguments ] ")" ] | "++" | "--" }
 lambda        : "(" [ lambda_param { "," lambda_param } ] ")" "=>" ( expression | block )
 lambda_param  : [ type ] IDENT
+postfix       : primary { [ type_args ] "(" [ arguments ] ")" | "[" expression "]" | ( "." | "?." ) IDENT [ "(" [ arguments ] ")" ] | "++" | "--" }
 arguments     : expression { "," expression }
-type_args     : "<" type { "," type } ">"
-primary       : "null" | switch_expr | "new" IDENT [ type_args ] "(" [ arguments ] ")" | IDENT [ type_args ] "{" [ IDENT ":" expression { "," IDENT ":" expression } ] "}" | "this" | INT | FLOAT | STRING | CHAR | template | array_literal | "true" | "false" | IDENT | "(" expression ")"
-switch_expr   : "switch" "(" expression ")" "{" [ switch_arm { "," switch_arm } [ "," ] ] "}"
-switch_arm    : ( "case" expression { "," expression } | "default" ) ":" expression
+primary       : INT | FLOAT | STRING | CHAR | template | array_literal | "true" | "false" | "null"
+              | IDENT | class_literal | "new" IDENT [ type_args ] "(" [ arguments ] ")"
+              | "super" [ "." IDENT ] "(" [ arguments ] ")"
+              | switch_expr | "(" expression ")"
+class_literal : IDENT [ type_args ] "{" [ IDENT ":" expression { "," IDENT ":" expression } ] "}"
 array_literal : "[" [ expression { "," expression } ] "]"
+switch_expr   : "switch" "(" expression ")" "{" switch_arm { "," switch_arm } [ "," ] "}"
+switch_arm    : case_label ":" expression
 template      : "`" { TEMPLATE_TEXT | "${" expression "}" } "`"
 
+Tokens
+  - Spaces, tabs and line breaks only separate tokens. // starts a comment to the end of the line, /* */ is a block
+    comment and does not nest. A byte order mark at the start of a file is skipped.
+  - IDENT starts with an ASCII letter, _ or any character outside ASCII, and continues with those and ASCII digits. A name
+    must be valid UTF-8. Names are case sensitive.
+  - INT is decimal digits, or 0x followed by 1 to 16 hexadecimal digits, or 0b followed by 1 to 64 binary digits (the x
+    and b are lower case). A decimal literal must fit in int. A hexadecimal or binary literal is a 64-bit pattern, so
+    0xFFFFFFFFFFFFFFFF is -1 and 0x8000000000000000 is the smallest int. A missing digit, a digit of another base and too
+    many digits are errors.
+  - FLOAT is digits, a point and digits (1.5): there is no exponent, and neither side of the point may be left out. A
+    literal too large for a float is an error; one too small rounds towards zero.
+  - STRING is in double quotes and CHAR in single quotes; neither may contain a line break. A CHAR is exactly one
+    character. Their escapes are \n \t \r \0 \\ \" \' and \u{X}. \u{X} is the character with that code point: 1 to 6
+    hexadecimal digits, at most 10FFFF and not a surrogate (D800 to DFFF). The text of a literal must be valid UTF-8.
+  - A template is in backquotes and may span lines. ${ starts an expression; a $ not followed by { is itself. Its escapes
+    are \n \t \r \0 \\ \` \$ and \u{X}.
+  - A string cannot hold U+0000, so \0, \u{0} and a zero byte are errors in a STRING or a template; '\0' is a CHAR.
+
+Reserved words
+  - Keywords, which can never be names:
+      abstract bool break case catch char class const constructor continue default elif else enum export extends extern
+      false final finally float for func if implements import in int interface new null override private protected public
+      return static string struct super switch throw true try var void while
+  - 'this' is the object inside a method or constructor. It is used like a name but cannot be declared.
+  - Contextual keywords, which are ordinary names everywhere else:
+      as      between the two names of an import: { name as other }
+      from    after the braces of an import
+      test    at the top level, before a string literal: a test block
+  - Built-in names that cannot be declared again as a function, variable, parameter, class, enum or imported name (they
+    can name a field or a method): gc indexOf input len memoryUsed pop print push repeat substring toFloat toInt toString
+    toUpper toLower
+  - Every other built-in and core library name may be declared again, and the declaration hides the built-in one.
+
 Notes
-  - INT is decimal digits, or 0x followed by 1 to 16 hexadecimal digits, or 0b followed by 1 to 64 binary digits. A decimal
-    literal must fit in int. A hexadecimal or binary literal is a 64-bit pattern, so 0xFFFFFFFFFFFFFFFF is -1 and
-    0x8000000000000000 is the smallest int. A missing digit, a digit of another base and too many digits are errors.
+  - Where a statement can be both a declaration and an expression, it is a declaration when it starts with a type and a
+    name follows: Point p, Point[] ps, Box<int>? b. A statement that starts with switch is the statement form, and one
+    that starts with { is a block.
+  - The left side of an assignment and the operand of ++ and -- must be a name, a field reached with '.' or an element
+    a[i]. There is no prefix ++ or --, no unary + and no conditional operator ?:.
+  - & | ^ ~ << >> and their compound forms work only on int. >> keeps the sign. They bind tighter than comparisons, unlike
+    in C: a & b == c is (a & b) == c. A shift count outside 0 to 63 throws "shift count out of range".
+  - default comes last in a switch, so there is at most one.
+  - Type arguments of a call can only follow a plain name, not a method, an element or the result of a call.
+  - An array length is an INT above zero. return belongs in a function, method, constructor or lambda, and break and
+    continue in a loop.
+  - Any expression of a function type can be called: a variable, a field, an element xs[0](1) or a returned function
+    make()(1). An object's method and a function field cannot share a name, and '?.' does not call a function field.
+  - A modifier may be written only once. A class cannot be both abstract and final. On a method, abstract excludes final,
+    and static excludes override, final and abstract. A method has a body unless it is abstract, when it ends with ';'.
+    Fields take only final and static; constructors and interface methods take neither these nor override or abstract,
+    and interface methods take no access either. A struct cannot be abstract, final or extend anything.
+
+Text
   - A string is a sequence of characters (Unicode code points) stored as UTF-8, and is always valid: input that is not is
-    repaired with U+FFFD; a literal that is not valid UTF-8 is an error. len, s[i], substring and indexOf count characters. + joins two strings, += appends. A template
-    literal is always a string:
-    each ${expression} is converted to text, so `n = ${n}` works for any type. Escapes in templates: \` and \$.
-  - \u{X} in a string, char or template literal is the character with that code point: 1 to 6 hexadecimal digits, at most
-    10FFFF and not a surrogate (D800 to DFFF).
-  - Built-in string functions: substring(s, start, count), indexOf(s, needle) (-1 if absent), repeat(s, times),
-    contains(s, needle), startsWith(s, prefix), endsWith(s, suffix), trim(s) (removes Unicode whitespace at both ends),
-    replace(s, old, new) (every non-overlapping occurrence from the left; an empty old changes nothing),
-    split(s, separator) (a string[]; adjacent separators give empty elements, an empty separator splits into characters,
-    an empty s gives one empty element) and join(parts, separator). A declaration of
-    your own named contains, startsWith, endsWith, trim, replace, split or join shadows the built-in one;
-    s.len() is the length in characters, s.byteLen() the number of bytes. Strings compare with == != < > <= >= by code point.
-  - toUpper(s) and toLower(s) map each character on its own (no context rules, so toLower("ΣΑΣ") is "σασ"). Only the
-    characters U+0000 to U+024F (Basic Latin, Latin-1, Latin Extended-A and B), U+1E00 to U+1EFF (Latin Extended
-    Additional), U+0370 to U+03FF (Greek), U+0400 to U+04FF (Cyrillic) and U+0530 to U+058F (Armenian) change. Other
-    characters, and those whose mapping is more than one character (such as ß in toUpper), stay as they are.
-  - A char has the methods isLetter(), isDigit(), isWhitespace(), isUpper(), isLower() and codePoint() (an int).
-    isLetter, isUpper and isLower know the letters of the blocks listed for toUpper and toLower and are false outside
-    them; a titlecase letter such as \u{1C5} is neither upper nor lower case. isDigit is true for every Unicode decimal
-    digit and isWhitespace for every Unicode white space character. charFromCodePoint(n) is the char with that code
-    point and throws a catchable error when n is not a Unicode scalar value (negative, above 0x10FFFF or a surrogate);
-    a declaration of your own named charFromCodePoint shadows it.
-  - print, input are ordinary functions provided by the runtime, not keywords.
+    repaired with U+FFFD. len, s[i], substring and indexOf count characters, s.byteLen() counts bytes. s[i] reads one
+    character as a char and is read-only. + joins two strings, += appends. == != < > <= >= compare by code point.
+  - A template is always a string: each ${expression} is converted to text, so `n = ${n}` works for any printable type.
+
+Arrays and lists
   - int[3] is a fixed-length array, int[] a list that grows with push and shrinks with pop. The leftmost bracket is the
     outermost: int[2][] is an array of two lists. Arrays and lists are references: int[] b = a; and passing one to a
     function share the same data. == does not compare them.
   - The type of [ ... ] comes from where it is used: int[3] a = [1, 2, 3]; is an array, int[] a = [1, 2, 3]; a list, and
     float[] f = [1, 2.5]; converts each element. Without a declared type it is a list of the first element's type.
-  - Methods: x.len() works on strings, arrays and lists; list.push(x) and list.pop() only on lists; arrays and lists also have the methods of the core library (see "Core library"). On int: x.wrappingAdd(y), wrappingSub(y),
-    wrappingMul(y), wrappingNeg(), shiftRightUnsigned(n), rotateLeft(n), rotateRight(n) (count modulo 64) and bitCount();
-    shiftRightUnsigned throws "shift count out of range" outside 0 to 63. Methods cannot be called as plain functions. Out-of-range indexes and pop
-    on an empty list stop the program with a runtime error. s[i] reads one character of a string as a char and is read-only.
-    int, float, bool, char, string and enums also have x.compareTo(y) (negative, zero or positive; a NaN float orders last and equals itself), x.equals(y), x.hashCode() and x.toString().
-  - & | ^ ~ << >> and their compound forms work only on int. >> keeps the sign. They bind tighter than comparisons, unlike in C:
-    a & b == c is (a & b) == c. A shift count outside 0 to 63 throws "shift count out of range".
-  - The left side of an assignment, ++ and -- must be a variable, a field or an element a[i] (checked after parsing).
-  - Any expression of a function type can be called: a variable, a field, an element xs[0](1) or a returned function
-    make()(1). An object's method and a function field cannot share a name, and '?.' does not call a function field.
+  - An index out of range and pop on an empty list are runtime errors.
+
+Built-in functions
+  - print(values...) writes its arguments one after another, with nothing between them, and ends the line. input() ->
+    string reads a line.
+  - toString(x) -> string is what print writes for x. toInt(s) -> int and toFloat(s) -> float read a number and throw
+    when the string is not one.
+  - gc() runs the garbage collector; memoryUsed() -> int is the number of bytes of the heap in use.
+  - substring(s, start, count), indexOf(s, needle) (-1 if absent), repeat(s, times), toUpper(s) and toLower(s).
+  - contains(s, needle), startsWith(s, prefix), endsWith(s, suffix), trim(s) (removes Unicode white space at both ends),
+    replace(s, old, new) (every non-overlapping occurrence from the left; an empty old changes nothing), split(s,
+    separator) (a string[]; adjacent separators give empty elements, an empty separator splits into characters, an empty s
+    gives one empty element) and join(parts, separator).
+  - toUpper and toLower map each character on its own (no context rules, so toLower("ΣΑΣ") is "σασ"). Only the characters
+    U+0000 to U+024F (Basic Latin, Latin-1, Latin Extended-A and B), U+1E00 to U+1EFF (Latin Extended Additional), U+0370
+    to U+03FF (Greek), U+0400 to U+04FF (Cyrillic) and U+0530 to U+058F (Armenian) change. Other characters, and those
+    whose mapping is more than one character (such as ß in toUpper), stay as they are.
+  - charFromCodePoint(n) -> char throws when n is not a Unicode scalar value (negative, above 0x10FFFF or a surrogate).
+  - assert(condition), assertEqual(expected, actual), assertNotEqual(a, b) and fail(message): see "Core library".
+
+Built-in methods
+  - Built-in functions are not methods and methods are not functions: trim(s), not s.trim(); xs.push(1), not push(xs, 1).
+  - String, array and list: len(). String: byteLen(). '?.' also works with these two on a value that may be null.
+  - List: push(x), pop().
+  - Array and list: contains(x), indexOf(x), sort(), sortBy(compare), map(f), filter(f), reduce(initial, f), forEach(f).
+  - int, float, bool, char, string and enums: compareTo(y) (negative, zero or positive; a NaN float orders last and equals
+    itself), equals(y), hashCode(), toString().
+  - int: wrappingAdd(y), wrappingSub(y), wrappingMul(y), wrappingNeg(), shiftRightUnsigned(n), rotateLeft(n),
+    rotateRight(n) (count modulo 64) and bitCount(). shiftRightUnsigned throws "shift count out of range" outside 0 to 63.
+  - char: isLetter(), isDigit(), isWhitespace(), isUpper(), isLower() and codePoint() (an int). isLetter, isUpper and
+    isLower know the letters of the blocks listed for toUpper and toLower and are false outside them; a titlecase letter
+    such as \u{1C5} is neither upper nor lower case. isDigit is true for every Unicode decimal digit and isWhitespace for
+    every Unicode white space character.
 
 Errors
   - throw takes a string or an object of any class. try needs a catch, a finally or both. Each catch names the type it
@@ -137,8 +199,8 @@ Errors
   - A finally block runs on every way out of its try: normal end, catch, return, break, continue and errors. It cannot
     itself return, break or continue out of the block.
 
-Constants, classes and modules
-  - const needs a type and a value and cannot be assigned again. It is shallow: const int[] xs still lets xs.push(1).
+Constants, classes and enums
+  - const needs a value and cannot be assigned again. It is shallow: const int[] xs still lets xs.push(1).
   - A class holds fields and methods; this is explicit. Point { x: 1 } builds an object, omitted fields are zero values.
     Classes are references, like arrays. A class value is never null unless its type is written with a ?.
   - T? is a value that may be null (Node?, int?, string?, int[]?; Node?[] is a list whose elements may be null). T never
@@ -164,7 +226,7 @@ Constants, classes and modules
   - switch compares one value with the expressions of each case from the top and runs the first case that is equal; the
     value is evaluated once. It works on int, char, string, bool and enums, and a case may be any expression of that
     type. There is no fall-through: only the chosen block runs. A switch on an enum without 'default' must name every
-    value. A switch statement gives no value; see "switch as an expression" below.
+    value. A switch statement gives no value.
   - Members are private by default: only the class's own methods may use them, and that includes class literals.
     public opens a member to everyone. protected also opens a member to subclasses.
   - A class with a constructor is created with new Point(1, 2) and never with a literal; a class without one is created
@@ -183,8 +245,7 @@ Constants, classes and modules
     there is one (Shape s = switch (k) { case 1: Square {...}, default: Triangle {...} }).
   - abstract class: cannot be created; abstract func name(...) -> T; has no body and must be overridden (with
     override) by every class that is not abstract. final class cannot be extended, final func cannot be overridden, a
-    final field can only be set in a constructor or a class literal. abstract, final, static and
-    struct are keywords now and can no longer be used as names.
+    final field can only be set in a constructor or a class literal.
   - static: static int count = 0; belongs to the class, read and set as Class.count (also through a subclass name).
     static func make() -> T is called as Class.make(...), has no this, and may use private members of its class.
     A static field with a class type needs a value.
@@ -200,18 +261,20 @@ Constants, classes and modules
     may be null. Converting a struct to an interface copies it into a heap object. A struct is zero-valued when
     declared without a value (unless a field is a class reference, which has no zero), and a const struct cannot have
     a field changed. A struct takes 8 bytes for its type tag plus 8 per field.
-  - import { name as other } renames an import; the original name is not declared in the file.
-  - import and export, file paths and libraries: see docs/SPEC.md. Statements may appear at the top level only in the
-    main file; other files hold imports, declarations and variable or constant declarations. func, class, struct,
-    interface, enum, const and extern func can be exported.
-  - extern func declares a C function the linker resolves; it is meant for the standard library.
-    A returned string is copied and repaired like input; a null pointer is an error.
-  - test "name" { ... } is a test block: a function with no parameters and no result that sees the declarations of its
-    file and its imports. It may appear only at the top level of a file named *.test.nl, and the names in a file are
-    unique string literals. 'test' is not reserved: it starts a block only at the top level when a string literal
-    follows, so it can still name a variable, function or type. A *.test.nl file cannot be imported and is not run by
-    'nickel file.test.nl'; 'nickel test' runs it.
 
+Modules
+  - import { a, b as c } from "path"; names what another module exports. A path that starts with ./ or ../ is a file,
+    relative to the importing one, and ends in .nl; any other is a standard library module: std/io, std/math, std/os,
+    std/random or std/time. With 'as' only the new name is declared.
+  - func, class, struct, interface, enum, const and extern func can be exported. An imported name is not exported on.
+  - A module is loaded once however often it is imported; an import cycle is an error.
+  - Statements may appear at the top level only in the main file; other files hold imports, declarations and variable or
+    constant declarations.
+  - extern func declares a C function the linker resolves; it is meant for the standard library. It takes and returns only
+    int, float and string, or returns nothing.
+    A returned string is copied and repaired like input; a null pointer is an error.
+
+Function values and var
   - func(int, string) -> bool is the type of a function; without '->' (or with -> void) it returns nothing. The result
     type takes everything after the arrow: func() -> int? returns int?, func() -> func(int) -> int returns a function.
     A function type that is itself nullable or an array element is parenthesized: (func(int) -> int)?,
@@ -243,7 +306,7 @@ Program structure
   - Functions may be called before they are declared; variables may be used only after their declaration.
 
 Scopes
-  - File: names declared outside functions are visible in the whole file (exports come with modules).
+  - File: names declared outside functions are visible in the whole file.
   - Function and block: a name is visible from its declaration to the end of the enclosing { }.
   - A for-loop variable lives only inside the loop.
   - A name may not be declared again while an outer declaration of it is visible (no shadowing),
@@ -269,9 +332,16 @@ Generics
 
 Limits
   - Blocks, expressions and types may nest 500 deep. Every operator, call, index and '.' of a chain counts as a level,
-    as in a + b + c or x.trim().trim(). Deeper code is the error 'the code is nested too deeply'.
+    as in a + b + c or x.f().f(). Deeper code is the error 'the code is nested too deeply'.
   - A file imported by path must have the .nl extension, also when it is a symbolic link to another file. A chain of
     imports may be 500 files long; a longer one is the error 'imports are nested too deeply'.
+
+Math (import from "std/math")
+  - The constants PI and E.
+  - sqrt(x), pow(base, exponent), sin(x), cos(x), tan(x), exp(x), log(x), floor(x), ceil(x), round(x), abs(x), min(a, b)
+    and max(a, b) take and give float.
+  - absInt(x), minInt(a, b), maxInt(a, b), sign(x) and powInt(base, exponent) (throws for a negative exponent) take and
+    give int.
 
 Files (import from "std/io")
   - readFile(path) -> string, writeFile(path, text), appendFile(path, text), exists(path) -> bool and removeFile(path).
@@ -303,8 +373,10 @@ Random numbers (import from "std/random")
   - shuffle(r, xs) puts a list in random order, in place. It is a function, since methods cannot be generic.
 
 Core library
-  - Built into every program, with no import. A user's declaration with the name of a core class, function or
+  - Built into every program, with no import. A declaration of your own with the name of a core class, function or
     interface hides it. The list methods are not names of their own, so a user's func sort does not affect xs.sort().
+  - Its names are Comparable, Hashable, Stringable, Map, Set, Entry, AssertionError, assert, assertEqual, assertNotEqual
+    and fail.
   - interface Comparable<T> { compareTo(T other) -> int }, interface Hashable<T> { hashCode() -> int,
     equals(T other) -> bool } and interface Stringable { toString() -> string }. int, float, bool, char, string and enums
     satisfy all three; classes and structs write implements.
@@ -320,8 +392,7 @@ Core library
   - Map and Set list their contents in insertion order.
   - assert(condition), assertEqual(expected, actual), assertNotEqual(a, b) and fail(message) throw an AssertionError,
     which has a message and prints as it. The comparisons use ==. assertEqual shows both values when their type is
-    Stringable and otherwise says that they differ; in a generic function, T needs the bound for them to be shown. A
-    user's declaration of one of these names hides it.
+    Stringable and otherwise says that they differ; in a generic function, T needs the bound for them to be shown.
 
 Formatting (nickel format <file-or-folder>...)
   - Rewrites .nl files in place; folders are searched recursively. Only whitespace between tokens changes, so the syntax
@@ -335,6 +406,11 @@ Formatting (nickel format <file-or-folder>...)
     (same_line; or next_line).
 
 Running tests (nickel test [<file-or-folder>...])
+  - test "name" { ... } is a test block: a function with no parameters and no result that sees the declarations of its
+    file and its imports. It may appear only at the top level of a file named *.test.nl, and the names in a file are
+    unique string literals. 'test' is not reserved: it starts a block only at the top level when a string literal
+    follows, so it can still name a variable, function or type. A *.test.nl file cannot be imported and is not run by
+    'nickel file.test.nl'; 'nickel test' runs it.
   - Runs the given *.test.nl files and those found recursively in the given folders (no argument: the current folder).
     --filter text runs only the tests whose name contains the text.
   - A test passes when its block ends without an error. The output is "PASS name" or "FAIL name: message" for each test

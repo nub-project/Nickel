@@ -308,7 +308,7 @@ Releases 0.9.0 to 1.0.0. Behaviour of each feature is in docs/SPEC.md, hard deci
 
 ## docs: freeze the language specification
 
-- [ ] docs: audit the grammar and reserved words against the compiler
+- [x] docs: audit the grammar and reserved words against the compiler
   - Do: Compare docs/grammar.txt with src/parser.cpp and src/lexer.cpp production by production. Fix every difference in the document, or in the compiler when it is a bug (with a test). Rewrite the stale notes (strings are UTF-8 text and not bytes, modules, the old built-in method list, struct, generics, function values, `format` and `test`). Add a complete list of reserved words and contextual keywords and a list of every built-in function and method. Make sure each grammar production appears in at least one test under test/.
   - Done when: grammar.txt describes exactly what the compiler accepts, and the suite passes.
 

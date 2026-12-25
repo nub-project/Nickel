@@ -1,0 +1,1 @@
+test/sema/float_range.nl:3:14: error: float literal is too large

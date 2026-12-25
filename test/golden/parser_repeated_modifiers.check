@@ -1,0 +1,8 @@
+test/parser/repeated_modifiers.nl:1:7: error: 'final' is written twice
+test/parser/repeated_modifiers.nl:2:10: error: 'abstract' is written twice
+test/parser/repeated_modifiers.nl:5:12: error: 'static' is written twice
+test/parser/repeated_modifiers.nl:6:11: error: 'final' is written twice
+test/parser/repeated_modifiers.nl:7:19: error: 'static' is written twice
+test/parser/repeated_modifiers.nl:8:21: error: 'override' is written twice
+test/parser/repeated_modifiers.nl:9:21: error: 'abstract' is written twice
+test/parser/repeated_modifiers.nl:10:18: error: 'final' is written twice

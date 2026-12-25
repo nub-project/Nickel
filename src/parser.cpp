@@ -3,6 +3,8 @@
 #include "utf8.hpp"
 
 #include <algorithm>
+#include <cmath>
+#include <cstdlib>
 #include <set>
 #include <stdexcept>
 
@@ -86,8 +88,9 @@ bool isAssignOp(TokenKind kind)
 
 bool isAssignable(const Expr &expr)
 {
-    return std::holds_alternative<Ident>(expr.node) || std::holds_alternative<Index>(expr.node) ||
-           std::holds_alternative<Member>(expr.node);
+    if (auto *member = std::get_if<Member>(&expr.node))
+        return !member->optional;
+    return std::holds_alternative<Ident>(expr.node) || std::holds_alternative<Index>(expr.node);
 }
 
 bool isTypeToken(TokenKind kind)
@@ -352,6 +355,24 @@ class Parser
         return advance();
     }
 
+    // At a modifier keyword.
+    void setModifier(bool &flag)
+    {
+        const Token &token = advance();
+        if (flag)
+            errors_.push_back({token.line, token.col, "'" + token.text + "' is written twice", ""});
+        flag = true;
+    }
+
+    // A name being declared. Sema rejects 'this' for variables itself; every other declaration is checked here.
+    std::string declaredName(const std::string &what)
+    {
+        const Token &name = expect(TokenKind::Identifier, what);
+        if (name.text == "this")
+            errors_.push_back({name.line, name.col, "'this' is reserved", ""});
+        return name.text;
+    }
+
     // After an error, skip to a place where a new statement plausibly starts.
     void synchronize()
     {
@@ -556,6 +577,8 @@ class Parser
                     repeated = repeated || seen.name == name.text;
                 if (repeated)
                     errors_.push_back({name.line, name.col, "type parameter '" + name.text + "' is declared twice", ""});
+                if (name.text == "this")
+                    errors_.push_back({name.line, name.col, "'this' is reserved", ""});
                 params.push_back({name.text, name.line, name.col, std::nullopt});
                 if (match(TokenKind::KwExtends))
                     params.back().bound = parseType();
@@ -622,7 +645,7 @@ class Parser
             if (check(TokenKind::Identifier) && peek().text == "as")
             {
                 advance();
-                node.locals.push_back(expect(TokenKind::Identifier, "a name after 'as'").text);
+                node.locals.push_back(declaredName("a name after 'as'"));
             }
             else
                 node.locals.push_back(node.names.back());
@@ -768,11 +791,11 @@ class Parser
     {
         const Token &keyword = advance();
         EnumDecl node;
-        node.name = expect(TokenKind::Identifier, "an enum name").text;
+        node.name = declaredName("an enum name");
         expect(TokenKind::LBrace, "'{'");
         while (!check(TokenKind::RBrace) && !check(TokenKind::Eof))
         {
-            node.members.push_back(expect(TokenKind::Identifier, "a name").text);
+            node.members.push_back(declaredName("a name"));
             if (!match(TokenKind::Comma))
                 break;
         }
@@ -784,7 +807,7 @@ class Parser
     {
         ClassDecl node;
         while (check(TokenKind::KwAbstract) || check(TokenKind::KwFinal))
-            (advance().kind == TokenKind::KwAbstract ? node.isAbstract : node.isFinal) = true;
+            setModifier(check(TokenKind::KwAbstract) ? node.isAbstract : node.isFinal);
         if (!check(TokenKind::KwClass) && !check(TokenKind::KwInterface) && !check(TokenKind::KwStruct))
             fail(peek(), "expected 'class' but found " + describe(peek()));
         const Token &keyword = advance();
@@ -796,10 +819,9 @@ class Parser
             fail(keyword, "an interface cannot be abstract or final");
         if (node.isAbstract && node.isFinal)
             fail(keyword, "a class cannot be both abstract and final");
-        node.name = expect(TokenKind::Identifier, node.isInterface  ? "an interface name"
-                                                  : node.isStruct ? "a struct name"
-                                                                  : "a class name")
-                        .text;
+        node.name = declaredName(node.isInterface ? "an interface name"
+                                 : node.isStruct  ? "a struct name"
+                                                  : "a class name");
         if (check(TokenKind::Lt))
             node.typeParams = parseTypeParams();
         auto parseInterfaces = [&]
@@ -826,7 +848,7 @@ class Parser
             {
                 expect(TokenKind::KwFunc, "'func'");
                 FuncDecl method;
-                method.name = expect(TokenKind::Identifier, "a method name").text;
+                method.name = declaredName("a method name");
                 method.access = Access::Public;
                 method.isAbstract = true;
                 parseSignatureAndBody(method);
@@ -843,14 +865,14 @@ class Parser
             bool isOverride = false, isFinal = false, isAbstract = false, isStatic = false;
             for (;;)
             {
-                if (match(TokenKind::KwStatic))
-                    isStatic = true;
-                else if (match(TokenKind::KwOverride))
-                    isOverride = true;
-                else if (match(TokenKind::KwFinal))
-                    isFinal = true;
-                else if (match(TokenKind::KwAbstract))
-                    isAbstract = true;
+                if (check(TokenKind::KwStatic))
+                    setModifier(isStatic);
+                else if (check(TokenKind::KwOverride))
+                    setModifier(isOverride);
+                else if (check(TokenKind::KwFinal))
+                    setModifier(isFinal);
+                else if (check(TokenKind::KwAbstract))
+                    setModifier(isAbstract);
                 else
                     break;
             }
@@ -881,7 +903,7 @@ class Parser
                 continue;
             }
             Type type = parseType();
-            Param field{type, expect(TokenKind::Identifier, "a field name").text, access, isFinal};
+            Param field{type, declaredName("a field name"), access, isFinal};
             if (isStatic)
             {
                 ExprPtr init = match(TokenKind::Assign) ? parseExpression() : nullptr;
@@ -900,7 +922,7 @@ class Parser
         FuncDecl func;
         func.isExtern = isExtern;
         func.isAbstract = isAbstract;
-        func.name = expect(TokenKind::Identifier, "a function name").text;
+        func.name = declaredName("a function name");
         if (generic && check(TokenKind::Lt))
             func.typeParams = parseTypeParams();
         parseSignatureAndBody(func);
@@ -916,7 +938,10 @@ class Parser
             do
             {
                 Type type = parseType();
-                func.params.push_back({type, expect(TokenKind::Identifier, "a parameter name").text});
+                // Sema declares, and so checks, only the parameters of a body.
+                func.params.push_back({type, func.isExtern || func.isAbstract
+                                                 ? declaredName("a parameter name")
+                                                 : expect(TokenKind::Identifier, "a parameter name").text});
             } while (match(TokenKind::Comma));
         }
         expect(TokenKind::RParen, "')'");
@@ -1443,8 +1468,14 @@ class Parser
                 fail(token, "integer literal is too large");
             }
         case TokenKind::FloatLiteral:
+        {
             advance();
-            return makeExpr(token, FloatLit{std::stod(token.text)});
+            // A value too small for a float rounds towards zero; std::stod would throw for it.
+            double value = std::strtod(token.text.c_str(), nullptr);
+            if (std::isinf(value))
+                fail(token, "float literal is too large");
+            return makeExpr(token, FloatLit{value});
+        }
         case TokenKind::StringLiteral:
             advance();
             return makeExpr(token, StringLit{token.text});

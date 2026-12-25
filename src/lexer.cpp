@@ -121,6 +121,9 @@ const std::pair<std::string_view, TokenKind> operators[] = {
     {"~", TokenKind::Tilde},
 };
 
+// The runtime ends a string at the first zero byte.
+constexpr const char *nulInString = "a string cannot hold the character U+0000";
+
 class Lexer
 {
   public:
@@ -288,8 +291,14 @@ class Lexer
         while (isIdentStart(peek()) || isDigit(peek()))
             advance();
         std::string_view word(src_.data() + start, pos_ - start);
+        std::string text(word);
+        if (!isValidUtf8(text))
+        {
+            emit(TokenKind::Error, "a name must be valid UTF-8", line, col);
+            return;
+        }
         auto it = keywords.find(word);
-        emit(it != keywords.end() ? it->second : TokenKind::Identifier, std::string(word), line, col);
+        emit(it != keywords.end() ? it->second : TokenKind::Identifier, std::move(text), line, col);
     }
 
     void scanNumber()
@@ -417,6 +426,8 @@ class Lexer
                 error = std::string("unknown escape '\\") + e + "'";
             }
         }
+        if (error.empty() && text.find('\0') != std::string::npos)
+            error = nulInString;
         if (!error.empty())
             emit(TokenKind::Error, error, line, col);
         else if (!text.empty())
@@ -486,6 +497,10 @@ class Lexer
         if (error.empty() && kind == TokenKind::CharLiteral && utf8Length(value) != 1)
         {
             error = "char literal must contain exactly one character";
+        }
+        if (error.empty() && kind == TokenKind::StringLiteral && value.find('\0') != std::string::npos)
+        {
+            error = nulInString;
         }
         if (error.empty())
         {

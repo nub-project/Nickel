@@ -1,0 +1,4 @@
+test/parser/optional_target.nl:1:6: error: left side of '=' must be a variable or an element
+test/parser/optional_target.nl:2:6: error: left side of '+=' must be a variable or an element
+test/parser/optional_target.nl:3:5: error: operand of '++' must be a variable or an element
+test/parser/optional_target.nl:4:5: error: operand of '--' must be a variable or an element

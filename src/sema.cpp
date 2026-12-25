@@ -758,7 +758,7 @@ class Analyzer
             error(at, "'this' is reserved");
         else if (find(name))
             error(at, "'" + name + "' is already declared");
-        else if (visibleClasses_.count(name))
+        else if (classTaken(name))
             error(at, "'" + name + "' is already the name of a class");
         else if (funcTaken(name))
             error(at, "'" + name + "' is already the name of a function");
@@ -1149,8 +1149,7 @@ class Analyzer
                 error(at, "'" + import.from + "' does not export '" + exportedName + "'");
                 continue;
             }
-            if (funcTaken(name) || visibleClasses_.count(name) || visibleEnums_.count(name) ||
-                scopes_[0].count(name))
+            if (funcTaken(name) || classTaken(name) || visibleEnums_.count(name) || scopes_[0].count(name))
             {
                 error(at, "'" + name + "' is already declared");
                 continue;
@@ -1406,7 +1405,7 @@ class Analyzer
         typeParams_.clear();
         for (const TypeParam &tp : cls.typeParams)
         {
-            if (visibleClasses_.count(tp.name) || visibleEnums_.count(tp.name))
+            if (classTaken(tp.name) || visibleEnums_.count(tp.name))
                 error(tp, "type parameter '" + tp.name + "' has the same name as a type");
             typeParams_.insert(tp.name);
         }
@@ -1545,7 +1544,7 @@ class Analyzer
         FuncSig sig;
         for (const TypeParam &tp : func.typeParams)
         {
-            if (visibleClasses_.count(tp.name) || visibleEnums_.count(tp.name))
+            if (classTaken(tp.name) || visibleEnums_.count(tp.name))
                 error(tp, "type parameter '" + tp.name + "' has the same name as a type");
             typeParams_.insert(tp.name);
             sig.typeParams.push_back(tp.name);
