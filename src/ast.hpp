@@ -28,6 +28,13 @@ enum class TypeKind
     Null   // the type of the `null` literal
 };
 
+// Where a name is written; line 0 when it is not in the source. Columns count code points from 1.
+struct Pos
+{
+    int line = 0;
+    int col = 0;
+};
+
 struct Type
 {
     TypeKind kind = TypeKind::Error;
@@ -35,7 +42,8 @@ struct Type
     long long length = 0;             // Array only
     std::string name;                 // Class, Struct, Enum and Param
     bool nullable = false;            // T?: may hold null
-    std::vector<Type> args;           // type arguments of a generic class or struct, parameters of Function
+    std::vector<Type> args = {};      // type arguments of a generic class or struct, parameters of Function
+    Pos at = {};                      // of a written class or enum name
 
     static const Type Int, Float, Bool, String, Char, Void, Error, Null;
     static Type array(Type elem, long long length);
@@ -113,6 +121,7 @@ struct Param
     Access access = Access::Private; // fields only
     bool isFinal = false;            // fields only: set in the constructor or the class literal, never later
     bool captured = false;           // parameters only, set by sema: a lambda uses it
+    Pos at = {};
 };
 
 struct IntLit
@@ -186,7 +195,8 @@ struct Member // a field read or write: base.name
     std::string name;
     int enumValue = -1;    // set by sema when this is Color.Red: the number of the name
     bool optional = false; // base?.name: null when the base is null
-    std::string staticSymbol; // set by sema when this is Class.field of a static field: its program-wide name
+    std::string staticSymbol = {}; // set by sema when this is Class.field of a static field: its program-wide name
+    Pos nameAt = {};
 };
 struct FieldInit
 {
@@ -212,6 +222,7 @@ struct New // new Point(1, 2)
     std::vector<ExprPtr> args;
     int ctor = 0; // which constructor of the class, set by sema
     std::vector<Type> typeArgs = {}; // new Box<int>(1)
+    Pos nameAt = {};
 };
 // For a method call `a.push(x)` the receiver is args[0] and method is set.
 struct Call
@@ -224,6 +235,7 @@ struct Call
     bool optional = false; // receiver?.name(...): null when the receiver is null
     std::vector<Type> typeArgs = {}; // name<int>(x): the explicit type arguments of a function call
     ExprPtr target = nullptr; // the function value being called; then callee is empty. Sema sets it for names too
+    Pos nameAt = {};          // of a method name
 };
 
 struct SwitchValueArm
@@ -267,6 +279,7 @@ struct VarDecl
     bool exported = false;
     bool isAuto = false; // `var x = ...`: sema fills in type from the initializer
     bool captured = false; // set by sema: a lambda uses it
+    Pos nameAt = {};
 };
 struct ExprStmt
 {
@@ -326,6 +339,7 @@ struct CatchClause
     std::string name;
     Block body;
     bool captured = false; // set by sema: a lambda uses it
+    Pos nameAt = {};
 };
 struct Try
 {
@@ -356,6 +370,7 @@ struct FuncDecl
     bool isAbstract = false; // an interface or abstract class method: a signature without a body
     bool capturesThis = false; // set by sema: a lambda in the body uses `this`
     std::optional<std::string> testName; // test "name" { ... }; `name` is then a symbol no source can spell
+    Pos nameAt = {};
 };
 
 struct StaticField // static int count = 0;  one variable shared by the class, read as Class.count
@@ -381,12 +396,17 @@ struct ClassDecl
     bool isAbstract = false; // cannot be created, may have abstract methods
     bool isFinal = false;    // cannot be extended
     bool exported = false;
+    Pos nameAt = {};
+    Pos baseAt = {};
+    std::vector<Pos> interfacesAt = {};
 };
 struct EnumDecl
 {
     std::string name;
     std::vector<std::string> members;
     bool exported = false;
+    Pos nameAt = {};
+    std::vector<Pos> membersAt = {};
 };
 struct ImportDecl
 {
@@ -394,6 +414,8 @@ struct ImportDecl
     std::vector<std::string> locals; // the name each import goes by in this file, `a as b` gives b
     std::string from;
     int module = -1; // index in Project::modules, set by the loader
+    std::vector<Pos> namesAt = {};
+    std::vector<Pos> localsAt = {};
 };
 
 struct Stmt

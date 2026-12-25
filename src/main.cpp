@@ -11,6 +11,7 @@
 #include "format.hpp"
 #include "lexer.hpp"
 #include "loader.hpp"
+#include "lsp.hpp"
 #include "monomorph.hpp"
 #include "parser.hpp"
 #include "pathutil.hpp"
@@ -108,6 +109,7 @@ static const char *helpText = "Usage: nickel <file.nl> [option]\n"
                               "       nickel <file.nl> -- <argument>...\n"
                               "       nickel format [option] <file-or-folder>...\n"
                               "       nickel test [option] [<file-or-folder>...]\n"
+                              "       nickel lsp\n"
                               "\n"
                               "  (none)       build, run and delete the executable\n"
                               "  -- <args>    pass the rest of the line to the program\n"
@@ -125,7 +127,9 @@ static const char *helpText = "Usage: nickel <file.nl> [option]\n"
                               "\n"
                               "  test [<paths>]  run the tests of *.test.nl files; folders are searched,\n"
                               "                  the current one when no path is given\n"
-                              "    --filter <text>  run only the tests whose name contains the text\n";
+                              "    --filter <text>  run only the tests whose name contains the text\n"
+                              "\n"
+                              "  lsp             language server for editors, on standard input and output\n";
 
 static int usageError(const std::string &reason)
 {
@@ -515,6 +519,15 @@ static int drive(const std::vector<std::string> &args)
         return runFormat(args);
     if (args.size() > 1 && args[1] == "test")
         return runTests(args);
+    if (args.size() > 1 && args[1] == "lsp")
+    {
+        // Editors may add arguments such as --stdio, which is the only transport there is.
+#ifdef _WIN32
+        _setmode(_fileno(stdin), _O_BINARY);
+        _setmode(_fileno(stdout), _O_BINARY);
+#endif
+        return serveLsp(std::cin, std::cout);
+    }
     Options options;
     int status = parseArguments(args, options);
     if (status >= 0)

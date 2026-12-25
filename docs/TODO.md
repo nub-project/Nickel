@@ -346,3 +346,15 @@ Releases 0.9.0 to 1.0.0. Behaviour of each feature is in docs/SPEC.md, hard deci
 - [x] chore: release 1.0.0
   - Do: Set `VERSION` to 1.0.0. In docs/ROADMAP.md move v1.0.0 to "Released" and keep v1.1.0 (language server and VS Code checks) as the only planned item. Run the whole suite, the stress and optimization variants, the formatter round trip, and the site build with its samples, and fix what fails. Write a final entry in docs/PROGRESS.md saying what the user must do: enable GitHub Pages with source "GitHub Actions", merge `dev` into `main`,.
   - Done when: everything above passes and `nickel --version` prints `nickel 1.0.0`.
+
+## feat: language server
+
+- [x] feat: add a language server as nickel lsp
+  - Do: Diagnostics, hover, go to definition and formatting; sema fills a symbol index on request; tests in test/cli_lsp.cmake.
+  - Done when: the suite passes and the VS Code extension shows all four.
+
+## chore: release 1.1.0
+
+- [x] chore: release 1.1.0
+  - Do: Set `VERSION` to 1.1.0 and add the release to the compatibility page.
+  - Done when: `nickel --version` prints `nickel 1.1.0`.

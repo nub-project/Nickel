@@ -364,6 +364,8 @@ class Parser
         flag = true;
     }
 
+    Pos here() const { return {peek().line, peek().col}; }
+
     // A name being declared. Sema rejects 'this' for variables itself; every other declaration is checked here.
     std::string declaredName(const std::string &what)
     {
@@ -519,6 +521,7 @@ class Parser
         {
             advance();
             Type type = Type::classType(token.text);
+            type.at = {token.line, token.col};
             if (check(TokenKind::Lt))
                 type.args = parseTypeArgs();
             return type;
@@ -641,14 +644,19 @@ class Parser
         expect(TokenKind::LBrace, "'{'");
         do
         {
+            node.namesAt.push_back(here());
             node.names.push_back(expect(TokenKind::Identifier, "a name to import").text);
             if (check(TokenKind::Identifier) && peek().text == "as")
             {
                 advance();
+                node.localsAt.push_back(here());
                 node.locals.push_back(declaredName("a name after 'as'"));
             }
             else
+            {
+                node.localsAt.push_back(node.namesAt.back());
                 node.locals.push_back(node.names.back());
+            }
         } while (match(TokenKind::Comma));
         expect(TokenKind::RBrace, "'}'");
         if (!check(TokenKind::Identifier) || peek().text != "from")
@@ -791,10 +799,12 @@ class Parser
     {
         const Token &keyword = advance();
         EnumDecl node;
+        node.nameAt = here();
         node.name = declaredName("an enum name");
         expect(TokenKind::LBrace, "'{'");
         while (!check(TokenKind::RBrace) && !check(TokenKind::Eof))
         {
+            node.membersAt.push_back(here());
             node.members.push_back(declaredName("a name"));
             if (!match(TokenKind::Comma))
                 break;
@@ -819,6 +829,7 @@ class Parser
             fail(keyword, "an interface cannot be abstract or final");
         if (node.isAbstract && node.isFinal)
             fail(keyword, "a class cannot be both abstract and final");
+        node.nameAt = here();
         node.name = declaredName(node.isInterface ? "an interface name"
                                  : node.isStruct  ? "a struct name"
                                                   : "a class name");
@@ -829,6 +840,7 @@ class Parser
             do
             {
                 std::vector<Type> args;
+                node.interfacesAt.push_back(here());
                 node.interfaces.push_back(parseTypeName("an interface name", args));
                 node.interfaceArgs.push_back(std::move(args));
             } while (match(TokenKind::Comma));
@@ -838,7 +850,10 @@ class Parser
         if (node.isInterface && match(TokenKind::KwExtends))
             parseInterfaces();
         if (!node.isInterface && match(TokenKind::KwExtends))
+        {
+            node.baseAt = here();
             node.base = parseTypeName("a base class name", node.baseArgs);
+        }
         if (!node.isInterface && match(TokenKind::KwImplements))
             parseInterfaces();
         expect(TokenKind::LBrace, "'{'");
@@ -848,6 +863,7 @@ class Parser
             {
                 expect(TokenKind::KwFunc, "'func'");
                 FuncDecl method;
+                method.nameAt = here();
                 method.name = declaredName("a method name");
                 method.access = Access::Public;
                 method.isAbstract = true;
@@ -903,7 +919,9 @@ class Parser
                 continue;
             }
             Type type = parseType();
+            Pos fieldAt = here();
             Param field{type, declaredName("a field name"), access, isFinal};
+            field.at = fieldAt;
             if (isStatic)
             {
                 ExprPtr init = match(TokenKind::Assign) ? parseExpression() : nullptr;
@@ -922,6 +940,7 @@ class Parser
         FuncDecl func;
         func.isExtern = isExtern;
         func.isAbstract = isAbstract;
+        func.nameAt = here();
         func.name = declaredName("a function name");
         if (generic && check(TokenKind::Lt))
             func.typeParams = parseTypeParams();
@@ -938,10 +957,12 @@ class Parser
             do
             {
                 Type type = parseType();
+                Pos at = here();
                 // Sema declares, and so checks, only the parameters of a body.
                 func.params.push_back({type, func.isExtern || func.isAbstract
                                                  ? declaredName("a parameter name")
                                                  : expect(TokenKind::Identifier, "a parameter name").text});
+                func.params.back().at = at;
             } while (match(TokenKind::Comma));
         }
         expect(TokenKind::RParen, "')'");
@@ -1051,12 +1072,14 @@ class Parser
         const Token &start = peek();
         bool isAuto = match(TokenKind::KwVar);
         Type type = isAuto ? Type::Error : parseType();
+        Pos nameAt = here();
         std::string name = expect(TokenKind::Identifier, "a variable name").text;
         ExprPtr init = match(TokenKind::Assign) ? parseExpression() : nullptr;
         if (isAuto && !init)
             fail(peek(), "'var' needs a value to take its type from");
         VarDecl node{type, std::move(name), std::move(init)};
         node.isAuto = isAuto;
+        node.nameAt = nameAt;
         return makeStmt(start, std::move(node));
     }
 
@@ -1113,6 +1136,7 @@ class Parser
     {
         bool isAuto = match(TokenKind::KwVar);
         Type type = isAuto ? Type::Error : parseType();
+        Pos nameAt = here();
         std::string name = expect(TokenKind::Identifier, "a variable name").text;
         expect(TokenKind::KwIn, "'in'");
         ExprPtr collection = parseExpression();
@@ -1133,6 +1157,7 @@ class Parser
         loop.step = makeExpr(keyword, IncDec{TokenKind::PlusPlus, ident(index)});
         VarDecl element{type, name, makeExpr(keyword, Index{ident(items), ident(index)})};
         element.isAuto = isAuto;
+        element.nameAt = nameAt;
         loop.body.stmts.push_back(makeStmt(keyword, std::move(element)));
         Block body = parseBlock();
         for (StmtPtr &stmt : body.stmts)
@@ -1182,9 +1207,11 @@ class Parser
         {
             expect(TokenKind::LParen, "'('");
             Type type = parseType();
+            Pos nameAt = here();
             std::string name = expect(TokenKind::Identifier, "a variable name").text;
             expect(TokenKind::RParen, "')'");
             node.handlers.push_back(CatchClause{type, name, parseBlock()});
+            node.handlers.back().nameAt = nameAt;
         }
         if (match(TokenKind::KwFinally))
             node.finallyBody = parseBlock();
@@ -1260,7 +1287,9 @@ class Parser
                 TokenKind next = check(TokenKind::Identifier) ? toks_[pos_ + 1].kind : TokenKind::Eof;
                 bool untyped = next == TokenKind::Comma || next == TokenKind::RParen;
                 Type type = untyped ? Type::Error : parseType();
+                Pos at = here();
                 node.params.push_back({type, expect(TokenKind::Identifier, "a parameter name").text});
+                node.params.back().at = at;
             } while (match(TokenKind::Comma));
         }
         expect(TokenKind::RParen, "')'");
@@ -1325,11 +1354,13 @@ class Parser
                 {
                     Member member{std::move(expr), name.text};
                     member.optional = optional;
+                    member.nameAt = {name.line, name.col};
                     expr = makeExpr(line, col, std::move(member));
                     continue;
                 }
                 Call call{name.text, {}, true, false, ""};
                 call.optional = optional;
+                call.nameAt = {name.line, name.col};
                 call.args.push_back(std::move(expr));
                 if (!check(TokenKind::RParen))
                 {
@@ -1542,7 +1573,9 @@ class Parser
         case TokenKind::KwNew:
         {
             advance();
+            Pos nameAt = here();
             New node{expect(TokenKind::Identifier, "a class name").text, {}};
+            node.nameAt = nameAt;
             if (check(TokenKind::Lt))
                 node.typeArgs = parseTypeArgs();
             expect(TokenKind::LParen, "'('");

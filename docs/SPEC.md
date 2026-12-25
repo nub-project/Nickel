@@ -64,6 +64,11 @@ Each release is a group of features in `docs/TODO.md`. Decisions marked **(plann
 - A documentation site, Astro with the Starlight theme, in `website/`, deployed to GitHub Pages by `.github/workflows/pages.yml` on pushes to `main`: getting started, language reference, standard library reference, tools, grammar, the compatibility promise. Code samples in it are checked by the compiler.
 - Compatibility promise: a program that compiles and runs on 1.x keeps doing so on every later 1.y. The syntax, the semantics, the documented standard library and the documented command line are covered; error message wording, development flags and the `-O` output are not.
 
+### v1.1.0, editors
+
+- `nickel lsp`, a language server over standard input and output: errors of the loader, checker and monomorphizer as the file is typed, unsaved buffers included; hover; go to definition; formatting. It is part of the compiler so that editor and command line cannot disagree. No completion, rename or references.
+- The VS Code extension, in its own repository, starts it.
+
 ## Language design (decided)
 
 These were settled before this round and stay as they are.
@@ -83,7 +88,7 @@ These were settled before this round and stay as they are.
 ## Out of scope
 
 - Before 1.0: enums that carry data (to be reconsidered with a JSON library, which is not planned), threads and async, a package manager and third-party packages, operator overloading, reflection, macros, `unsafe`, a linter, Unicode normalization and grapheme-aware helpers, collection literals, `Map.of`, unsigned integer types and `>>>`.
-- The language server and diagnostics in the VS Code extension: v1.1.0 or later. The VS Code extension (snippets and highlighting) lives in its own repository.
+- Completion, rename and find references in the language server: not planned yet.
 - Left over from v0.7.0 and v0.8.0 and not planned: narrowing of fields and list elements, `Type?` in `switch`, calling one constructor from another, static access without the class name inside the class, a struct in a `switch` pattern, comparing two `Point?` by value, function overloading, methods as function values.
 
 ## Technical decisions

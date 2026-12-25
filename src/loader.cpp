@@ -7,6 +7,7 @@
 #include <iterator>
 #include <system_error>
 #include <unordered_map>
+#include <utility>
 
 #include "lexer.hpp"
 #include "parser.hpp"
@@ -40,6 +41,8 @@ bool isFilePath(const std::string &specifier)
 class Loader
 {
   public:
+    explicit Loader(const Overlay &overlay = {}) : overlay_(overlay) {}
+
     LoadResult run(const std::string &entryPath)
     {
         std::string source;
@@ -61,6 +64,7 @@ class Loader
     }
 
   private:
+    const Overlay overlay_;
     Project project_;
     std::vector<Diagnostic> errors_;
     std::unordered_map<std::string, std::string> sources_;
@@ -126,7 +130,10 @@ class Loader
                 fail(file, at.line, at.col, "only .nl files can be imported, not '" + specifier + "'");
                 return false;
             }
-            if (fs::is_regular_file(path) && readFile(path, out.source))
+            auto buffer = overlay_.empty() ? overlay_.end() : overlay_.find(fileKey(genericUtf8Of(path)));
+            if (buffer != overlay_.end())
+                out.source = buffer->second;
+            if (buffer != overlay_.end() || (fs::is_regular_file(path) && readFile(path, out.source)))
             {
                 out.id = utf8Of(canonical);
                 out.display = genericUtf8Of(path);
@@ -219,12 +226,30 @@ class Loader
 
 } // namespace
 
+std::string fileKey(const std::string &path)
+{
+    std::string key = path;
+    try
+    {
+        key = genericUtf8Of(fs::weakly_canonical(pathFromUtf8(path)));
+    }
+    catch (const std::system_error &)
+    {
+    }
+#ifdef _WIN32
+    for (char &c : key)
+        if (c >= 'A' && c <= 'Z')
+            c = static_cast<char>(c - 'A' + 'a');
+#endif
+    return key;
+}
+
 LoadResult loadProject(const std::string &entryPath)
 {
     return Loader().run(entryPath);
 }
 
-LoadResult loadProject(const std::string &entryPath, const std::string &source)
+LoadResult loadProject(const std::string &entryPath, const std::string &source, const Overlay &overlay)
 {
-    return Loader().run(entryPath, source);
+    return Loader(overlay).run(entryPath, source);
 }
