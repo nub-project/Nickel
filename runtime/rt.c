@@ -111,6 +111,9 @@ static int compare_blocks(const void *a, const void *b)
 // The collector reads every word of the stack, including other frames' redzones, on purpose.
 #define NO_ASAN __attribute__((no_sanitize("address")))
 
+// The words read as roots were stored as pointers or numbers; without may_alias the optimizer may move those stores.
+typedef uintptr_t __attribute__((may_alias)) Word;
+
 NO_ASAN static void scan_word(uintptr_t word)
 {
     size_t low = 0, high = sorted_count;
@@ -144,7 +147,7 @@ NO_ASAN static void scan_range(const char *from, const char *to)
 {
     uintptr_t start = ((uintptr_t)from + 7) & ~(uintptr_t)7;
     for (uintptr_t at = start; at + sizeof(uintptr_t) <= (uintptr_t)to; at += sizeof(uintptr_t))
-        scan_word(*(const uintptr_t *)at);
+        scan_word(*(const Word *)at);
 }
 
 NO_ASAN __attribute__((noinline)) static void scan_stack(void)
@@ -168,11 +171,14 @@ NO_ASAN static void collect(void)
         sorted[sorted_count++] = block;
     qsort(sorted, sorted_count, sizeof *sorted, compare_blocks);
 
+    // setjmp alone is not enough: glibc stores the frame pointer register mangled, and optimized code may keep a
+    // pointer in it.
+    __builtin_unwind_init();
     jmp_buf registers;
     setjmp(registers);
     scan_stack();
     for (int64_t i = 0; i < global_count; ++i)
-        scan_word(*(const uintptr_t *)global_roots[i]);
+        scan_word(*(const Word *)global_roots[i]);
     scan_word((uintptr_t)nl_error);
     while (mark_count)
     {

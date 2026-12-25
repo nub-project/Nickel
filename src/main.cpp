@@ -85,6 +85,7 @@ static const char *helpText = "Usage: nickel <file.nl> [option]\n"
                               "  (none)       build, run and delete the executable\n"
                               "  -- <args>    pass the rest of the line to the program\n"
                               "  -o <exe>     build an executable and do not run it\n"
+                              "  -O0 ... -O3  optimization level, -O2 by default; also with test\n"
                               "  --check      check names and types\n"
                               "  --emit-ir    print LLVM IR\n"
                               "  -h, --help   print this help\n"
@@ -270,8 +271,14 @@ static bool compileFront(const std::string &path, bool plainDiagnostics, Project
     return true;
 }
 
+static bool isOptimizationLevel(const std::string &arg)
+{
+    return arg == "-O0" || arg == "-O1" || arg == "-O2" || arg == "-O3";
+}
+
 struct TestCount
 {
+    std::string level = "-O2";
     int passed = 0;
     int failed = 0;
 
@@ -297,7 +304,7 @@ struct TestCount
         run.resultsPath = utf8Of(results);
         std::error_code ignored;
         std::filesystem::remove(results, ignored);
-        if (!buildExecutable(generate(project, &run), exe))
+        if (!buildExecutable(generate(project, &run), exe, level))
             return fail(path, "cannot be built");
         std::cout.flush();
         runExecutable(exe, {});
@@ -327,6 +334,7 @@ struct TestCount
 static int runTests(const std::vector<std::string> &args)
 {
     std::string filter;
+    TestCount count;
     bool plainDiagnostics = false;
     std::vector<std::string> paths;
     for (size_t i = 2; i < args.size(); ++i)
@@ -345,6 +353,8 @@ static int runTests(const std::vector<std::string> &args)
         }
         else if (arg == "--plain-diagnostics")
             plainDiagnostics = true;
+        else if (isOptimizationLevel(arg))
+            count.level = arg;
         else if (arg.size() > 1 && arg[0] == '-')
             return usageError("unknown option " + arg);
         else
@@ -371,7 +381,6 @@ static int runTests(const std::vector<std::string> &args)
             files.push_back(path);
     }
 
-    TestCount count;
     for (const std::string &file : files)
         count.file(file, filter, plainDiagnostics);
     std::cout << count.passed << " passed, " << count.failed << " failed\n";
@@ -383,6 +392,7 @@ struct Options
     std::string path;
     std::string flag;
     std::string output;
+    std::string level = "-O2";
     std::vector<std::string> programArgs;
     bool plainDiagnostics = false;
 };
@@ -434,6 +444,8 @@ static int parseArguments(const std::vector<std::string> &args, Options &options
         }
         else if (arg == "--plain-diagnostics")
             options.plainDiagnostics = true;
+        else if (isOptimizationLevel(arg))
+            options.level = arg;
         else if (arg.size() > 1 && arg[0] == '-')
             return usageError("unknown option " + arg);
         else if (!options.path.empty())
@@ -538,7 +550,7 @@ int main(int argc, char *argv[])
 
     std::filesystem::path exe =
         toFile ? pathFromUtf8(options.output) : temporaryExecutable(utf8Of(pathFromUtf8(path).stem()));
-    if (!buildExecutable(ir, exe))
+    if (!buildExecutable(ir, exe, options.level))
         return 1;
     if (toFile)
         return 0;

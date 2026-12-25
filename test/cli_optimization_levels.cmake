@@ -1,0 +1,42 @@
+function(run expected_code)
+  execute_process(COMMAND ${ARGN} WORKING_DIRECTORY ${SRC} RESULT_VARIABLE code OUTPUT_VARIABLE out ERROR_VARIABLE err)
+  if(NOT code EQUAL expected_code)
+    message(FATAL_ERROR "${ARGN}: exit code ${code}, expected ${expected_code}: ${out}${err}")
+  endif()
+  set(output "${out}${err}" PARENT_SCOPE)
+endfunction()
+
+run(0 ${NICKEL} --help)
+if(NOT output MATCHES "-O0 ... -O3")
+  message(FATAL_ERROR "--help does not show the optimization levels: ${output}")
+endif()
+
+foreach(level -O -O4 -Os)
+  run(2 ${NICKEL} test/run/features.nl ${level})
+endforeach()
+
+# The size of the executable shows that the level reaches the C compilers.
+set(exe ${BIN}/cli_optimization${CMAKE_EXECUTABLE_SUFFIX})
+foreach(level default -O0 -O1 -O2 -O3)
+  set(flag ${level})
+  if(level STREQUAL "default")
+    set(flag)
+  endif()
+  run(0 ${NICKEL} test/run/features.nl ${flag} -o ${exe})
+  file(SIZE ${exe} size${level})
+  file(REMOVE ${exe})
+endforeach()
+# Build file names with the process id end up in the executable, so equal levels can differ by a few bytes.
+math(EXPR same "${sizedefault} - ${size-O2}")
+math(EXPR different "${size-O0} - ${size-O2}")
+string(REPLACE "-" "" same ${same})
+string(REPLACE "-" "" different ${different})
+if(same GREATER 256 OR different LESS 256)
+  message(FATAL_ERROR "sizes: default ${sizedefault}, -O0 ${size-O0}, -O2 ${size-O2}")
+endif()
+
+# Before the file, and with `--`, after which -O0 belongs to the program.
+run(3 ${NICKEL} -O0 test/cli_args.nl -- -O4)
+if(NOT output MATCHES "\\[-O4\\]")
+  message(FATAL_ERROR "-O4 after -- did not reach the program: ${output}")
+endif()

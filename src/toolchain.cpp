@@ -198,7 +198,7 @@ fs::path temporaryExecutable(const std::string &name)
 // Builds in the temporary directory under plain ASCII names and moves the result into place. clang and gcc on
 // Windows read their arguments in the ANSI code page, so a Cyrillic folder or user name would break them; the build
 // commands run with that directory as the working directory and mention only ASCII file names.
-bool buildExecutable(const std::string &ir, const fs::path &exe)
+bool buildExecutable(const std::string &ir, const fs::path &exe, const std::string &level)
 {
     fs::path dir = buildDirectory();
     std::string stem = "nickel_build_" + std::to_string(processId());
@@ -218,9 +218,9 @@ bool buildExecutable(const std::string &ir, const fs::path &exe)
 #ifndef _WIN32
     enter = native("cd ") + quoted(dir) + native(" && ");
 #endif
-    bool ok = shell(enter + clangCommand() + native(irFlags) + native(" -c ") + name(".ll") + native(" -o ") +
+    bool ok = shell(enter + clangCommand() + native(irFlags) + native(" " + level + " -c ") + name(".ll") + native(" -o ") +
                     name(".o")) == 0 &&
-              shell(enter + quoted(std::string(cCompiler)) + native(" ") + name(".o") + native(" ") + name(".rt.c") +
+              shell(enter + quoted(std::string(cCompiler)) + native(" " + level + " ") + name(".o") + native(" ") + name(".rt.c") +
                     native(" -o ") + quoted(built.filename()) + native(libraries) + native(extraCFlags())) == 0;
 
     std::error_code ignored;
