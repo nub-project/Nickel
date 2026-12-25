@@ -380,6 +380,31 @@ set_tests_properties(opt_O2_stress_unit_tests PROPERTIES ENVIRONMENT NL_GC_STRES
 
 # `cmake --build build --target bench` builds every program in bench/ at -O0 and -O2, then times them one at a time.
 file(GLOB NICKEL_BENCH_FILES CONFIGURE_DEPENDS bench/*.nl)
+option(NICKEL_BUILD_FUZZ "Build the fuzzers in tools/fuzz" OFF)
+if(NICKEL_BUILD_FUZZ)
+  include(CheckCXXSourceCompiles)
+  set(CMAKE_REQUIRED_FLAGS -fsanitize=address,undefined)
+  set(CMAKE_REQUIRED_LINK_OPTIONS -fsanitize=address,undefined)
+  check_cxx_source_compiles("int main() { return 0; }" NICKEL_HAS_SANITIZERS)
+  add_executable(fuzz_frontend_tool tools/fuzz/frontend.cpp src/lexer.cpp src/ast.cpp src/parser.cpp src/sema.cpp
+    src/monomorph.cpp src/loader.cpp)
+  target_include_directories(fuzz_frontend_tool PRIVATE src ${CMAKE_BINARY_DIR}/generated)
+  target_compile_options(fuzz_frontend_tool PRIVATE -O1 -g)
+  target_compile_definitions(fuzz_frontend_tool PRIVATE _GLIBCXX_ASSERTIONS)
+  if(NICKEL_HAS_SANITIZERS)
+    target_compile_options(fuzz_frontend_tool PRIVATE -fsanitize=address,undefined -fno-sanitize-recover=all)
+    target_link_options(fuzz_frontend_tool PRIVATE -fsanitize=address,undefined)
+  elseif(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+    target_compile_options(fuzz_frontend_tool PRIVATE -fsanitize=undefined -fsanitize-undefined-trap-on-error)
+  endif()
+  if(WIN32)
+    target_link_options(fuzz_frontend_tool PRIVATE -static)
+  endif()
+  add_test(NAME fuzz_frontend
+    COMMAND fuzz_frontend_tool ${CMAKE_SOURCE_DIR}/test ${CMAKE_BINARY_DIR}/fuzz --count 4000)
+  set_tests_properties(fuzz_frontend PROPERTIES TIMEOUT 120)
+endif()
+
 set(NICKEL_BENCH_DIR ${CMAKE_BINARY_DIR}/bench-programs)
 file(MAKE_DIRECTORY ${NICKEL_BENCH_DIR})
 set(NICKEL_BENCH_PROGRAMS "")

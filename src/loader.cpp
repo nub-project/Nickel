@@ -45,6 +45,11 @@ class Loader
             errors_.push_back({0, 0, "Cannot open " + entryPath, entryPath});
             return {std::move(project_), std::move(errors_), std::move(sources_)};
         }
+        return run(entryPath, source);
+    }
+
+    LoadResult run(const std::string &entryPath, const std::string &source)
+    {
         for (const StdSource &lib : coreSources)
             loadModule(std::string("core:") + lib.name, std::string("<") + lib.name + ">", {}, lib.text, false);
         fs::path entry = pathFromUtf8(entryPath);
@@ -193,4 +198,9 @@ class Loader
 LoadResult loadProject(const std::string &entryPath)
 {
     return Loader().run(entryPath);
+}
+
+LoadResult loadProject(const std::string &entryPath, const std::string &source)
+{
+    return Loader().run(entryPath, source);
 }

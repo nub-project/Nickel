@@ -15,3 +15,5 @@ struct LoadResult
 
 // Reads the main file and, following every import, the files and standard library modules it needs.
 LoadResult loadProject(const std::string &entryPath);
+// The same, with the text of the main file already at hand.
+LoadResult loadProject(const std::string &entryPath, const std::string &source);
