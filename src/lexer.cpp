@@ -288,8 +288,14 @@ class Lexer
         while (isIdentStart(peek()) || isDigit(peek()))
             advance();
         std::string_view word(src_.data() + start, pos_ - start);
+        std::string text(word);
+        if (!isValidUtf8(text))
+        {
+            emit(TokenKind::Error, "a name must be valid UTF-8", line, col);
+            return;
+        }
         auto it = keywords.find(word);
-        emit(it != keywords.end() ? it->second : TokenKind::Identifier, std::string(word), line, col);
+        emit(it != keywords.end() ? it->second : TokenKind::Identifier, std::move(text), line, col);
     }
 
     void scanNumber()

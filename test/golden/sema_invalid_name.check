@@ -1,0 +1,2 @@
+test/sema/invalid_name.nl:1:5: error: a name must be valid UTF-8
+test/sema/invalid_name.nl:2:10: error: a name must be valid UTF-8
