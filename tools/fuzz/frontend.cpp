@@ -85,11 +85,41 @@ std::vector<Span> lineSpans(const std::string &text)
 
 std::string slice(const std::string &text, Span span) { return text.substr(span.begin, span.end - span.begin); }
 
+// Replaces a name, literal or type with another one of the text, so that the result usually still parses.
+void exchange(std::string &text, const std::string &other, Random &random)
+{
+    auto group = [](TokenKind kind)
+    {
+        if (kind >= TokenKind::TypeInt && kind <= TokenKind::TypeVoid)
+            return TokenKind::Identifier;
+        if (kind >= TokenKind::IntLiteral && kind <= TokenKind::CharLiteral)
+            return TokenKind::IntLiteral;
+        if (kind >= TokenKind::Plus && kind <= TokenKind::Bang)
+            return TokenKind::Plus;
+        return kind;
+    };
+    const std::string &from = random.below(4) ? text : other;
+    std::vector<Token> tokens = tokenize(text), pool = tokenize(from);
+    for (int attempt = 0; attempt < 8 && !tokens.empty() && !pool.empty(); ++attempt)
+    {
+        const Token &target = tokens[random.below(tokens.size())];
+        const Token &source = pool[random.below(pool.size())];
+        if (group(target.kind) != group(source.kind) || target.end > text.size() || source.end > from.size() ||
+            target.begin >= target.end || source.begin >= source.end)
+            continue;
+        std::string replacement = from.substr(source.begin, source.end - source.begin);
+        text.replace(target.begin, target.end - target.begin, replacement);
+        return;
+    }
+}
+
 void mutate(std::string &text, const std::vector<Seed> &seeds, Random &random)
 {
     const std::string &other = seeds[random.below(seeds.size())].text;
     size_t at = random.below(text.size() + 1);
     size_t length = 1 + random.below(random.below(8) ? 8 : 200);
+    if (random.below(2))
+        return exchange(text, other, random);
     switch (random.below(16))
     {
     case 0:
