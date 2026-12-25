@@ -11,6 +11,7 @@ nickel <file.nl> -o <exe>
 nickel <file.nl> -- <argument>...
 nickel format [option] <file-or-folder>...
 nickel test [option] [<file-or-folder>...]
+nickel lsp
 ```
 
 ## Everyday use
@@ -34,7 +35,7 @@ Options come after the file name. `-o`, `--check` and `--emit-ir` exclude each o
 | `-h`, `--help` | Print the usage. |
 | `-V`, `--version` | Print the version. |
 
-The two subcommands have their own pages: [`nickel format`](/Nickel/tools/format/) and [`nickel test`](/Nickel/tools/testing/).
+The subcommands have their own pages: [`nickel format`](/Nickel/tools/format/), [`nickel test`](/Nickel/tools/testing/) and, for `nickel lsp`, [Editors](/Nickel/tools/editors/).
 
 ## Exit codes
 

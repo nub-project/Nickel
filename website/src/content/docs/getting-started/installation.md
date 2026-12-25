@@ -67,4 +67,4 @@ The compiler is `build/nickel`, or `build\nickel.exe` on Windows. The last comma
 
 ## Editor support
 
-There is a [VS Code extension](https://github.com/NikitaBerezhnyj/NikLang_Language_Support_for_VS_Code) with syntax highlighting for `.nl` files. It still carries the former name of the language, NikLang. Any editor can use [`nickel format`](/Nickel/tools/format/) as its formatter.
+There is a [VS Code extension](https://github.com/nub-project/Nickel_VS_Code) for `.nl` files. Other editors can use the language server, see [Editors](/Nickel/tools/editors/).

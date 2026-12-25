@@ -19,6 +19,7 @@ New names may be added to the built-in library. They cannot break your program, 
 
 | Version | Added |
 | --- | --- |
+| 1.1.0 | the language server, `nickel lsp` |
 | 1.0.0 | optimization levels and benchmarks, fuzzing, catchable out of memory, a security review, the frozen specification, this site, the promise above |
 | 0.12.0 | source excerpts in errors, `nickel format`, `nickel test` and assertions |
 | 0.11.0 | Unicode escapes, string helpers, character methods, `std/io`, `std/os`, `std/time`, `std/random` |

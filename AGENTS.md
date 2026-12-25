@@ -14,7 +14,7 @@ A statically typed, compiled language: a C++20 compiler that emits LLVM IR text,
 - Documentation samples: `npm --prefix website run samples` (needs a built compiler; `NICKEL` overrides `build/nickel`)
 
 ## Layout
-- `src/` — the compiler: `lexer`, `parser`, `ast`, `sema`, `codegen`, `loader` (imports), `toolchain` (clang and the C compiler), `main` (command line)
+- `src/` — the compiler: `lexer`, `parser`, `ast`, `sema`, `codegen`, `loader` (imports), `toolchain` (clang and the C compiler), `lsp` and `json` (the language server), `main` (command line)
 - `runtime/rt.c` — the C runtime: allocation, collector, strings, errors, I/O
 - `lib/*.nl` — the standard library in Nickel, embedded as `std/<name>`; `lib/core/*.nl` is the always-loaded core library, one file per area
 - `test/` — `.nl` inputs; `test/golden/` expected tokens, trees and check output; `test/run/*.expected` expected program output; `test/modules/<case>/` multi-file cases
