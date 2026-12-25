@@ -1,0 +1,27 @@
+---
+title: Nickel
+description: A statically typed, compiled language with a garbage collector.
+template: splash
+hero:
+  tagline: A statically typed, compiled language with a garbage collector that feels like C#, TypeScript and Python.
+  image:
+    file: ../../assets/icon.png
+  actions:
+    - text: Install
+      link: https://github.com/nub-project/Nickel/releases
+      icon: external
+    - text: Get started
+      link: /Nickel/getting-started/
+      icon: right-arrow
+      variant: minimal
+---
+
+```nl
+Map<string, int> counts = new Map<string, int>();
+for (var word in ["to", "be", "or", "not", "to", "be"]) {
+    counts.put(word, (counts.get(word) ?? 0) + 1);
+}
+for (var entry in counts.entries()) {
+    print(`${entry.key}: ${entry.value}`);
+}
+```
