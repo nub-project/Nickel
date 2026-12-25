@@ -11,7 +11,7 @@ test_block    : "test" STRING block
 
 function_decl : "func" IDENT [ type_params ] "(" [ params ] ")" [ "->" result ] block
 type_params   : "<" type_param { "," type_param } ">"
-type_param    : IDENT [ "extends" type ]
+type_param    : IDENT [ "extends" type_name ]
 params        : param { "," param }
 param         : type IDENT
 result        : type | "void"
@@ -27,7 +27,7 @@ method        : { "override" | "final" | "abstract" | "static" } "func" IDENT "(
 constructor   : "constructor" "(" [ params ] ")" block
 interface_decl: "interface" IDENT [ type_params ] [ "extends" type_names ] "{" { interface_method } "}"
 interface_method : "func" IDENT "(" [ params ] ")" [ "->" result ] ";"
-enum_decl     : "enum" IDENT "{" [ IDENT { "," IDENT } [ "," ] ] "}"
+enum_decl     : "enum" IDENT "{" IDENT { "," IDENT } [ "," ] "}"
 
 type          : func_type | ( base_type | "(" func_type ")" ) [ "?" ] { "[" [ INT ] "]" [ "?" ] }
 func_type     : "func" "(" [ type { "," type } ] ")" [ "->" result ]
@@ -86,7 +86,7 @@ primary       : INT | FLOAT | STRING | CHAR | template | array_literal | "true" 
               | switch_expr | "(" expression ")"
 class_literal : IDENT [ type_args ] "{" [ IDENT ":" expression { "," IDENT ":" expression } ] "}"
 array_literal : "[" [ expression { "," expression } ] "]"
-switch_expr   : "switch" "(" expression ")" "{" [ switch_arm { "," switch_arm } [ "," ] ] "}"
+switch_expr   : "switch" "(" expression ")" "{" switch_arm { "," switch_arm } [ "," ] "}"
 switch_arm    : case_label ":" expression
 template      : "`" { TEMPLATE_TEXT | "${" expression "}" } "`"
 
@@ -132,6 +132,9 @@ Notes
   - & | ^ ~ << >> and their compound forms work only on int. >> keeps the sign. They bind tighter than comparisons, unlike
     in C: a & b == c is (a & b) == c. A shift count outside 0 to 63 throws "shift count out of range".
   - default comes last in a switch, so there is at most one.
+  - Type arguments of a call can only follow a plain name, not a method, an element or the result of a call.
+  - An array length is an INT above zero. return belongs in a function, method, constructor or lambda, and break and
+    continue in a loop.
   - Any expression of a function type can be called: a variable, a field, an element xs[0](1) or a returned function
     make()(1). An object's method and a function field cannot share a name, and '?.' does not call a function field.
   - A modifier may be written only once. A class cannot be both abstract and final. On a method, abstract excludes final,
@@ -267,7 +270,8 @@ Modules
   - A module is loaded once however often it is imported; an import cycle is an error.
   - Statements may appear at the top level only in the main file; other files hold imports, declarations and variable or
     constant declarations.
-  - extern func declares a C function the linker resolves; it is meant for the standard library.
+  - extern func declares a C function the linker resolves; it is meant for the standard library. It takes and returns only
+    int, float and string, or returns nothing.
     A returned string is copied and repaired like input; a null pointer is an error.
 
 Function values and var
