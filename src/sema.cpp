@@ -791,7 +791,6 @@ class Analyzer
             if (!type.args.empty())
             {
                 error(at, "'" + type.name + "' is not generic and takes no type arguments");
-                type = Type::Error;
                 return false;
             }
         if (typeParams_.count(type.name))
@@ -809,16 +808,21 @@ class Analyzer
         if (visible == visibleClasses_.end())
         {
             error(at, "unknown type '" + type.name + "'");
-            type = Type::Error;
             return false;
         }
         type.name = visible->second;
         if (auto it = classes_.find(type.name); it != classes_.end() && it->second.isStruct)
             type.kind = TypeKind::Struct;
-        if (resolveTypeArgs(type.args, type.name, at))
+        return resolveTypeArgs(type.args, type.name, at);
+    }
+
+    // A type whose class was never found keeps the written name, and nothing may be looked up in it.
+    bool mentionsUnknown(const Type &type) const
+    {
+        if ((type.kind == TypeKind::Class || type.kind == TypeKind::Struct) && !classes_.count(type.name))
             return true;
-        type = Type::Error;
-        return false;
+        return (type.elem && mentionsUnknown(*type.elem)) ||
+               std::any_of(type.args.begin(), type.args.end(), [&](const Type &arg) { return mentionsUnknown(arg); });
     }
 
     // Resolves the type arguments written after a class name and checks that their number is the declared one.
@@ -856,6 +860,8 @@ class Analyzer
     std::string whyNotSatisfied(const Type &arg, const Type &bound, const BoundMap &scope) const
     {
         const Type *view = nullptr;
+        if (mentionsUnknown(arg))
+            return "";
         if (isPrimitiveLike(arg))
         {
             bool core = false;
@@ -2158,6 +2164,8 @@ class Analyzer
         if (expected)
             expected_ = *expected;
         Type type = std::visit([&](auto &node) { return infer(node, e); }, e.node);
+        if (mentionsUnknown(type))
+            type = Type::Error;
         e.type = type;
         return type;
     }
