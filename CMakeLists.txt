@@ -103,6 +103,9 @@ add_test(NAME cli_build_output
   COMMAND ${CMAKE_COMMAND} -DNICKEL=$<TARGET_FILE:nickel> -DSRC=${CMAKE_SOURCE_DIR} -DBIN=${CMAKE_BINARY_DIR}
     -P ${CMAKE_SOURCE_DIR}/test/cli_build_output.cmake)
 
+add_test(NAME cli_temporary
+  COMMAND ${CMAKE_COMMAND} -DNICKEL=$<TARGET_FILE:nickel> -DSRC=${CMAKE_SOURCE_DIR} -DBIN=${CMAKE_BINARY_DIR}
+    -P ${CMAKE_SOURCE_DIR}/test/cli_temporary.cmake)
 add_golden_test(ast_test_blocks test/modules/test_blocks/valid.test.nl --dump-ast test/modules/test_blocks/valid.ast)
 add_golden_test(check_test_blocks test/modules/test_blocks/valid.test.nl --check test/modules/test_blocks/valid.check)
 add_golden_test(check_test_blocks_plain_names test/modules/test_blocks/plain_names.nl --check test/modules/test_blocks/plain_names.check)

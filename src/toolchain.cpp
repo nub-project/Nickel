@@ -4,10 +4,13 @@
 #include <cstdlib>
 #include <fstream>
 #include <iostream>
+#include <random>
+#include <sstream>
 
 #include "pathutil.hpp"
 
 #ifdef _WIN32
+#include <direct.h>
 #include <process.h>
 #include <windows.h>
 #else
@@ -34,16 +37,10 @@ Native native(const std::string &utf8)
 
 #ifdef _WIN32
 const char *cCompiler = "gcc";
-const char *libraries = ""; // MinGW's C library already contains the math functions
+const std::vector<std::string> libraries; // MinGW's C library already contains the math functions
 // The IR carries no target triple. Windows needs the MinGW one so the object links with MinGW's gcc.
 // -Wno-override-module: clang gives triple-less IR the host triple first, then warns when --target replaces it.
-const char *irFlags = " -Wno-override-module --target=x86_64-w64-windows-gnu";
-
-// cmd.exe drops the outer quotes of a command that starts with a quote unless the whole line is wrapped again.
-int shell(const Native &command)
-{
-    return _wsystem((L"\"" + command + L"\"").c_str());
-}
+const std::vector<std::string> irFlags = {"-Wno-override-module", "--target=x86_64-w64-windows-gnu"};
 
 // The spawned program splits its command line by the C runtime rules: backslashes are literal unless before a quote.
 std::wstring argument(const std::wstring &text)
@@ -74,10 +71,38 @@ int run(const fs::path &exe, const std::vector<std::string> &args)
     intptr_t status = _wspawnv(_P_WAIT, exe.c_str(), argv.data());
     return static_cast<int>(status);
 }
+
+// Only PATH is searched. cmd.exe and CreateProcess also look in the current directory, where anyone's file may lie.
+fs::path findProgram(const wchar_t *name)
+{
+    const wchar_t *path = _wgetenv(L"PATH");
+    wchar_t found[MAX_PATH];
+    DWORD size = path ? SearchPathW(path, name, nullptr, MAX_PATH, found, nullptr) : 0;
+    if (size > 0 && size < MAX_PATH)
+        return found;
+    fs::path installed = fs::path(L"C:\\Program Files\\LLVM\\bin") / name;
+    return fs::exists(installed) ? installed : fs::path();
+}
+
+bool compile(const fs::path &dir, const char *compiler, const std::vector<std::string> &args)
+{
+    fs::path previous = fs::current_path();
+    if (_wchdir(dir.c_str()) != 0)
+        return false;
+    fs::path program = findProgram((native(compiler) + L".exe").c_str());
+    bool ok = !program.empty() && run(program, args) == 0;
+    return _wchdir(previous.c_str()) == 0 && ok;
+}
+
+std::string extraCFlags()
+{
+    const wchar_t *flags = _wgetenv(L"NL_CFLAGS");
+    return flags ? utf8Of(flags) : "";
+}
 #else
 const char *cCompiler = "cc";
-const char *libraries = " -lm"; // extern functions from std/math live in libm
-const char *irFlags = " -Wno-override-module -fPIC";
+const std::vector<std::string> libraries = {"-lm"}; // extern functions from std/math live in libm
+const std::vector<std::string> irFlags = {"-Wno-override-module", "-fPIC"};
 
 int shell(const Native &command)
 {
@@ -100,17 +125,21 @@ int run(const fs::path &exe, const std::vector<std::string> &args)
         command += " " + argument(arg);
     return shell(command);
 }
+
+bool compile(const fs::path &dir, const char *compiler, const std::vector<std::string> &args)
+{
+    std::string command = "cd " + argument(dir.native()) + " && " + argument(compiler);
+    for (const std::string &arg : args)
+        command += " " + argument(arg);
+    return shell(command) == 0;
+}
+
+std::string extraCFlags()
+{
+    const char *flags = std::getenv("NL_CFLAGS");
+    return flags ? flags : "";
+}
 #endif
-
-Native quoted(const fs::path &path)
-{
-    return native("\"") + path.native() + native("\"");
-}
-
-Native quoted(const std::string &text)
-{
-    return native("\"" + text + "\"");
-}
 
 // A file name that every C compiler accepts whatever code page it runs in.
 std::string asciiOnly(const std::string &name)
@@ -152,87 +181,71 @@ fs::path buildDirectory()
     return dir;
 }
 
-// clang from PATH, or on Windows the folder the LLVM installer uses when it was not added to PATH.
-// NL_CFLAGS adds flags to the C compiler that builds the runtime; the CI sanitizer job uses it for -fsanitize=address.
-std::string extraCFlags()
-{
-    const char *flags = std::getenv("NL_CFLAGS");
-    return flags ? std::string(" ") + flags : "";
-}
-
-Native clangCommand()
-{
-#ifdef _WIN32
-    wchar_t found[MAX_PATH];
-    if (!SearchPathW(nullptr, L"clang.exe", nullptr, MAX_PATH, found, nullptr))
-    {
-        fs::path installed = L"C:\\Program Files\\LLVM\\bin\\clang.exe";
-        if (fs::exists(installed))
-            return quoted(installed);
-    }
-#endif
-    return quoted(std::string("clang"));
-}
-
-unsigned long processId()
-{
-#ifdef _WIN32
-    return GetCurrentProcessId();
-#else
-    return static_cast<unsigned long>(getpid());
-#endif
-}
-
 } // namespace
 
-fs::path temporaryExecutable(const std::string &name)
+// A new directory that others cannot guess or enter: anyone may put files and links in the shared one around it.
+TemporaryDirectory::TemporaryDirectory()
 {
+    fs::path base = fs::absolute(buildDirectory());
 #ifdef _WIN32
-    return fs::temp_directory_path() /
-           pathFromUtf8("nickel_" + asciiOnly(name) + "_" + std::to_string(processId()) + ".exe");
+    std::random_device random;
+    do
+        path_ = base / ("nickel_" + std::to_string(random()) + std::to_string(random()));
+    while (!fs::create_directory(path_));
 #else
-    return fs::temp_directory_path() / pathFromUtf8("nickel_" + asciiOnly(name) + "_" + std::to_string(processId()));
+    std::string pattern = (base / "nickel_XXXXXX").native();
+    if (!mkdtemp(pattern.data()))
+        throw fs::filesystem_error("cannot create a temporary directory", base,
+                                   std::error_code(errno, std::generic_category()));
+    path_ = pattern;
 #endif
 }
 
-// Builds in the temporary directory under plain ASCII names and moves the result into place. clang and gcc on
+TemporaryDirectory::~TemporaryDirectory()
+{
+    std::error_code ignored;
+    fs::remove_all(path_, ignored);
+}
+
+fs::path TemporaryDirectory::executable(const std::string &name) const
+{
+#ifdef _WIN32
+    return path_ / ("nickel_" + asciiOnly(name) + ".exe");
+#else
+    return path_ / ("nickel_" + asciiOnly(name));
+#endif
+}
+
+// Builds in a temporary directory under plain ASCII names and moves the result into place. clang and gcc on
 // Windows read their arguments in the ANSI code page, so a Cyrillic folder or user name would break them; the build
 // commands run with that directory as the working directory and mention only ASCII file names.
 bool buildExecutable(const std::string &ir, const fs::path &exe, const std::string &level)
 {
-    fs::path dir = buildDirectory();
-    std::string stem = "nickel_build_" + std::to_string(processId());
-    fs::path ll = dir / pathFromUtf8(stem + ".ll");
-    fs::path obj = dir / pathFromUtf8(stem + ".o");
-    fs::path rt = dir / pathFromUtf8(stem + ".rt.c");
+    TemporaryDirectory dir;
 #ifdef _WIN32
-    fs::path built = dir / pathFromUtf8(stem + ".exe");
+    const std::string built = "program.exe";
 #else
-    fs::path built = dir / pathFromUtf8(stem);
+    const std::string built = "program";
 #endif
-    std::ofstream(ll, std::ios::binary) << ir;
-    std::ofstream(rt, std::ios::binary) << runtimeSource;
+    std::ofstream(dir.path() / "program.ll", std::ios::binary) << ir;
+    std::ofstream(dir.path() / "rt.c", std::ios::binary) << runtimeSource;
 
-    auto name = [&](const char *suffix) { return quoted(stem + suffix); };
-    Native enter = native("cd /d ") + quoted(dir) + native(" && ");
-#ifndef _WIN32
-    enter = native("cd ") + quoted(dir) + native(" && ");
-#endif
-    bool ok = shell(enter + clangCommand() + native(irFlags) + native(" " + level + " -c ") + name(".ll") + native(" -o ") +
-                    name(".o")) == 0 &&
-              shell(enter + quoted(std::string(cCompiler)) + native(" " + level + " ") + name(".o") + native(" ") + name(".rt.c") +
-                    native(" -o ") + quoted(built.filename()) + native(libraries) + native(extraCFlags())) == 0;
+    std::vector<std::string> translate = irFlags;
+    translate.insert(translate.end(), {level, "-c", "program.ll", "-o", "program.o"});
+    std::vector<std::string> link = {level, "program.o", "rt.c", "-o", built};
+    link.insert(link.end(), libraries.begin(), libraries.end());
+    // NL_CFLAGS adds flags, separated by spaces, to the C compiler that builds the runtime; the CI sanitizer job uses it.
+    std::istringstream extra(extraCFlags());
+    for (std::string flag; extra >> flag;)
+        link.push_back(flag);
+    bool ok = compile(dir.path(), "clang", translate) && compile(dir.path(), cCompiler, link);
 
-    std::error_code ignored;
-    fs::remove(ll, ignored);
-    fs::remove(obj, ignored);
-    fs::remove(rt, ignored);
-    if (ok && built != exe)
+    if (ok)
     {
-        fs::remove(exe, ignored); // copy_file fails with "File exists" on MinGW even with overwrite_existing
-        fs::copy_file(built, exe, ignored);
-        ok = !ignored;
-        fs::remove(built, ignored);
+        std::error_code failed;
+        fs::remove(exe, failed); // copy_file fails with "File exists" on MinGW even with overwrite_existing
+        fs::copy_file(dir.path() / built, exe, failed);
+        ok = !failed;
     }
     if (!ok)
         std::cerr << "error: building the executable failed (needs clang and a C compiler in PATH)\n";

@@ -298,12 +298,11 @@ struct TestCount
         if (run.blocks.empty())
             return;
 
-        std::filesystem::path exe = temporaryExecutable(utf8Of(pathFromUtf8(path).stem()));
+        TemporaryDirectory scratch;
+        std::filesystem::path exe = scratch.executable(utf8Of(pathFromUtf8(path).stem()));
         std::filesystem::path results = exe;
         results += ".results";
         run.resultsPath = utf8Of(results);
-        std::error_code ignored;
-        std::filesystem::remove(results, ignored);
         if (!buildExecutable(generate(project, &run), exe, level))
             return fail(path, "cannot be built");
         std::cout.flush();
@@ -313,9 +312,6 @@ struct TestCount
         std::ifstream in(results, std::ios::binary);
         if (in)
             readAll(in, marks);
-        in.close();
-        std::filesystem::remove(exe, ignored);
-        std::filesystem::remove(results, ignored);
         passed += static_cast<int>(std::count(marks.begin(), marks.end(), 'P'));
         failed += static_cast<int>(std::count(marks.begin(), marks.end(), 'F'));
         // A crash or exit() leaves the test that was running without a result.
@@ -482,16 +478,8 @@ static std::vector<std::string> commandLine(int argc, char *argv[])
 }
 #endif
 
-int main(int argc, char *argv[])
+static int drive(const std::vector<std::string> &args)
 {
-#ifdef _WIN32
-    SetConsoleOutputCP(CP_UTF8);
-    std::vector<std::string> args = commandLine();
-    (void)argc;
-    (void)argv;
-#else
-    std::vector<std::string> args = commandLine(argc, argv);
-#endif
     if (args.size() > 1 && args[1] == "format")
         return runFormat(args);
     if (args.size() > 1 && args[1] == "test")
@@ -548,15 +536,34 @@ int main(int argc, char *argv[])
         return 0;
     }
 
+    TemporaryDirectory scratch;
     std::filesystem::path exe =
-        toFile ? pathFromUtf8(options.output) : temporaryExecutable(utf8Of(pathFromUtf8(path).stem()));
+        toFile ? pathFromUtf8(options.output) : scratch.executable(utf8Of(pathFromUtf8(path).stem()));
     if (!buildExecutable(ir, exe, options.level))
         return 1;
     if (toFile)
         return 0;
 
-    int exitCode = runExecutable(exe, options.programArgs);
-    std::error_code ignored;
-    std::filesystem::remove(exe, ignored);
-    return exitCode;
+    return runExecutable(exe, options.programArgs);
+}
+
+int main(int argc, char *argv[])
+{
+#ifdef _WIN32
+    SetConsoleOutputCP(CP_UTF8);
+    std::vector<std::string> args = commandLine();
+    (void)argc;
+    (void)argv;
+#else
+    std::vector<std::string> args = commandLine(argc, argv);
+#endif
+    try
+    {
+        return drive(args);
+    }
+    catch (const std::exception &error) // the file system refusing a path, a missing temporary directory
+    {
+        std::cerr << "nickel: " << error.what() << '\n';
+        return 1;
+    }
 }
