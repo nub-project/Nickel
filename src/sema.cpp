@@ -1149,8 +1149,7 @@ class Analyzer
                 error(at, "'" + import.from + "' does not export '" + exportedName + "'");
                 continue;
             }
-            if (funcTaken(name) || classTaken(name) || visibleEnums_.count(name) ||
-                scopes_[0].count(name))
+            if (funcTaken(name) || classTaken(name) || visibleEnums_.count(name) || scopes_[0].count(name))
             {
                 error(at, "'" + name + "' is already declared");
                 continue;

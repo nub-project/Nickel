@@ -819,7 +819,9 @@ class Parser
             fail(keyword, "an interface cannot be abstract or final");
         if (node.isAbstract && node.isFinal)
             fail(keyword, "a class cannot be both abstract and final");
-        node.name = declaredName(node.isInterface ? "an interface name" : node.isStruct ? "a struct name" : "a class name");
+        node.name = declaredName(node.isInterface ? "an interface name"
+                                 : node.isStruct  ? "a struct name"
+                                                  : "a class name");
         if (check(TokenKind::Lt))
             node.typeParams = parseTypeParams();
         auto parseInterfaces = [&]
