@@ -7,6 +7,7 @@ A statically typed, compiled language: a C++20 compiler that emits LLVM IR text,
 - Build: `cmake --build build`
 - Test all: `ctest --test-dir build --output-on-failure` (parallel: add `-j8`)
 - Test one: `ctest --test-dir build -R run_structs --output-on-failure`
+- Benchmarks: `cmake --build build --target bench` times every program in `bench/` at `-O0` and `-O2`
 - Run a program: `build/nickel file.nl` (`build\nickel.exe` on Windows)
 - Development flags: `build/nickel file.nl --dump-tokens` prints the tokens, `--dump-ast` prints the syntax tree, `--plain-diagnostics` prints errors without the source line
 - Documentation site (from v1.0.0 work): `npm --prefix website ci`, then `npm --prefix website run build`
@@ -16,6 +17,7 @@ A statically typed, compiled language: a C++20 compiler that emits LLVM IR text,
 - `runtime/rt.c` — the C runtime: allocation, collector, strings, errors, I/O
 - `lib/*.nl` — the standard library in Nickel, embedded as `std/<name>`; `lib/core/*.nl` is the always-loaded core library, one file per area
 - `test/` — `.nl` inputs; `test/golden/` expected tokens, trees and check output; `test/run/*.expected` expected program output; `test/modules/<case>/` multi-file cases
+- `bench/` — benchmark programs, about a second each at `-O2`
 - `docs/grammar.txt` — the grammar and language notes
 - `website/` — the documentation site (created in v1.0.0)
 
