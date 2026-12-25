@@ -103,6 +103,13 @@ add_test(NAME cli_build_output
   COMMAND ${CMAKE_COMMAND} -DNICKEL=$<TARGET_FILE:nickel> -DSRC=${CMAKE_SOURCE_DIR} -DBIN=${CMAKE_BINARY_DIR}
     -P ${CMAKE_SOURCE_DIR}/test/cli_build_output.cmake)
 
+# Windows keeps the environment outside the stack and limits a variable to 32767 characters.
+if(NOT WIN32)
+  add_test(NAME cli_large_environment
+    COMMAND ${CMAKE_COMMAND} -DNICKEL=$<TARGET_FILE:nickel> -DSRC=${CMAKE_SOURCE_DIR}
+      -P ${CMAKE_SOURCE_DIR}/test/cli_large_environment.cmake)
+endif()
+
 add_test(NAME cli_temporary
   COMMAND ${CMAKE_COMMAND} -DNICKEL=$<TARGET_FILE:nickel> -DSRC=${CMAKE_SOURCE_DIR} -DBIN=${CMAKE_BINARY_DIR}
     -P ${CMAKE_SOURCE_DIR}/test/cli_temporary.cmake)

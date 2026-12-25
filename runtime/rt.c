@@ -13,6 +13,8 @@
 #include <sys/resource.h>
 #include <time.h>
 #include <unistd.h>
+
+extern char **environ;
 #endif
 
 #ifdef _WIN32
@@ -230,17 +232,20 @@ void nl_gc_init(char *base, void *const *roots, int64_t count)
 #endif
     global_roots = roots;
     global_count = count;
-    size_t stack_size = 8u << 20;
 #ifdef _WIN32
     nl_stack_limit = (int64_t)low;
-    stack_size = 0;
 #else
+    size_t stack_size = 8u << 20;
     struct rlimit limit;
     if (getrlimit(RLIMIT_STACK, &limit) == 0 && limit.rlim_cur != RLIM_INFINITY)
         stack_size = (size_t)limit.rlim_cur;
+    // The arguments and the environment lie above the frame of main and count against the same limit.
+    char *top = base;
+    for (char **variable = environ; *variable; ++variable)
+        if (*variable > top)
+            top = *variable;
+    nl_stack_limit = (int64_t)(top - stack_size);
 #endif
-    if (stack_size)
-        nl_stack_limit = (int64_t)(base - stack_size);
     nl_stack_limit += 256 << 10; // room for the runtime itself when the error is raised
     const char *stress = getenv("NL_GC_STRESS");
     gc_stress = stress && stress[0] == '1';
