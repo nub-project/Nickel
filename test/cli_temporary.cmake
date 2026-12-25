@@ -53,8 +53,9 @@ endif()
 
 set(ENV{NL_CFLAGS} "-DNL_FIRST=1  -DNL_SECOND=2")
 nickel(0 "${SRC}/test/cli_hello.nl")
-# Without a shell these are only strange arguments that the C compiler rejects.
-set(ENV{NL_CFLAGS} "& echo x>planted_cmd $(touch planted_sh) `touch planted_tick`")
+# Without a shell these are only strange arguments that the C compiler rejects. The markers go one level up,
+# because the directory of the build is removed.
+set(ENV{NL_CFLAGS} "& echo x>..\\planted_cmd $(touch ../planted_sh) `touch ../planted_tick`")
 nickel(1 "${SRC}/test/cli_hello.nl")
 file(GLOB_RECURSE planted "${work}/*planted*")
 if(planted)
