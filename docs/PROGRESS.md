@@ -28,3 +28,4 @@ Facts for later sessions that the code does not show.
 - Every generated function that checks the stack needs `"disable-tail-calls"="true"`, or endless recursion becomes a loop at `-O2`.
 - To look for premature frees, temporarily `memset` blocks before `free` in the sweep; otherwise freed data usually survives and stress tests still pass.
 - With the `opt_` copies the suite has 396 tests and `ctest -j8` takes about 85 seconds on Windows. A new run test added to `stress_tests` gets its copies automatically.
+- First benchmark results (`--target bench`, 2026-12-25; AMD Ryzen 7 260, 8 cores, 15.3 GB, Windows 11 Pro 10.0.26300, clang 23.1.7), seconds at `-O0` / `-O2`: allocation 1.49 / 1.27, closures 1.48 / 1.37, fib 0.89 / 0.79, float_loop 1.81 / 0.73, map 1.28 / 0.88, sort 1.94 / 0.88, strings 0.84 / 0.77, structs 2.33 / 0.84. allocation and closures barely gain from `-O2`; they have not been profiled.
